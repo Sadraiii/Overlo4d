@@ -196,7 +196,7 @@ struct ImportSheet: View {
             problem = "That file couldn't be opened."
             return
         }
-        text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) ?? String(data: data, encoding: .isoLatin1)
+        text = WorkoutImport.decode(data)
         parse()
     }
 

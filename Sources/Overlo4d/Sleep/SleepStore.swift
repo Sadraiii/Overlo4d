@@ -195,7 +195,8 @@ final class SleepStore {
 
     func log(for night: SleepNight) -> ManualSleep? {
         guard night.isManual else { return nil }
-        return file.logs.first { SleepAnalysis.day(for: $0.bedtime) == night.day }
+        // The log the night was built from: there can be more than one for a day.
+        return file.logs.last { $0.bedtime == night.bedtime && $0.wake == night.wake }
     }
 
     func deleteLog(for night: SleepNight) {
@@ -221,12 +222,12 @@ final class SleepStore {
         save()
     }
 
-    /// Ends the night started with Good night and logs it. Nights under an hour are dropped as mistakes.
+    /// Ends the night started with Good night and logs it, unless it's too short or long to be a night.
     func endNight() {
         guard let start = file.nightStarted else { return }
         file.nightStarted = nil
-        if Date.now.timeIntervalSince(start) >= 3600 {
-            file.logs.append(ManualSleep(bedtime: start, wake: .now, awakeMinutes: 15, tapped: true))
+        if let log = SleepAnalysis.tappedLog(from: start, to: .now) {
+            file.logs.append(log)
         }
         save()
     }

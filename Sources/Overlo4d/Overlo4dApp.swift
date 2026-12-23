@@ -164,6 +164,7 @@ struct Overlo4dApp: App {
         food.health = health
         bodyStore.health = health
         food.scheduleMealReminders()
+        food.scheduleFastNotification()
         sleep.scheduleReminders()
         TrainingReminders.reschedule(gym: gym)
         WidgetCenter.shared.reloadAllTimelines()

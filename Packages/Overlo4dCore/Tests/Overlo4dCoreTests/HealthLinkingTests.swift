@@ -20,6 +20,18 @@ private func span(daysAgo: Double, minutes: Double = 60) -> DateInterval {
         #expect(plan.deletions.isEmpty)
     }
 
+    @Test func copiesSavedByTheOldAppAreRecognised() {
+        let session = UUID(), savedCopy = UUID(), editedCopy = UUID(), watch = UUID()
+        func isCopy(_ healthID: UUID, externalID: UUID?) -> Bool {
+            HealthLinking.isCopy(healthID: healthID, externalID: externalID, recordIDs: [session], savedHealthIDs: [savedCopy])
+        }
+        #expect(isCopy(savedCopy, externalID: nil))
+        // A copy whose ID was never stored (or was replaced) still carries the record's ID.
+        #expect(isCopy(editedCopy, externalID: session))
+        #expect(!isCopy(watch, externalID: nil))
+        #expect(!isCopy(watch, externalID: UUID()))
+    }
+
     @Test func eachHealthWorkoutLinksOnce() {
         let first = UUID(), second = UUID(), watch = UUID(), taken = UUID()
         let plan = HealthLinking.plan(

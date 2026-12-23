@@ -536,3 +536,22 @@ private let egg = Food(id: "egg", name: "Egg", per100: Nutrients(kcal: 143, carb
         #expect(try JSONDecoder().decode(FoodDiary.self, from: Data(#"{}"#.utf8)).fasting.planHours == 16)
     }
 }
+
+@Suite struct LastMealTimeTests {
+    @Test func skipsFoodAddedForAnEarlierDay() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = try #require(TimeZone(identifier: "UTC"))
+        func at(_ day: Int, _ hour: Int) throws -> Date {
+            try #require(utc.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour)))
+        }
+        let egg = Food(name: "Egg", per100: Nutrients(kcal: 143), source: .builtIn)
+        var diary = FoodDiary()
+        let dinner = try at(9, 19)
+        diary.log(FoodEntry(day: DayKey(dinner, calendar: utc), meal: .dinner, food: egg, grams: 50, loggedAt: dinner))
+        // Yesterday's snack, typed in this morning.
+        diary.log(FoodEntry(day: DayKey(dinner, calendar: utc), meal: .snack, food: egg, grams: 50, loggedAt: try at(10, 8)))
+
+        #expect(diary.lastMealTime(now: try at(10, 9), calendar: utc) == dinner)
+        #expect(diary.lastMealTime(now: try at(12, 9), calendar: utc) == nil)
+    }
+}

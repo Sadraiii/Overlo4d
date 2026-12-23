@@ -5,9 +5,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>Overlo4d</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.19</string>
+	<string>0.20</string>
 	<key>CFBundleVersion</key>
-	<string>19</string>
+	<string>20</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>
@@ -62,7 +62,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Overlo4d uses the camera to scan food barcodes and take progress photos.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Overlo4d shows your steps, active energy, heart rate, body weight, body fat, waist and sleep next to your training.</string>
+	<string>Overlo4d shows your steps, active energy, heart rate, body weight, body fat, waist, sleep and food next to your training.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Overlo4d saves finished workouts, cardio with its distance, food, weight, body fat and waist to Apple Health.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

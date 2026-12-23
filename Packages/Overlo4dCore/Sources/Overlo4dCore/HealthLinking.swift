@@ -25,6 +25,13 @@ public struct HealthLinkPlan: Sendable, Equatable {
 }
 
 public enum HealthLinking {
+    /// True when a Health workout is a copy of something recorded here: it has the ID a record saved,
+    /// or carries a record's ID. After a move to an app with another bundle ID (backup and restore),
+    /// Health treats the old app's copies as another app's, so the source alone doesn't tell.
+    public static func isCopy(healthID: UUID, externalID: UUID?, recordIDs: Set<UUID>, savedHealthIDs: Set<UUID>) -> Bool {
+        savedHealthIDs.contains(healthID) || externalID.map(recordIDs.contains) == true
+    }
+
     /// Links every unlinked session to the strength workout it overlaps, using each Health workout
     /// once. Only copies Overlo4d saved for sessions started within `deleteWindow` are deleted, so
     /// older Health data is never removed.

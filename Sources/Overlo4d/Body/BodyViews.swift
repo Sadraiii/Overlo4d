@@ -396,6 +396,7 @@ struct LogBodySheet: View {
     @State private var note = ""
     @State private var showingTips = false
     @State private var confirmingDelete = false
+    @State private var loaded = false
 
     private var day: DayKey { DayKey(date) }
 
@@ -461,7 +462,12 @@ struct LogBodySheet: View {
                     dismiss()
                 }
             }
-            .onAppear { reload(keepingDate: false) }
+            // Once: it appears again on the way back from "Choose measurements", with values typed.
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                reload(keepingDate: false)
+            }
             .onChange(of: date) { _, _ in reload(keepingDate: true) }
         }
     }
@@ -499,7 +505,12 @@ struct LogBodySheet: View {
     }
 
     private func save() {
-        let kept = values.filter { $0.key.validRange.contains($0.value) }
+        // A typo out of range keeps the day's earlier reading instead of deleting it.
+        let old = store.entry(on: day)?.values ?? [:]
+        var kept: [BodyMeasure: Double] = [:]
+        for (measure, value) in values {
+            kept[measure] = measure.validRange.contains(value) ? value : old[measure]
+        }
         let id = store.log.entries.first { $0.day == day }?.id ?? UUID()
         store.save(BodyEntry(id: id, day: day, values: kept, note: note.trimmingCharacters(in: .whitespacesAndNewlines)))
         if let weight, (25...350).contains(weight), weight != food.weights.last(where: { $0.day == day })?.kg {

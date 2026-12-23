@@ -273,10 +273,14 @@ public struct PeptideLogEntry: Codable, Identifiable, Hashable, Sendable {
     public var countedInVial: Bool
     /// How the user felt, 1 (bad) to 5 (great); nil when not given.
     public var feeling: Int?
+    /// What this entry actually took off the count, less than the amount when the vial ran out.
+    public var vialTakenMg: Double?
+    /// `vialOpened` of the vial it was counted against. A backdated entry still belongs to that vial.
+    public var vialStamp: Date?
 
     public init(id: UUID = UUID(), date: Date, peptideID: UUID, peptideName: String, amountMcg: Double,
                 unit: DoseUnit = .mcg, units: Double, site: InjectionSite? = nil, notes: String = "", countedInVial: Bool = false,
-                feeling: Int? = nil) {
+                feeling: Int? = nil, vialTakenMg: Double? = nil, vialStamp: Date? = nil) {
         self.id = id
         self.date = date
         self.peptideID = peptideID
@@ -288,6 +292,8 @@ public struct PeptideLogEntry: Codable, Identifiable, Hashable, Sendable {
         self.notes = notes
         self.countedInVial = countedInVial
         self.feeling = feeling.map { min(5, max(1, $0)) }
+        self.vialTakenMg = vialTakenMg
+        self.vialStamp = vialStamp
     }
 
     public init(from decoder: Decoder) throws {
@@ -303,6 +309,8 @@ public struct PeptideLogEntry: Codable, Identifiable, Hashable, Sendable {
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         countedInVial = try c.decodeIfPresent(Bool.self, forKey: .countedInVial) ?? false
         feeling = (try? c.decodeIfPresent(Int.self, forKey: .feeling)).flatMap { $0 }.map { min(5, max(1, $0)) }
+        vialTakenMg = try c.decodeIfPresent(Double.self, forKey: .vialTakenMg)
+        vialStamp = try c.decodeIfPresent(Date.self, forKey: .vialStamp)
     }
 }
 
@@ -334,12 +342,19 @@ public struct PeptideData: Codable, Equatable, Sendable {
     public func logs(for id: UUID) -> [PeptideLogEntry] { logs.filter { $0.peptideID == id } }
 
     /// Adds or replaces a profile. A new one that tracks its vial starts full.
-    public mutating func save(_ profile: PeptideProfile, now: Date) {
+    /// `vialBefore` is the profile as it was before a form that saves as you type started changing
+    /// it: typing a size away and back again keeps that vial's count.
+    public mutating func save(_ profile: PeptideProfile, now: Date, vialBefore: PeptideProfile? = nil) {
         var profile = profile
         profile.name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
             // A different vial size means a different vial.
-            if profiles[index].vialMg != profile.vialMg { profile.startNewVial(at: now) }
+            if let vialBefore, vialBefore.vialMg == profile.vialMg {
+                profile.remainingMg = vialBefore.remainingMg
+                profile.vialOpened = vialBefore.vialOpened
+            } else if profiles[index].vialMg != profile.vialMg {
+                profile.startNewVial(at: now)
+            }
             profiles[index] = profile
         } else {
             if profile.remainingMg == nil { profile.startNewVial(at: now) }
@@ -376,7 +391,9 @@ public struct PeptideData: Codable, Equatable, Sendable {
         let entry = PeptideLogEntry(date: date, peptideID: id, peptideName: profile.name, amountMcg: amount,
                                     unit: profile.doseUnit, units: units, site: site,
                                     notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), countedInVial: profile.tracksVial,
-                                    feeling: feeling)
+                                    feeling: feeling,
+                                    vialTakenMg: profile.tracksVial ? min(profile.leftMg, amount / 1000) : nil,
+                                    vialStamp: profile.tracksVial ? profile.vialOpened : nil)
         if profile.tracksVial {
             profiles[index].remainingMg = max(0, profile.leftMg - amount / 1000)
         }
@@ -391,8 +408,10 @@ public struct PeptideData: Codable, Equatable, Sendable {
         logs.removeAll { $0.id == id }
         guard entry.countedInVial, let index = profiles.firstIndex(where: { $0.id == entry.peptideID }) else { return }
         let profile = profiles[index]
-        guard profile.tracksVial, entry.date >= (profile.vialOpened ?? .distantPast) else { return }
-        profiles[index].remainingMg = min(profile.vialMg, profile.leftMg + entry.amountMcg / 1000)
+        // Entries from before the stamp was kept are matched by their time.
+        let sameVial = entry.vialStamp.map { $0 == profile.vialOpened } ?? (entry.date >= (profile.vialOpened ?? .distantPast))
+        guard profile.tracksVial, sameVial else { return }
+        profiles[index].remainingMg = min(profile.vialMg, profile.leftMg + (entry.vialTakenMg ?? entry.amountMcg / 1000))
     }
 
     /// Entries still open today for a profile. Nothing is due in an off week of its cycle.

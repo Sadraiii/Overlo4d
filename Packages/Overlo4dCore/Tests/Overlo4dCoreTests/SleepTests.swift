@@ -93,6 +93,30 @@ private func night(_ day: String, bed: String = "23:00", hours: Double, tags: [S
         #expect(SleepAnalysis.combine(health: [], manual: [tapped], calendar: utc).first?.isManual == true)
     }
 
+    @Test func typedNightBeatsALaterTappedOne() {
+        let typed = ManualSleep(bedtime: date("2026-10-20T23:00:00"), wake: date("2026-10-21T07:00:00"))
+        // I'm up was only tapped in the afternoon, after the night had been typed in.
+        let tapped = ManualSleep(bedtime: date("2026-10-20T23:00:00"), wake: date("2026-10-21T14:00:00"), tapped: true)
+        let combined = SleepAnalysis.combine(health: [], manual: [typed, tapped], calendar: utc)
+        #expect(combined.count == 1)
+        #expect(combined.first?.wake == typed.wake)
+    }
+
+    @Test func aHealthNapDoesNotHideATappedNight() throws {
+        let health = SleepAnalysis.nights(from: [segment("2026-10-20T19:00:00", "2026-10-20T19:30:00", .asleep)], calendar: utc)
+        let tapped = ManualSleep(bedtime: date("2026-10-20T23:00:00"), wake: date("2026-10-21T07:00:00"), tapped: true)
+        let night = try #require(SleepAnalysis.combine(health: health, manual: [tapped], calendar: utc).first)
+        #expect(night.bedtime == tapped.bedtime)
+        #expect(night.naps == [DateInterval(start: date("2026-10-20T19:00:00"), end: date("2026-10-20T19:30:00"))])
+    }
+
+    @Test func forgottenOrAccidentalTapsAreNotNights() {
+        let start = date("2026-10-20T23:00:00")
+        #expect(SleepAnalysis.tappedLog(from: start, to: start.addingTimeInterval(600)) == nil)
+        #expect(SleepAnalysis.tappedLog(from: start, to: start.addingTimeInterval(24 * 3600)) == nil)
+        #expect(SleepAnalysis.tappedLog(from: start, to: start.addingTimeInterval(8 * 3600))?.tapped == true)
+    }
+
     @Test func scoresAFullNightHighAndAShortOneLow() {
         let good = night("2026-10-21", hours: 8)
         let short = night("2026-10-21", hours: 4)

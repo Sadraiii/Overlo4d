@@ -20,6 +20,16 @@ struct ChangelogEntry: Identifiable {
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.20", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
+            "Backup can include progress photos. Turn on \"Include progress photos\" in Settings › Backup before moving to a new install.",
+            "Apple Health: after restoring on a new install, workouts, cardio and food the old app saved aren't counted twice.",
+            "Food: the diary moves to the new day after midnight, copying a meal ends a fast, and the barcode scanner asks for the camera.",
+            "Sleep: a typed night is no longer replaced by Good night / I'm up, and a short nap no longer hides a full night.",
+            "Body: an out-of-range typo no longer deletes the day's reading, and typed values stay when you choose measurements.",
+            "Peptides: fixes to the vial count, missed entries and reminder times.",
+            "Export and import keep RPE and Strong workout lengths, and the JSON export now includes cardio and pinned notes.",
+            "\"Time to train\" no longer fires during a workout.",
+        ]),
         ChangelogEntry(version: "0.19", date: DateComponents(year: 2026, month: 11, day: 19), changes: [
             "Peptides: cycles with weeks on and off, so nothing is due in an off week and each card shows the week you're in.",
             "Peptides: spare vials (starting a new vial takes one), how long ago the vial was mixed against the days you set, and a warning when it runs low.",

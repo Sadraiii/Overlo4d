@@ -110,9 +110,7 @@ final class FoodStore {
     }
 
     /// When the last food was logged, for starting a fast from the last meal.
-    var lastMealTime: Date? {
-        diary.entries.filter { $0.day >= today.adding(days: -1) && $0.loggedAt <= .now }.map(\.loggedAt).max()
-    }
+    var lastMealTime: Date? { diary.lastMealTime() }
 
     func update(_ entry: FoodEntry) { change { $0.update(entry) } }
     func remove(_ id: UUID) { change { $0.remove(id) } }
@@ -121,6 +119,7 @@ final class FoodStore {
     func copy(meal: Meal, from source: DayKey, to target: DayKey) -> Int {
         var copied = 0
         change { copied = $0.copy(meal: meal, from: source, to: target) }
+        if copied > 0 { breakFastIfEating(on: target) }
         return copied
     }
 
@@ -280,7 +279,7 @@ final class FoodStore {
     private static let fastNotificationID = "food.fast"
 
     /// A notification when the running fast reaches its goal.
-    private func scheduleFastNotification() {
+    func scheduleFastNotification() {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.fastNotificationID])
         guard let goal = diary.fasting.goalDate, goal > .now else { return }

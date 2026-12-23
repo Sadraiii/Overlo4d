@@ -149,11 +149,15 @@ extension PeptideData {
 
         var planned = 0
         var day = windowStart
+        // A missed day counts once: the next one is a full interval later, not the day after.
+        var missed: [DayKey] = []
         while day < today {
             let on = profile.cycle.map { $0.phase(on: day, calendar: calendar).isOn } ?? true
             if on {
-                let before = entries.filter { $0 < day }
-                planned += profile.schedule.dueToday(logDays: before, today: day, calendar: calendar)
+                let before = entries.filter { $0 < day } + missed
+                let due = profile.schedule.dueToday(logDays: before, today: day, calendar: calendar)
+                planned += due
+                if due > 0, !entries.contains(day) { missed.append(day) }
             }
             day = day.adding(days: 1, calendar: calendar)
         }
@@ -174,8 +178,11 @@ extension PeptideData {
             if let cycle = profile.cycle, !cycle.phase(on: day, calendar: calendar).isOn { continue }
             let due = profile.schedule.dueToday(logDays: logDays, today: day, calendar: calendar)
             guard due > 0 else { continue }
+            // The clock time, not minutes after midnight, which is an hour off on the days clocks change.
+            guard let at = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0,
+                                         of: day.date(calendar: calendar)), at > now else { continue }
+            // A time already past isn't assumed logged, so a missed weekly entry is reminded tomorrow.
             logDays += Array(repeating: day, count: due)
-            guard let at = calendar.date(byAdding: .minute, value: minutes, to: day.date(calendar: calendar)), at > now else { continue }
             result.append(at)
         }
         return result

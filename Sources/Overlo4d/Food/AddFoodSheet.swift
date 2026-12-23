@@ -755,7 +755,9 @@ struct CustomFoodEditor: View {
         _saturatedFat = State(initialValue: food?.per100.saturatedFat)
         _salt = State(initialValue: food?.per100.salt)
         _servingGrams = State(initialValue: food?.servingGrams)
-        _servingLabel = State(initialValue: food?.servingLabel ?? "")
+        // A label made from the serving size ("40 g") is left empty, so it follows the size when that changes.
+        let automaticLabel = food?.servingGrams.map { "\(Int($0)) g" }
+        _servingLabel = State(initialValue: food?.servingLabel == automaticLabel ? "" : food?.servingLabel ?? "")
         _barcode = State(initialValue: food?.barcode ?? barcode ?? "")
     }
 

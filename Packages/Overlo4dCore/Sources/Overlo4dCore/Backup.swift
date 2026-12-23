@@ -111,6 +111,18 @@ public enum BackupName {
     }
 }
 
+/// Progress photos are too big for the backup file, so they're copied beside it as ordinary files.
+public enum PhotoBackup {
+    /// The folder next to the backups that holds the photo files.
+    public static let folderName = "ProgressPhotos"
+
+    /// The wanted file names that `present` doesn't have yet. A file still only in iCloud counts as present.
+    public static func missing(_ wanted: [String], in present: [String]) -> [String] {
+        let have = Set(present.map(BackupName.logicalName))
+        return wanted.filter { !have.contains($0) }
+    }
+}
+
 /// Which old backups to delete so the folder doesn't grow forever.
 public enum BackupRetention {
     /// Keeps the newest `recent` backups, plus the newest one of each day for the last `days` days.

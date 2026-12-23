@@ -461,7 +461,8 @@ final class GymStore {
     /// Takes the latest workouts from Health. Links Overlo4d workouts to the strength sessions that
     /// overlap them, and keeps the rest to show in History. Returns the IDs of Overlo4d's own Health
     /// copies that are now duplicates (recent linked workouts that still have a saved copy).
-    func applyHealthWorkouts(_ all: [HealthWorkout]) -> [UUID] {
+    func applyHealthWorkouts(_ samples: [HealthWorkout]) -> [UUID] {
+        let all = notRecordedHere(samples)
         let plan = HealthLinking.plan(
             sessions: workouts.map { workout in
                 LinkableSession(
@@ -482,6 +483,15 @@ final class GymStore {
         if !plan.links.isEmpty { save() }
         writeSnapshot()
         return plan.deletions
+    }
+
+    /// Leaves out copies of workouts and cardio already here (e.g. saved by the app before a restore).
+    func notRecordedHere(_ samples: [HealthWorkout]) -> [HealthWorkout] {
+        let recordIDs = Set(workouts.map(\.id) + cardio.map(\.id))
+        let savedIDs = Set(workouts.compactMap(\.savedHealthID) + cardio.compactMap(\.savedHealthID))
+        return samples.filter {
+            !HealthLinking.isCopy(healthID: $0.id, externalID: $0.externalID, recordIDs: recordIDs, savedHealthIDs: savedIDs)
+        }
     }
 
     /// Overlo4d's own copy in Health was deleted because a Watch session covers the workout.

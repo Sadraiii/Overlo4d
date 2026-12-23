@@ -166,6 +166,13 @@ struct SleepLogSheet: View {
                 }
             }
             .onAppear { checkIn = sleep.checkIn(for: SleepAnalysis.day(for: bedtime)) }
+            .onChange(of: SleepAnalysis.day(for: bedtime)) { old, new in
+                // Show the check-in of the night now picked, unless the user has changed the fields.
+                // An edited night moved to an empty day takes its check-in with it.
+                guard checkIn == sleep.checkIn(for: old) else { return }
+                let stored = sleep.checkIn(for: new)
+                if entry == nil || stored != SleepCheckIn() { checkIn = stored }
+            }
         }
         .presentationDetents([.large])
     }

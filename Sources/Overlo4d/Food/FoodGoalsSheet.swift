@@ -285,7 +285,8 @@ struct FoodGoalsSheet: View {
         store.customKcal = usesCustom ? customKcal.flatMap { $0 >= 800 ? $0.rounded() : nil } : nil
         store.waterGoal = waterGoal
         store.countsExercise = countsExercise
-        store.savesToHealth = savesToHealth && health.isConnected
+        // Not connected (e.g. just restored): keep the choice rather than turning it off.
+        if health.isConnected { store.savesToHealth = savesToHealth }
         if remindsMeals != store.remindsMeals { store.remindsMeals = remindsMeals }
         dismiss()
     }

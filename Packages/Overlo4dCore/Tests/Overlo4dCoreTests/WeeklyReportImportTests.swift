@@ -254,6 +254,40 @@ import Testing
         #expect(workout.exercises[2].superset == nil)
     }
 
+    @Test func ownExportKeepsRPE() throws {
+        let start = Date(timeIntervalSince1970: 1_700_071_200)
+        let sets = [ExportedSet(workoutStart: start, workoutEnd: nil, workoutName: "Legs", exercise: "Squat (Barbell)",
+                                setNumber: 1, weight: 100, reps: 5, rpe: 8.5)]
+        let result = try WorkoutImport.parse(WorkoutCSV.document(sets, timeZone: utc), timeZone: utc)
+        #expect(result.workouts.first?.exercises.first?.sets.first?.rpe == 8.5)
+    }
+
+    @Test func androidStrongKeepsTheDuration() throws {
+        let csv = """
+        Date;Workout Name;Exercise Name;Set Order;Weight;Weight Unit;Reps;Workout Duration
+        2023-11-15 18:00:00;Legs;Squat (Barbell);1;100;kg;5;45m
+        """
+        let workout = try #require(try WorkoutImport.parse(csv, timeZone: utc).workouts.first)
+        #expect(workout.end == workout.start.addingTimeInterval(2700))
+    }
+
+    @Test func kindComesFromEveryWorkoutInTheFile() throws {
+        let csv = """
+        Date,Workout Name,Exercise Name,Set Order,Weight,Reps
+        2023-11-13 18:00:00,A,Ring Dip,1,0,8
+        2023-11-15 18:00:00,B,Ring Dip,1,10,5
+        """
+        let workouts = try WorkoutImport.parse(csv, timeZone: utc).workouts
+        #expect(workouts.first?.exercises.first?.kind == "repsOnly")
+        #expect(WorkoutImport.kind(of: "Ring Dip", in: workouts) == "weightReps")
+    }
+
+    @Test func decodesWindowsAndUTF16Files() {
+        // "Café" saved by Excel on Windows: an even byte count that UTF-16 would swallow.
+        #expect(WorkoutImport.decode(Data([0x43, 0x61, 0x66, 0xE9])) == "Café")
+        #expect(WorkoutImport.decode(Data([0xFF, 0xFE, 0x41, 0x00])) == "A")
+    }
+
     @Test func rejectsOtherFiles() {
         #expect(throws: WorkoutImport.Failure.unknownFormat) { try WorkoutImport.parse("name,age\nSam,30\n") }
         #expect(throws: WorkoutImport.Failure.empty) { try WorkoutImport.parse("Date,Workout Name\n") }

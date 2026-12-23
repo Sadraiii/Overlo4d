@@ -139,7 +139,10 @@ struct FoodDiaryView: View {
 
     @Environment(FoodStore.self) private var food
     @Environment(HealthManager.self) private var health
+    @Environment(\.scenePhase) private var scenePhase
     @State private var day = DayKey(.now)
+    /// Today when the screen was last active, to move on with the date after midnight.
+    @State private var seenToday = DayKey(.now)
     @State private var sheet: SheetKind?
     @State private var showingRecipes = false
     @State private var showingNutrition = false
@@ -223,6 +226,13 @@ struct FoodDiaryView: View {
         .task {
             await health.refresh()
             food.recordExercise(health.today.activeEnergy, on: food.today)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            // Left on today overnight: show (and log to) the new day, not yesterday.
+            let today = food.today
+            if day == seenToday { day = today }
+            seenToday = today
         }
     }
 }

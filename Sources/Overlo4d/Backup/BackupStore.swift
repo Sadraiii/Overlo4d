@@ -29,9 +29,22 @@ final class BackupStore {
         didSet { UserDefaults.standard.set(autoBackup, forKey: Keys.auto) }
     }
 
+    /// Also copy progress photos into the folder. Off unless chosen: they otherwise never leave the phone.
+    var includesPhotos: Bool = UserDefaults.standard.bool(forKey: Keys.photos) {
+        didSet {
+            UserDefaults.standard.set(includesPhotos, forKey: Keys.photos)
+            if includesPhotos && !oldValue && !isRestoring { backUpNow() }
+        }
+    }
+    /// How copying the progress photos went, shown under the backup controls.
+    private(set) var photoNote: String?
+    @ObservationIgnored private var photoWork: Task<Void, Never>?
+    @ObservationIgnored private var isRestoring = false
+
     private enum Keys {
         static let bookmark = "backup.folderBookmark"
         static let auto = "backup.auto"
+        static let photos = "backup.photos"
         static let last = "backup.last"
         static let fingerprint = "backup.fingerprint"
     }
@@ -51,6 +64,7 @@ final class BackupStore {
         "sleep.goalHours", "sleep.wakeMinutes", "sleep.reminders", "sleep.windDownMinutes", "sleep.morningCheckIn", "sleep.caffeineCutoff",
         "clock.mode", "clock.work", "clock.rest", "clock.rounds", "clock.countdown", "clock.minutes",
         "exerciseDemo.style", "workoutapi.overrides", "workoutapi.thumbnails", "workoutapi.variant", "deload.snoozedUntil",
+        "healthSavesWorkouts", Keys.photos,
     ]
     private static let sharedSettingsKeys = [Accent.storageKey, AppearanceMode.storageKey, SharedUnit.storageKey]
 
@@ -164,8 +178,11 @@ final class BackupStore {
 
     /// Called when the app goes to the background. Skips it when nothing changed since the last backup.
     func backUpIfChanged() {
+        guard autoBackup, isSetUp else { return }
+        // Also when nothing changed, so photos that couldn't be copied last time are tried again.
+        backUpPhotos()
         // A file that can't be read now is tried again the next time the app leaves the foreground.
-        guard autoBackup, isSetUp, let backup = try? snapshot() else { return }
+        guard let backup = try? snapshot() else { return }
         guard backup.fingerprint != UserDefaults.standard.string(forKey: Keys.fingerprint) else { return }
         // Finish writing even if the app is suspended right after.
         let task = UIApplication.shared.beginBackgroundTask(withName: "Backup")
@@ -176,6 +193,7 @@ final class BackupStore {
     func backUpNow() {
         do {
             write(try snapshot())
+            backUpPhotos()
         } catch {
             problem = "Couldn't read the data on this iPhone. Unlock it and try again."
         }
@@ -185,7 +203,7 @@ final class BackupStore {
         do {
             let data = try backup.encoded()
             try withFolder { folder in
-                try coordinatedWrite(data, to: folder.appending(path: BackupName.fileName(for: backup.createdAt)))
+                try Self.coordinatedWrite(data, to: folder.appending(path: BackupName.fileName(for: backup.createdAt)))
                 prune(in: folder)
             }
             lastBackup = backup.createdAt
@@ -222,7 +240,7 @@ final class BackupStore {
         try withFolder { folder in
             let url = folder.appending(path: entry.name)
             if entry.inCloud { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
-            return try Backup.decode(coordinatedRead(url))
+            return try Backup.decode(Self.coordinatedRead(url))
         }
     }
 
@@ -230,7 +248,7 @@ final class BackupStore {
     func load(fileAt url: URL) throws -> Backup {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        return try Backup.decode(coordinatedRead(url))
+        return try Backup.decode(Self.coordinatedRead(url))
     }
 
     /// Replaces the data on this phone with the backup. What's here now is kept in Documents as
@@ -254,6 +272,11 @@ final class BackupStore {
         }
         // The restored data came from a backup: only back up again once something changes.
         if let restored = try? snapshot() { UserDefaults.standard.set(restored.fingerprint, forKey: Keys.fingerprint) }
+        // After the fingerprint, so turning photos on here doesn't write another backup.
+        isRestoring = true
+        includesPhotos = UserDefaults.standard.bool(forKey: Keys.photos)
+        isRestoring = false
+        restorePhotos()
         problem = nil
     }
 
@@ -274,23 +297,94 @@ final class BackupStore {
         (try? Data(contentsOf: Self.beforeRestoreURL)).flatMap { try? Backup.decode($0) }
     }
 
+    // MARK: Progress photos
+
+    /// Copies photos the folder doesn't have yet. Photos deleted in the app stay there for older backups.
+    private func backUpPhotos() {
+        guard includesPhotos, let folder = resolveFolder() else { return }
+        let destination = folder.appending(path: PhotoBackup.folderName, directoryHint: .isDirectory)
+        copyPhotos(Self.photoNames(), from: BodyStore.photoFolder, to: destination, in: folder,
+                   protection: [], done: "in the backup folder")
+    }
+
+    /// Brings back the photos the restored measurements refer to and this phone doesn't have.
+    private func restorePhotos() {
+        let names = Self.photoNames()
+        let onPhone = (try? FileManager.default.contentsOfDirectory(atPath: BodyStore.photoFolder.path)) ?? []
+        guard !PhotoBackup.missing(names, in: onPhone).isEmpty else { return }
+        guard let folder = resolveFolder() else {
+            photoNote = "To get your progress photos, choose your backup folder, then restore from it again."
+            return
+        }
+        let source = folder.appending(path: PhotoBackup.folderName, directoryHint: .isDirectory)
+        copyPhotos(names, from: source, to: BodyStore.photoFolder, in: folder,
+                   protection: .completeFileProtection, done: "on this iPhone")
+    }
+
+    /// The photo files body.json refers to.
+    private static func photoNames() -> [String] {
+        guard let data = try? Data(contentsOf: location(of: "body.json")),
+              let log = try? JSONDecoder().decode(BodyLog.self, from: data) else { return [] }
+        return log.photos.map(\.fileName)
+    }
+
+    /// Copies off the main thread, one batch at a time, so hundreds of photos don't freeze the app.
+    private func copyPhotos(_ names: [String], from source: URL, to destination: URL, in folder: URL,
+                            protection: Data.WritingOptions, done: String) {
+        guard !names.isEmpty else { return }
+        let previous = photoWork
+        let activity = BackgroundActivity(name: "Progress photos")
+        photoNote = "Copying progress photos…"
+        photoWork = Task {
+            await previous?.value
+            let failed = await Task.detached {
+                Self.copyMissing(names, from: source, to: destination, in: folder, protection: protection)
+            }.value
+            photoNote = switch failed {
+            case 0: names.count == 1 ? "1 progress photo is \(done)." : "All \(names.count) progress photos are \(done)."
+            default: "\(failed) of \(names.count) progress photos couldn't be copied. Keep the old data and try again."
+            }
+            activity.end()
+        }
+    }
+
+    /// Returns how many of `names` are still missing from `destination`.
+    private nonisolated static func copyMissing(_ names: [String], from source: URL, to destination: URL,
+                                                in folder: URL, protection: Data.WritingOptions) -> Int {
+        let accessing = folder.startAccessingSecurityScopedResource()
+        defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+        try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let present = (try? FileManager.default.contentsOfDirectory(atPath: destination.path)) ?? []
+        var failed = 0
+        for name in PhotoBackup.missing(names, in: present) {
+            do {
+                let data = try coordinatedRead(source.appending(path: name))
+                try coordinatedWrite(data, to: destination.appending(path: name), options: protection.union(.atomic))
+            } catch {
+                failed += 1
+            }
+        }
+        return failed
+    }
+
     // MARK: Files
 
-    private struct Failure: Error {
+    private struct Failure: Error, Sendable {
         let message: String
         init(_ message: String) { self.message = message }
     }
 
-    private func coordinatedWrite(_ data: Data, to url: URL) throws {
+    private nonisolated static func coordinatedWrite(_ data: Data, to url: URL,
+                                                     options: Data.WritingOptions = .atomic) throws {
         var coordinatorError: NSError?
         var writeError: Error?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinatorError) { url in
-            do { try data.write(to: url, options: .atomic) } catch { writeError = error }
+            do { try data.write(to: url, options: options) } catch { writeError = error }
         }
         if let error = coordinatorError ?? writeError { throw error }
     }
 
-    private func coordinatedRead(_ url: URL) throws -> Data {
+    private nonisolated static func coordinatedRead(_ url: URL) throws -> Data {
         var coordinatorError: NSError?
         var result: Result<Data, Error> = .failure(Failure("Couldn't read the backup."))
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinatorError) { url in

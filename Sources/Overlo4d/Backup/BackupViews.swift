@@ -35,6 +35,10 @@ struct BackupSettingsSection: View {
                         .font(Typo.body(15, .semibold))
                         .padding(14)
                     divider
+                    Toggle("Include progress photos", isOn: $backup.includesPhotos)
+                        .font(Typo.body(15, .semibold))
+                        .padding(14)
+                    divider
                     Button {
                         backup.backUpNow()
                     } label: {
@@ -68,6 +72,12 @@ struct BackupSettingsSection: View {
             Text(footnote)
                 .font(Typo.body(13))
                 .foregroundStyle(backup.problem == nil ? Theme.ink3 : Theme.danger)
+
+            if let note = backup.photoNote {
+                Text(note)
+                    .font(Typo.body(13))
+                    .foregroundStyle(Theme.ink3)
+            }
         }
         .onAppear { if backup.isSetUp { backup.refreshList() } }
         .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),
@@ -133,7 +143,7 @@ struct BackupSettingsSection: View {
         if backup.isSetUp {
             return "Backs up when you leave the app after a change. Keeps the last 5 and one a day for a month."
         }
-        return "Workouts, plans, programs, food, sleep, coach chats and settings go into one file, so a new iPhone can restore them. API keys and Health access stay on this phone."
+        return "Workouts, plans, programs, food, sleep, body measurements, coach chats and settings go into one file, so a new iPhone can restore them. API keys and Health access stay on this phone."
     }
 
     private func choose(_ load: () throws -> Backup) {
@@ -162,7 +172,7 @@ struct BackupSettingsSection: View {
         if let gym = backup.files["gym.json"], let data = try? JSONDecoder().decode(GymData.self, from: gym) {
             parts.append(data.workouts.count == 1 ? "1 workout" : "\(data.workouts.count) workouts")
         }
-        let names = [("programs.json", "programs"), ("food.json", "food"), ("sleep.json", "sleep"), ("coach.json", "coach")]
+        let names = [("programs.json", "programs"), ("food.json", "food"), ("sleep.json", "sleep"), ("body.json", "body"), ("coach.json", "coach")]
         parts += names.filter { backup.files[$0.0] != nil }.map(\.1)
         let when = backup.createdAt.formatted(date: .abbreviated, time: .shortened)
         return "\(when) · \(backup.device) · \(parts.joined(separator: ", "))"

@@ -64,9 +64,9 @@ private func day(_ text: String) -> Date {
         #expect(lines.count == 5)  // header, three sets, trailing empty line
         #expect(lines[0].hasPrefix("Date,Workout,Duration (min),Exercise,"))
         #expect(lines[0].components(separatedBy: ",").count == WorkoutCSV.columns.count)
-        #expect(lines[1] == "2026-10-20 18:02,\"Push, heavy\",68,Bench Press,Chest,\"Chest, Triceps\",Barbell,A,1,Warm-up,40,10,,,,400,53.33,,,")
-        #expect(lines[2] == "2026-10-20 18:02,\"Push, heavy\",68,Bench Press,,,,,2,Normal,82.5,5,,,,412.5,96.25,Heaviest Weight; Best 1RM,,")
-        #expect(lines[3] == "2026-10-20 18:02,Run,,Running,,,,,1,Normal,,,,5000,1500,,,,,")
+        #expect(lines[1] == "2026-10-20 18:02,\"Push, heavy\",68,Bench Press,Chest,\"Chest, Triceps\",Barbell,A,1,Warm-up,40,10,,,,,400,53.33,,,")
+        #expect(lines[2] == "2026-10-20 18:02,\"Push, heavy\",68,Bench Press,,,,,2,Normal,82.5,5,,,,,412.5,96.25,Heaviest Weight; Best 1RM,,")
+        #expect(lines[3] == "2026-10-20 18:02,Run,,Running,,,,,1,Normal,,,,5000,1500,,,,,,")
         #expect(lines[4].isEmpty)
     }
 

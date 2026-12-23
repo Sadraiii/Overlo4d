@@ -223,13 +223,28 @@ public enum SleepAnalysis {
         )
     }
 
+    /// The log for a night recorded with Good night and I'm up. Nil under an hour (a mistake) or
+    /// over 20 hours (I'm up was forgotten).
+    public static func tappedLog(from start: Date, to end: Date) -> ManualSleep? {
+        let length = end.timeIntervalSince(start)
+        guard length >= 3600, length <= 20 * 3600 else { return nil }
+        return ManualSleep(bedtime: start, wake: end, awakeMinutes: 15, tapped: true)
+    }
+
     /// Health nights and hand-logged ones together, newest first. A typed-in night replaces
-    /// Health's for the same day, since the user entered it on purpose; a tapped one doesn't.
+    /// any other for the same day, since the user entered it on purpose. A tapped one gives way to
+    /// Health's record of the same night, but not to a separate, shorter nap.
     public static func combine(health: [SleepNight], manual: [ManualSleep], calendar: Calendar = .current) -> [SleepNight] {
         var byDay = Dictionary(health.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
-        for log in manual {
-            let night = night(from: log, calendar: calendar)
-            if log.tapped, byDay[night.day].map({ !$0.isManual }) == true { continue }
+        // Typed nights go last, so a late I'm up can't replace one.
+        for log in manual.filter(\.tapped) + manual.filter({ !$0.tapped }) {
+            var night = night(from: log, calendar: calendar)
+            if log.tapped, let other = byDay[night.day], !other.isManual {
+                let sameNight = other.bedtime < night.wake && other.wake > night.bedtime
+                if sameNight || other.asleep >= night.asleep { continue }
+                night.naps = (other.naps + [DateInterval(start: other.bedtime, end: other.wake)])
+                    .sorted { $0.start < $1.start }
+            }
             byDay[night.day] = night
         }
         return byDay.values.sorted { $0.day > $1.day }

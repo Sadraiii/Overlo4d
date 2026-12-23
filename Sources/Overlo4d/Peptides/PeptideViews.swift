@@ -254,6 +254,8 @@ struct PeptideDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft = PeptideProfile()
     @State private var loaded = false
+    /// The profile as the vial count last changed, so retyping the vial size doesn't refill it.
+    @State private var vialBefore: PeptideProfile?
     @State private var logging: PeptideProfile?
     @State private var confirmingVial = false
     @State private var confirmingDelete = false
@@ -349,6 +351,7 @@ struct PeptideDetailView: View {
         .onAppear {
             guard !loaded, let saved else { return }
             draft = saved
+            vialBefore = saved
             loaded = true
         }
         .onChange(of: draft) { _, edited in
@@ -361,12 +364,14 @@ struct PeptideDetailView: View {
             current.remainingMg = remaining
             current.vialOpened = opened
             current.createdAt = created
-            if current != store.profile(id) { store.save(current) }
+            if current != store.profile(id) { store.save(current, vialBefore: vialBefore) }
         }
+        .onChange(of: store.data.logs) { vialBefore = store.profile(id) }
         .sheet(item: $logging) { profile in PeptideLogSheet(store: store, profile: profile) }
         .confirmationDialog("Start a new vial?", isPresented: $confirmingVial, titleVisibility: .visible) {
             Button("New vial, \(PeptideFormat.number(draft.vialMg, places: 2)) mg") {
                 store.startNewVial(id)
+                vialBefore = store.profile(id)
                 // Opening one takes it from the spares; keep the form in step.
                 if let spares = store.profile(id)?.spareVials { draft.spareVials = spares }
             }

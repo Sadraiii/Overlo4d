@@ -224,7 +224,12 @@ struct CardioLogSheet: View {
         let health = health
         Task {
             // An edited session replaces its copy in Health.
-            if let oldHealthID { _ = await health.deleteWorkout(oldHealthID) }
+            // A copy that can't be removed (saved before a restore, or Health is off) stays the copy:
+            // saving another would count the session twice.
+            if let oldHealthID, !(await health.deleteWorkout(oldHealthID)) {
+                gym.setCardioHealthID(oldHealthID, for: session.id)
+                return
+            }
             if let saved = await health.save(session) {
                 gym.setCardioHealthID(saved, for: session.id)
             }

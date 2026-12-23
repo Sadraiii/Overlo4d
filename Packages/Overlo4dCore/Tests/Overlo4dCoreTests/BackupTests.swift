@@ -69,6 +69,12 @@ private func day(_ day: Int, _ hour: Int = 12) -> Date {
         #expect(BackupName.logicalName(".\(name).icloud") == name)
     }
 
+    @Test func onlyMissingPhotosAreCopied() {
+        let present = ["a.jpg", ".b.jpg.icloud"]
+        #expect(PhotoBackup.missing(["a.jpg", "b.jpg", "c.jpg"], in: present) == ["c.jpg"])
+        #expect(PhotoBackup.missing(["a.jpg"], in: []) == ["a.jpg"])
+    }
+
     @Test func retentionKeepsRecentAndOnePerDay() {
         let backups = [
             "a": day(30, 18), "b": day(30, 14), "c": day(30, 9), "d": day(30, 8), "e": day(30, 7),

@@ -100,6 +100,21 @@ public enum WorkoutImport {
         return columns.names.contains { $0.hasPrefix("weight") && ($0.contains("kg") || $0.contains("lb")) } || columns.has("weightunit")
     }
 
+    /// The text of a picked file. UTF-16 only when it starts with its byte order mark: any
+    /// even number of bytes "decodes" as UTF-16, which turned a Windows-encoded file into noise.
+    public static func decode(_ data: Data) -> String? {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) { return String(data: data, encoding: .utf16) }
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
+    }
+
+    /// The kind an exercise's sets describe across every workout in the file, not just its first:
+    /// dips done without weight one day and with it the next are a weighted exercise.
+    public static func kind(of name: String, in workouts: [ImportedWorkout]) -> String {
+        let key = nameKey(name)
+        let sets = workouts.flatMap(\.exercises).filter { nameKey($0.name) == key }.flatMap(\.sets)
+        return ImportedExercise(name: name, notes: "", superset: nil, sets: sets).kind
+    }
+
     // MARK: Rows
 
     /// One set with what it belongs to.
@@ -246,7 +261,8 @@ public enum WorkoutImport {
             rpe: positive(columns.value("rpe", in: row))
         )
         guard set.weight != nil || set.reps != nil || set.meters != nil || set.seconds != nil else { return nil }
-        let length = duration(columns.value("duration", in: row))
+        // Strong for Android calls the column "Workout Duration".
+        let length = duration(columns.value("duration", in: row)) ?? duration(columns.value("workoutduration", in: row))
         return Row(
             workout: columns.value("workoutname", in: row),
             start: start,
@@ -307,7 +323,7 @@ public enum WorkoutImport {
             assistance: positive(columns.value("assistancekg", in: row)),
             meters: positive(columns.value("distancem", in: row)),
             seconds: positive(columns.value("times", in: row)).flatMap(count),
-            rpe: nil
+            rpe: positive(columns.value("rpe", in: row))
         )
         guard set.weight != nil || set.reps != nil || set.meters != nil || set.seconds != nil || set.assistance != nil else { return nil }
         let minutes = positive(columns.value("durationmin", in: row))

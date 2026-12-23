@@ -4,6 +4,8 @@ import HealthKit
 /// A workout from Apple Health that Overlo4d didn't record, e.g. a run tracked on Apple Watch.
 struct HealthWorkout: Identifiable, Hashable, Sendable {
     let id: UUID
+    /// The record's own ID, on workouts saved by Overlo4d.
+    let externalID: UUID?
     let name: String
     let symbol: String
     /// Strength-type sessions, which can be the same session as an Overlo4d workout.
@@ -26,6 +28,7 @@ extension HealthWorkout {
         let distanceTypes = [HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKQuantityType(.distanceSwimming)]
         self.init(
             id: workout.uuid,
+            externalID: (workout.metadata?[HKMetadataKeyExternalUUID] as? String).flatMap(UUID.init(uuidString:)),
             name: info.name,
             symbol: info.symbol,
             isStrengthLike: info.strength,

@@ -201,6 +201,39 @@ import Testing
         #expect(data.profiles[0].leftMg == 1)
     }
 
+    @Test func deletingGivesBackOnlyWhatWasTaken() {
+        var data = PeptideData()
+        let profile = PeptideProfile(name: "A", vialMg: 1, waterMl: 1, dose: 0.6, doseUnit: .mg)
+        data.save(profile, now: date(5))
+        // Backdated to before the vial was added: still counted against it, so still given back.
+        let backdated = data.log(profile.id, at: date(4), site: nil)
+        #expect(close(data.profiles[0].leftMg, 0.4))
+        let short = data.log(profile.id, at: date(6), site: nil)
+        #expect(data.profiles[0].leftMg == 0)
+        data.deleteLog(short!.id)
+        #expect(close(data.profiles[0].leftMg, 0.4))
+        data.deleteLog(backdated!.id)
+        #expect(close(data.profiles[0].leftMg, 1))
+    }
+
+    @Test func retypingTheVialSizeKeepsTheCount() {
+        var data = PeptideData()
+        let profile = PeptideProfile(name: "A", vialMg: 5, waterMl: 2, dose: 250)
+        data.save(profile, now: date(1))
+        data.log(profile.id, at: date(2), site: nil)
+        let before = data.profiles[0]
+        var typed = before
+        typed.vialMg = 0
+        data.save(typed, now: date(3), vialBefore: before)
+        typed.vialMg = 5
+        data.save(typed, now: date(3), vialBefore: before)
+        #expect(close(data.profiles[0].leftMg, 4.75))
+        #expect(data.profiles[0].vialOpened == date(1))
+        typed.vialMg = 10
+        data.save(typed, now: date(4), vialBefore: before)
+        #expect(data.profiles[0].leftMg == 10)
+    }
+
     @Test func untrackedProfilesStayFull() {
         var data = PeptideData()
         let profile = PeptideProfile(name: "A", vialMg: 5, waterMl: 2, dose: 250, tracksVial: false)
@@ -460,6 +493,29 @@ import Testing
         data.save(profile, now: date(1))
         let daily = data.reminders(data.profiles[0], days: 10, now: date(14, hour: 9), calendar: utc)
         #expect(daily == [date(15, hour: 8)] + [date(23, hour: 8)])
+    }
+
+    @Test func missedWeeklyEntries() {
+        var data = PeptideData()
+        var profile = PeptideProfile(name: "A", vialMg: 5, waterMl: 2, dose: 250, schedule: .weekly)
+        profile.reminderMinutes = 8 * 60
+        data.save(profile, now: date(1))
+        data.log(profile.id, at: date(1), site: nil)
+        // Due the 8th and not logged: one missed entry, not one for every day after it.
+        #expect(data.adherence(data.profiles[0], now: date(15), calendar: utc) == PeptideAdherence(planned: 2, logged: 1, days: 14))
+        // After the reminder time on the due day, tomorrow still gets one.
+        #expect(data.reminders(data.profiles[0], days: 8, now: date(8, hour: 20), calendar: utc) == [date(9, hour: 8)])
+    }
+
+    @Test func remindersKeepTheClockTimeWhenClocksChange() {
+        var london = Calendar(identifier: .gregorian)
+        london.timeZone = TimeZone(identifier: "Europe/London")!
+        // Clocks go forward on 29 March 2026.
+        let now = london.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 0, minute: 30))!
+        var profile = PeptideProfile(name: "A")
+        profile.reminderMinutes = 9 * 60
+        let times = PeptideData(profiles: [profile]).reminders(profile, days: 1, now: now, calendar: london)
+        #expect(times.map { london.component(.hour, from: $0) } == [9])
     }
 
     @Test func entriesByDay() {

@@ -191,7 +191,7 @@ extension GymStore {
         func definition(for item: WorkoutImport.ImportedExercise) -> ExerciseDef {
             let known = exercises + newDefs
             if let index = WorkoutImport.match(item.name, in: known.map(\.name)) { return known[index] }
-            let def = ExerciseDef(name: item.name, muscle: .other, kind: ExerciseKind(rawValue: item.kind) ?? .weightReps, isCustom: true)
+            let def = ExerciseDef(name: item.name, muscle: .other, kind: ExerciseKind(rawValue: WorkoutImport.kind(of: item.name, in: imported)) ?? .weightReps, isCustom: true)
             newDefs.append(def)
             return def
         }

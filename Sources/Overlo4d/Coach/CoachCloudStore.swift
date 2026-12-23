@@ -147,7 +147,7 @@ final class CoachCloudStore {
 /// Background time for a network call. Without an expiration handler iOS kills the app when the
 /// time runs out mid-upload (slow network); this ends the task instead.
 @MainActor
-private final class BackgroundActivity {
+final class BackgroundActivity {
     private var id: UIBackgroundTaskIdentifier = .invalid
 
     init(name: String) {

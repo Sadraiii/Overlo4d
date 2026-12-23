@@ -23,6 +23,7 @@ public struct ExportedSet: Sendable, Equatable {
     public var assistance: Double?
     public var meters: Double?
     public var seconds: Int?
+    public var rpe: Double?
     public var volume: Double?
     public var estimatedOneRepMax: Double?
     /// Labels of the records the set broke, e.g. "Heaviest Weight".
@@ -32,7 +33,7 @@ public struct ExportedSet: Sendable, Equatable {
         workoutStart: Date, workoutEnd: Date?, workoutName: String, workoutNotes: String = "",
         exercise: String, muscleGroup: String = "", muscles: String = "", equipment: String = "", exerciseNotes: String = "",
         superset: String? = nil, setNumber: Int, setType: String = "Normal",
-        weight: Double? = nil, reps: Int? = nil, assistance: Double? = nil, meters: Double? = nil, seconds: Int? = nil,
+        weight: Double? = nil, reps: Int? = nil, assistance: Double? = nil, meters: Double? = nil, seconds: Int? = nil, rpe: Double? = nil,
         volume: Double? = nil, estimatedOneRepMax: Double? = nil, records: [String] = []
     ) {
         self.workoutStart = workoutStart
@@ -52,6 +53,7 @@ public struct ExportedSet: Sendable, Equatable {
         self.assistance = assistance
         self.meters = meters
         self.seconds = seconds
+        self.rpe = rpe
         self.volume = volume
         self.estimatedOneRepMax = estimatedOneRepMax
         self.records = records
@@ -109,7 +111,7 @@ public enum CSV {
 public enum WorkoutCSV {
     public static let columns = [
         "Date", "Workout", "Duration (min)", "Exercise", "Muscle group", "Muscles", "Equipment", "Superset",
-        "Set", "Set type", "Weight (kg)", "Reps", "Assistance (kg)", "Distance (m)", "Time (s)",
+        "Set", "Set type", "Weight (kg)", "Reps", "Assistance (kg)", "Distance (m)", "Time (s)", "RPE",
         "Volume (kg)", "Est. 1RM (kg)", "Records", "Exercise notes", "Workout notes",
     ]
 
@@ -139,6 +141,7 @@ public enum WorkoutCSV {
                 CSV.number(set.assistance),
                 CSV.number(set.meters),
                 CSV.number(set.seconds),
+                CSV.number(set.rpe),
                 CSV.number((set.volume ?? 0) > 0 ? set.volume : nil),
                 CSV.number((set.estimatedOneRepMax ?? 0) > 0 ? set.estimatedOneRepMax : nil),
                 CSV.field(set.records.joined(separator: "; ")),

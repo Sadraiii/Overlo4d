@@ -214,7 +214,8 @@ struct PeptidePlanForm: View {
     private var reminderTime: Binding<Date> {
         Binding(
             get: {
-                Calendar.current.date(byAdding: .minute, value: profile.reminderMinutes ?? 0, to: Calendar.current.startOfDay(for: .now)) ?? .now
+                let minutes = profile.reminderMinutes ?? 0
+                return Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
             },
             set: { date in
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: date)

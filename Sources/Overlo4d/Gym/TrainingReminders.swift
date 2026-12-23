@@ -38,7 +38,8 @@ enum TrainingReminders {
         let settings = settings
         let weeklyReport = UserDefaults.standard.bool(forKey: Keys.weeklyReport)
         let calendar = Calendar.current
-        let last = gym.activityDates.max()
+        // The workout in progress counts, so "Time to train" doesn't fire in the middle of it.
+        let last = (gym.activityDates + [gym.activeWorkout?.startedAt].compactMap { $0 }).max()
         let trainedToday = last.map { calendar.isDate($0, inSameDayAs: now) } ?? false
         let upcoming = WorkoutReminders.upcoming(settings, now: now, trainedToday: trainedToday, calendar: calendar)
         let nudge = WorkoutReminders.nudge(settings, lastWorkout: last, now: now, calendar: calendar)

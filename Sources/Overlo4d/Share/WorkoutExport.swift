@@ -32,6 +32,7 @@ enum WorkoutExport {
                         assistance: set.assistance,
                         meters: set.meters,
                         seconds: set.seconds,
+                        rpe: set.rpe,
                         volume: set.volume,
                         // Added weight on a pull-up isn't a one-rep max.
                         estimatedOneRepMax: kind == .weightReps ? set.estimatedOneRepMax : nil,
@@ -114,7 +115,11 @@ enum WorkoutExport {
         let backup = GymBackup(
             version: AppVersion.number,
             exportedAt: .now,
-            data: GymData(exercises: gym.exercises, workouts: gym.workouts, plans: gym.plans)
+            data: GymData(
+                exercises: gym.exercises, workouts: gym.workouts, plans: gym.plans,
+                exerciseNotes: Dictionary(uniqueKeysWithValues: gym.exerciseNotes.map { ($0.key.uuidString, $0.value) }),
+                cardio: gym.cardio
+            )
         )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

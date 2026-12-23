@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import Overlo4dKit
 import VisionKit
@@ -9,6 +10,8 @@ struct BarcodeScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
     @State private var scanned = false
+    /// Changes once the camera question is answered, so `canScan` is read again.
+    @State private var cameraAnswered = false
 
     private var canScan: Bool {
         DataScannerViewController.isSupported && DataScannerViewController.isAvailable
@@ -29,7 +32,7 @@ struct BarcodeScannerSheet: View {
                         .strokeBorder(.white.opacity(0.85), lineWidth: 3)
                         .frame(width: 280, height: 150)
                         .allowsHitTesting(false)
-                } else {
+                } else if cameraAnswered || AVCaptureDevice.authorizationStatus(for: .video) != .notDetermined {
                     VStack(spacing: 10) {
                         Image(systemName: "camera.fill").font(.system(size: 32))
                         Text("Camera not available")
@@ -42,6 +45,12 @@ struct BarcodeScannerSheet: View {
                     .foregroundStyle(.white)
                     .padding(32)
                 }
+            }
+            // The scanner isn't available until camera access is given, so ask for it here.
+            .task {
+                guard AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined else { return }
+                _ = await AVCaptureDevice.requestAccess(for: .video)
+                cameraAnswered = true
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 8) {

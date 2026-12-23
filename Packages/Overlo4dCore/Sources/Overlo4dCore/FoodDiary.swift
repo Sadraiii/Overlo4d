@@ -125,6 +125,16 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         return copies.count
     }
 
+    /// When the last meal was eaten, going back to yesterday. Entries added for another day than the
+    /// one they were typed in on are skipped: their time says when they were typed, not eaten.
+    public func lastMealTime(now: Date = .now, calendar: Calendar = .current) -> Date? {
+        let yesterday = DayKey(now, calendar: calendar).adding(days: -1, calendar: calendar)
+        return entries
+            .filter { $0.day >= yesterday && $0.day == DayKey($0.loggedAt, calendar: calendar) && $0.loggedAt <= now }
+            .map(\.loggedAt)
+            .max()
+    }
+
     /// Calories eaten on each of the `count` days ending with `last`, oldest first.
     public func calories(last count: Int, endingOn last: DayKey) -> [(day: DayKey, kcal: Double)] {
         (0..<count).reversed().map { back in

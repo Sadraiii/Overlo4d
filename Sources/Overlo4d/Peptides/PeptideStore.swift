@@ -40,7 +40,9 @@ final class PeptideStore {
 
     func profile(_ id: UUID) -> PeptideProfile? { data.profile(id) }
 
-    func save(_ profile: PeptideProfile) { change { $0.save(profile, now: .now) } }
+    func save(_ profile: PeptideProfile, vialBefore: PeptideProfile? = nil) {
+        change { $0.save(profile, now: .now, vialBefore: vialBefore) }
+    }
     func deleteProfile(_ id: UUID) { change { $0.deleteProfile(id) } }
     func startNewVial(_ id: UUID) { change { $0.startNewVial(id, now: .now) } }
 
@@ -78,6 +80,8 @@ final class PeptideStore {
                 $0.merge(imported)
             }
         }
+        // A new install hasn't been asked yet, and imported reminders would never show.
+        if data.profiles.contains(where: { $0.reminderMinutes != nil }) { PeptideReminders.requestPermission() }
     }
 
     /// Removes every profile and entry.

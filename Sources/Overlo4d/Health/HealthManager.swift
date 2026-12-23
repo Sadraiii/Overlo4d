@@ -68,6 +68,11 @@ final class HealthManager {
         HKQuantityType(.distanceCycling),
         HKQuantityType(.distanceSwimming),
         HKCategoryType(.sleepAnalysis),
+        // To see food saved by the app before a restore, so it isn't saved twice.
+        HKQuantityType(.dietaryEnergyConsumed),
+        HKQuantityType(.dietaryCarbohydrates),
+        HKQuantityType(.dietaryProtein),
+        HKQuantityType(.dietaryFatTotal),
     ]
 
     private static let shareTypes: Set<HKSampleType> = [
@@ -99,6 +104,10 @@ final class HealthManager {
     }
 
     func refresh() async {
+        // A restore writes this setting while the app is running.
+        if let saves = UserDefaults.standard.object(forKey: "healthSavesWorkouts") as? Bool, saves != savesWorkouts {
+            savesWorkouts = saves
+        }
         guard isAvailable, isConnected else { return }
         if !askedForNewTypes {
             askedForNewTypes = true
@@ -125,7 +134,8 @@ final class HealthManager {
         async let average = Self.statistic(.heartRate, option: .discreteAverage, unit: bpm, from: start, to: end, store: store)
         async let max = Self.statistic(.heartRate, option: .discreteMax, unit: bpm, from: start, to: end, store: store)
         let result = WorkoutHealth(activeEnergy: await energy, averageHeartRate: await average, maxHeartRate: await max)
-        workoutHealth[key] = result
+        // Nothing yet isn't cached: a Watch may still be syncing.
+        if !result.isEmpty { workoutHealth[key] = result }
         return result
     }
 
@@ -321,8 +331,11 @@ final class HealthManager {
     }
 
     private nonisolated static func saveFood(_ items: [FoodSample], store: HKHealthStore) async {
+        // Entries another app already saved (this app under its old bundle ID) can't be replaced,
+        // so saving them again would double the day's totals.
+        let elsewhere = await foodSavedElsewhere(items.map(\.id), store: store)
         var samples: [HKQuantitySample] = []
-        for item in items {
+        for item in items where !elsewhere.contains(item.id) {
             let metadata: [String: Any] = [HKMetadataKeyExternalUUID: item.id, HKMetadataKeyFoodType: item.name]
             for (id, unit, value) in foodQuantities(item.nutrients) where value > 0 {
                 samples.append(HKQuantitySample(
@@ -336,6 +349,22 @@ final class HealthManager {
         }
         guard !samples.isEmpty else { return }
         try? await store.save(samples)
+    }
+
+    private nonisolated static func foodSavedElsewhere(_ ids: [String], store: HKHealthStore) async -> Set<String> {
+        let own = HKSource.default()
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: ids)
+        var found: Set<String> = []
+        for (id, _, _) in foodQuantities(.zero) {
+            let descriptor = HKSampleQueryDescriptor(
+                predicates: [.quantitySample(type: HKQuantityType(id), predicate: predicate)],
+                sortDescriptors: []
+            )
+            for sample in (try? await descriptor.result(for: store)) ?? [] where sample.sourceRevision.source != own {
+                if let id = sample.metadata?[HKMetadataKeyExternalUUID] as? String { found.insert(id) }
+            }
+        }
+        return found
     }
 
     private nonisolated static func deleteFood(_ ids: [String], store: HKHealthStore) async {

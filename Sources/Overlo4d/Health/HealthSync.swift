@@ -21,7 +21,7 @@ enum HealthSync {
     static func finished(_ workout: Workout, gym: GymStore, health: HealthManager) async {
         guard health.isConnected, let end = workout.endedAt else { return }
         let nearby = await health.workouts(since: workout.startedAt.addingTimeInterval(-3 * 3600))
-        let candidates = nearby.filter(\.isStrengthLike).map { (id: $0.id, interval: $0.interval) }
+        let candidates = gym.notRecordedHere(nearby).filter(\.isStrengthLike).map { (id: $0.id, interval: $0.interval) }
         if let match = Overlap.bestMatch(for: DateInterval(start: workout.startedAt, end: end), in: candidates) {
             gym.setHealthLink(for: workout.id, linked: match, saved: nil)
         } else if let saved = await health.save(workout) {

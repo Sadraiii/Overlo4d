@@ -61,6 +61,8 @@ struct RecipesView: View {
     @State private var filters: Set<Spoonacular.Filter> = [.highProtein]
     @State private var results = OnlineResults<Recipe>()
     @State private var toast: String?
+    /// Counts searches, so a slow earlier one can't replace a newer one's results.
+    @State private var searchNumber = 0
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
@@ -151,7 +153,11 @@ struct RecipesView: View {
         let text = trimmedQuery
         guard !text.isEmpty else { return }
         let filters = self.filters
-        results = await OnlineResults.load { try await FoodAPI.recipes(text, filters: filters) } loading: { results = OnlineResults(loading: true) }
+        searchNumber += 1
+        let number = searchNumber
+        let found: OnlineResults<Recipe> = await OnlineResults.load { try await FoodAPI.recipes(text, filters: filters) } loading: { results = OnlineResults(loading: true) }
+        guard number == searchNumber else { return }
+        results = found
     }
 }
 

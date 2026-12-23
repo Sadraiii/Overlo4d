@@ -84,9 +84,9 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 
 **Sleep** (`Sleep/*`; Overlo4dCore `Sleep`, `SleepInsights`, `SleepLinks`): Health stages + manual logging, sleep score, wind-down/bedtime reminders, caffeine cutoff, "Good night" buttons, tags linked to workouts/food, AI sleep review.
 
-**Body** (`Body/*`; Overlo4dCore `Body`): measurements (body fat and waist also read from Health), progress photos front/side/back, side-by-side and slider compare. Photos are not in the iCloud backup.
+**Body** (`Body/*`; Overlo4dCore `Body`): measurements (body fat and waist also read from Health), progress photos front/side/back, side-by-side and slider compare. The backup copies photos beside its JSON file only when "Include progress photos" is on (`PhotoBackup`, off by default).
 
-**Health** (`Health/*`): HealthKit read (steps, energy, exercise minutes, sleep, weight, body fat, waist, workouts) and write (finished workouts); imports other apps' / Watch workouts, merges overlapping sessions (`Overlo4dCore/Overlap`, `HealthLinking`). Health access is re-granted on a new phone.
+**Health** (`Health/*`): HealthKit read (steps, energy, exercise minutes, sleep, weight, body fat, waist, workouts) and write (finished workouts); imports other apps' / Watch workouts, merges overlapping sessions (`Overlo4dCore/Overlap`, `HealthLinking`). Health access is re-granted on a new phone. Health treats samples from the old bundle ID (xtool build) as another app's, so copies are recognised by ID (`HealthLinking.isCopy`, food record IDs).
 
 **Peptides** (`Peptides/*`; Overlo4dCore `Peptides`): private tracker opened only from Settings › Private (full-screen cover, Hide button closes it and Settings). `Reconstitution` maths for U-100 syringes (mg/mL = vial mg ÷ water mL; mcg per unit = mcg/mL ÷ 100; units = target mcg ÷ mcg per unit, rounded to the nearest 1 or 0.5 unit mark), `SyringeGauge` (Canvas), schedules, site rotation, vial countdown; `PeptideInsights` (Overlo4dCore): cycles (weeks on/off, nothing due when off), adherence, reminder dates, `PeptideTrainingSummary` (workouts/week and body weight since a start day vs the time before), mixed-vial age, spare vials; per-entry custom draw and feeling 1–5. The tracker gets workouts and weights as a plain `PeptideTrainingContext` snapshot when it opens (one-way). `PeptideReminders` schedules generic "You have a reminder." notifications (ids `pep.N`), refreshed on change and when the app backgrounds; no PIN (removed at the user's request), the screen only blanks in the app switcher. Ships no suggested amounts; keep it that way and keep it isolated from the rest of the app.
 
@@ -94,7 +94,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 
 **Widgets** (`Overlo4dWidget/*`): Training, Food, Reps; small/medium/large + lock-screen accessory + StandBy; tint-safe colours (`WidgetColors`). They read App Group JSON snapshots written by the app; app reloads timelines on going to background. Training shows the weekly goal from `ActivitySnapshot.weeklyGoal` (rewritten when the goal changes).
 
-**Backup** (`Backup/*`, `Overlo4dCore/Backup`): one JSON of all data files + settings written to a user-picked folder (iCloud Drive) via security-scoped bookmark; automatic when leaving the app if data changed; restore on a new phone. Add any new data file to `BackupStore.documentFiles`.
+**Backup** (`Backup/*`, `Overlo4dCore/Backup`): one JSON of all data files + settings written to a user-picked folder (iCloud Drive) via security-scoped bookmark; automatic when leaving the app if data changed; restore on a new phone. Progress photos go to `ProgressPhotos/` in that folder when switched on. Add any new data file to `BackupStore.documentFiles`.
 
 ## Integrations
 | Service | Where | Notes |
@@ -123,11 +123,11 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.19 / 19, stage "Beta".
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.20 / 20, stage "Beta".
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.
-- Known gaps / ideas: body weight kg only, no watchOS app, no interactive widget buttons (xtool), progress photos not in backup.
+- Known gaps / ideas: body weight kg only, no watchOS app, no interactive widget buttons (xtool), progress photos only in the backup when switched on.
 
 ## Git rules (the user's standing rules)
 - **Commit straight to `main`. No branches, no PRs.** Always `git pull --rebase origin main` first: other Claude threads commit to main concurrently (e.g. muscle GIFs, new features).
