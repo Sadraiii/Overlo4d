@@ -6,11 +6,20 @@ struct RecoveryRoute: Hashable {}
 
 /// Recovery shading shared by the Home card and the full screen.
 enum RecoveryStyle {
-    /// Orange while recovering (strongest just after training), green once ready again.
+    /// How far the orange may pale. Any paler and an almost recovered muscle looks untrained.
+    private static let palest = 0.35
+
+    /// Green pushed away from the card colour, so ready and recovering differ in lightness as well
+    /// as hue and stay apart with red-green colour blindness.
+    static let ready = Theme.good.mix(with: Theme.ink, by: 0.4)
+
+    /// Orange while recovering, strongest just after training.
+    static func recovering(progress: Double) -> Color {
+        Theme.hot.mix(with: Theme.card, by: palest * progress)
+    }
+
     static func color(_ status: Recovery.Status) -> Color {
-        status.isReady
-            ? Theme.good.mix(with: Theme.card, by: 0.35)
-            : Theme.hot.mix(with: Theme.card, by: 0.6 * status.progress)
+        status.isReady ? ready : recovering(progress: status.progress)
     }
 
     static func shades(_ statuses: [Muscle: Recovery.Status]) -> [Muscle: Color] {
@@ -26,7 +35,7 @@ enum RecoveryStyle {
         return status.readyAt.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 
-    /// Muscle groups worth training today: trained groups that are fully recovered, then untrained ones.
+    /// Splits the muscle groups into those worth training today and those with a muscle still recovering.
     static func readyGroups(_ statuses: [Muscle: Recovery.Status]) -> (ready: [MuscleGroup], recovering: [MuscleGroup]) {
         let groups: [MuscleGroup] = [.chest, .back, .shoulders, .biceps, .triceps, .legs, .glutes, .core]
         let recovering = groups.filter { group in
@@ -41,45 +50,56 @@ struct RecoveryCard: View {
     @Environment(GymStore.self) private var gym
 
     var body: some View {
-        let statuses = gym.recovery()
-        if !statuses.isEmpty {
-            let groups = RecoveryStyle.readyGroups(statuses)
-            NavigationLink(value: RecoveryRoute()) {
-                HStack(alignment: .center, spacing: 14) {
-                    AnatomyFigure(shades: RecoveryStyle.shades(statuses))
-                        .frame(width: 92, height: 96)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Recovery").eyebrow()
-                        Text(groups.recovering.isEmpty ? "All rested" : "Ready: \(Self.list(groups.ready))")
-                            .font(Typo.title(17))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !groups.recovering.isEmpty {
-                            HStack(spacing: 5) {
-                                Circle().fill(Theme.hot).frame(width: 7, height: 7)
-                                Text("Resting: \(Self.list(groups.recovering))")
-                                    .font(Typo.body(13))
-                                    .foregroundStyle(Theme.ink2)
-                                    .lineLimit(2)
-                            }
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").accessibilityHidden(true)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.ink3)
-                }
-                .card(padding: 14, cornerRadius: 20)
-                .contentShape(.rect)
+        if !gym.recovery().isEmpty {
+            // Muscles become ready while Home stays open.
+            TimelineView(.everyMinute) { _ in
+                link(gym.recovery())
             }
-            .buttonStyle(.pressable)
         }
     }
 
+    private func link(_ statuses: [Muscle: Recovery.Status]) -> some View {
+        let groups = RecoveryStyle.readyGroups(statuses)
+        return NavigationLink(value: RecoveryRoute()) {
+            HStack(alignment: .center, spacing: 14) {
+                AnatomyFigure(shades: RecoveryStyle.shades(statuses))
+                    .frame(width: 92, height: 96)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Recovery").eyebrow()
+                    Text(headline(groups))
+                        .font(Typo.title(17))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !groups.recovering.isEmpty {
+                        HStack(spacing: 5) {
+                            Circle().fill(Theme.hot).frame(width: 7, height: 7)
+                            Text("Resting: \(Self.list(groups.recovering))")
+                                .font(Typo.body(13))
+                                .foregroundStyle(Theme.ink2)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.ink3)
+            }
+            .card(padding: 14, cornerRadius: 20)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private func headline(_ groups: (ready: [MuscleGroup], recovering: [MuscleGroup])) -> String {
+        if groups.recovering.isEmpty { return "All rested" }
+        return groups.ready.isEmpty ? "All resting" : "Ready: \(Self.list(groups.ready))"
+    }
+
     static func list(_ groups: [MuscleGroup]) -> String {
-        groups.isEmpty ? "–" : groups.map(\.label).joined(separator: ", ")
+        groups.map(\.label).joined(separator: ", ")
     }
 }
 
@@ -89,23 +109,35 @@ struct RecoveryView: View {
     @State private var selected: Muscle?
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 300)) { context in
-            let statuses = gym.recovery(now: context.date)
+        TimelineView(.everyMinute) { _ in
+            // The timeline's date is its last tick, which would hide a workout finished since then
+            // as being in the future, so it only triggers the redraw.
+            let now = Date.now
+            let statuses = gym.recovery(now: now)
             let sorted = statuses.values.sorted { ($0.isReady ? 1 : 0, $0.readyAt) < ($1.isReady ? 1 : 0, $1.readyAt) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(spacing: 14) {
                         AnatomyFigure(shades: RecoveryStyle.shades(statuses), selected: selected, onTap: { muscle in
-                            withAnimation(.snappy) { selected = selected == muscle ? nil : muscle }
+                            toggle(muscle)
                         }, labels: true)
                         .frame(height: 260)
                         .frame(maxWidth: .infinity)
                         .sensoryFeedback(.selection, trigger: selected)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(figureSummary(sorted))
 
-                        HStack(spacing: 14) {
-                            legend(Theme.hot, "Just trained")
-                            legend(Theme.hot.mix(with: Theme.card, by: 0.5), "Recovering")
-                            legend(Theme.good.mix(with: Theme.card, by: 0.35), "Ready")
+                        inspection(statuses, now: now)
+
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) {
+                                trainedLegend
+                                restedLegend
+                            }
+                            VStack(spacing: 6) {
+                                HStack(spacing: 12) { trainedLegend }
+                                HStack(spacing: 12) { restedLegend }
+                            }
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -116,16 +148,19 @@ struct RecoveryView: View {
                         Text("Nothing trained in the last 7 days, so everything is rested.")
                             .font(Typo.body(15))
                             .foregroundStyle(Theme.ink2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .card()
                     } else {
                         VStack(spacing: 0) {
                             ForEach(Array(sorted.enumerated()), id: \.element.muscle) { index, status in
                                 if index > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
                                 if let muscle = Muscle(rawValue: status.muscle) {
-                                    row(muscle, status, now: context.date)
+                                    row(muscle, status, now: now)
                                 }
                             }
                         }
+                        // Keeps the selected row's highlight inside the card's corners.
+                        .clipShape(.rect(cornerRadius: 20))
                         .card(padding: 0, cornerRadius: 20)
                     }
 
@@ -142,6 +177,46 @@ struct RecoveryView: View {
         .navigationTitle("Recovery")
     }
 
+    private func toggle(_ muscle: Muscle) {
+        Motion.animate(Motion.tap) { selected = selected == muscle ? nil : muscle }
+    }
+
+    /// Names the tapped muscle, including ones with no row below because they weren't trained.
+    private func inspection(_ statuses: [Muscle: Recovery.Status], now: Date) -> some View {
+        let text: String
+        if let selected {
+            if let status = statuses[selected] {
+                text = "\(selected.label) · \(RecoveryStyle.readyText(status, now: now))"
+            } else {
+                text = "\(selected.label) · Not trained in the last 7 days"
+            }
+        } else {
+            text = "Tap a muscle to see it."
+        }
+        return Text(text)
+            .font(Typo.body(13, selected == nil ? .medium : .semibold))
+            .foregroundStyle(selected == nil ? Theme.ink3 : Theme.ink)
+            .multilineTextAlignment(.center)
+    }
+
+    /// What VoiceOver reads for the figure; the rows below carry the detail.
+    private func figureSummary(_ sorted: [Recovery.Status]) -> String {
+        let resting = sorted.filter { !$0.isReady }.compactMap { Muscle(rawValue: $0.muscle)?.label }
+        return resting.isEmpty
+            ? "Body figure. All muscles are ready."
+            : "Body figure. Still recovering: \(resting.joined(separator: ", "))."
+    }
+
+    @ViewBuilder private var trainedLegend: some View {
+        legend(Theme.hot, "Just trained")
+        legend(RecoveryStyle.recovering(progress: 1), "Recovering")
+    }
+
+    @ViewBuilder private var restedLegend: some View {
+        legend(RecoveryStyle.ready, "Ready")
+        legend(AnatomyFigure.untrained, "Not trained")
+    }
+
     private func legend(_ color: Color, _ text: String) -> some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 9, height: 9).accessibilityHidden(true)
@@ -151,7 +226,7 @@ struct RecoveryView: View {
 
     private func row(_ muscle: Muscle, _ status: Recovery.Status, now: Date) -> some View {
         Button {
-            withAnimation(.snappy) { selected = selected == muscle ? nil : muscle }
+            toggle(muscle)
         } label: {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline) {
@@ -163,7 +238,8 @@ struct RecoveryView: View {
                 }
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.fill)
+                        // Not `fill`, which is the selected row's background.
+                        Capsule().fill(Theme.line)
                         Capsule().fill(RecoveryStyle.color(status))
                             .frame(width: max(6, proxy.size.width * status.progress))
                     }

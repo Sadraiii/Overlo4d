@@ -262,9 +262,11 @@ struct UpNextCard: View {
         if gym.activeWorkout == nil, let next = gym.upNext() {
             let defs = next.plan.exercises.compactMap { gym.exercise($0.exerciseID) }
             HStack(alignment: .center, spacing: 12) {
-                AnatomyFigure(primary: Set(defs.flatMap(\.primary)), secondary: Set(defs.flatMap(\.secondary)))
-                    .frame(width: 64, height: 76)
-                    .accessibilityHidden(true)
+                if defs.contains(where: { !$0.primary.isEmpty || !$0.secondary.isEmpty }) {
+                    AnatomyFigure(primary: Set(defs.flatMap(\.primary)), secondary: Set(defs.flatMap(\.secondary)))
+                        .frame(width: 64, height: 76)
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Up next").eyebrow()
                     Text(next.plan.name)

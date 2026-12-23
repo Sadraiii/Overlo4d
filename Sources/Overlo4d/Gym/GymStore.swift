@@ -648,40 +648,41 @@ final class GymStore {
         )
     }
 
-    /// Working sets per muscle in `interval`, scaled to 0–1. Secondary muscles count half.
-    /// Working sets per muscle per week in `interval`. A set counts fully for its exercise's primary
-    /// muscles and half for its secondary muscles. Intervals shorter than a week aren't scaled up.
+    /// One exercise of a workout as `MuscleVolume`, the set-counting rule, sees it.
+    func muscleVolumeWork(_ exercise: WorkoutExercise, as def: ExerciseDef) -> MuscleVolume.Work<Muscle> {
+        let logged = exercise.sets.map { MuscleVolume.LoggedSet(isWarmUp: $0.type == .warmup, isDone: $0.isDone) }
+        return MuscleVolume.Work(
+            primary: def.primary,
+            secondary: def.secondary,
+            sets: MuscleVolume.workingSets(logged, isCardio: def.muscle == .cardio)
+        )
+    }
+
+    private func muscleSets(in workout: Workout) -> [Muscle: Double] {
+        MuscleVolume.totals(workout.exercises.compactMap { exercise in
+            self.exercise(exercise.exerciseID).map { muscleVolumeWork(exercise, as: $0) }
+        })
+    }
+
+    /// Sets per muscle per week in `interval`, counted by `MuscleVolume`. Intervals shorter than a
+    /// week aren't scaled up.
     func weeklyMuscleSets(in interval: DateInterval) -> [Muscle: Double] {
         var counts: [Muscle: Double] = [:]
         for workout in workouts where workout.startedAt >= interval.start && workout.startedAt < interval.end {
-            for exercise in workout.exercises {
-                guard let def = self.exercise(exercise.exerciseID) else { continue }
-                let sets = Double(exercise.sets.filter { $0.type != .warmup }.count)
-                for muscle in def.primary { counts[muscle, default: 0] += sets }
-                for muscle in def.secondary { counts[muscle, default: 0] += sets / 2 }
-            }
+            counts.merge(muscleSets(in: workout), uniquingKeysWith: +)
         }
-        let weeks = max(interval.duration / (7 * 24 * 60 * 60), 1)
-        return counts.filter { $0.value > 0 }.mapValues { $0 / weeks }
+        return MuscleVolume.perWeek(counts, over: interval.duration)
     }
 
     // MARK: Recovery and milestones
 
-    /// How rested each muscle trained in the last week is. Primary sets count fully, secondary half,
-    /// warm-ups not at all.
+    /// How rested each muscle trained in the last week is, from the sets `MuscleVolume` counts.
     func recovery(now: Date = .now) -> [Muscle: Recovery.Status] {
         let since = now.addingTimeInterval(-7 * 24 * 3600)
         var loads: [Recovery.Load] = []
         for workout in workouts where workout.startedAt >= since {
-            var sets: [Muscle: Double] = [:]
-            for exercise in workout.exercises {
-                guard let def = self.exercise(exercise.exerciseID) else { continue }
-                let count = Double(exercise.sets.filter { $0.type != .warmup }.count)
-                for muscle in def.primary { sets[muscle, default: 0] += count }
-                for muscle in def.secondary { sets[muscle, default: 0] += count / 2 }
-            }
             let end = workout.endedAt ?? workout.startedAt
-            loads += sets.map { Recovery.Load(muscle: $0.key.rawValue, date: end, sets: $0.value) }
+            loads += muscleSets(in: workout).map { Recovery.Load(muscle: $0.key.rawValue, date: end, sets: $0.value) }
         }
         var result: [Muscle: Recovery.Status] = [:]
         for (key, status) in Recovery.status(loads: loads, now: now) {

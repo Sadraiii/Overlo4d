@@ -11,6 +11,7 @@ struct ExerciseEditor: View {
     /// Once the group is picked by hand it no longer follows the first primary muscle.
     @State private var groupPicked: Bool
     @State private var confirmingDelete = false
+    @State private var showingMuscleList = false
     private let isNew: Bool
 
     init(exercise: ExerciseDef? = nil, onSave: @escaping (ExerciseDef) -> Void = { _ in }) {
@@ -51,10 +52,24 @@ struct ExerciseEditor: View {
                         )
                         .frame(height: 300)
                         .frame(maxWidth: .infinity)
+                        // Taps on a drawing can't be made with VoiceOver; the list below does the same.
+                        .accessibilityElement()
+                        .accessibilityLabel("Body figure. Pick muscles in the muscle list.")
                         MuscleLegend(primary: exercise.primary, secondary: exercise.secondary, tertiary: exercise.tertiary, horizontal: true)
                     }
                     .padding(.vertical, 10)
                     .sensoryFeedback(.selection, trigger: exercise.primary + exercise.secondary + exercise.tertiary)
+
+                    // For small muscles that are hard to tap, and for VoiceOver.
+                    DisclosureGroup("Muscle list", isExpanded: $showingMuscleList) {
+                        ForEach(Muscle.allCases) { muscle in
+                            Picker(muscle.label, selection: Binding(get: { role(of: muscle) }, set: { setRole($0, for: muscle) })) {
+                                Text("Off").tag(MuscleRole?.none)
+                                ForEach(MuscleRole.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+                            }
+                        }
+                    }
+                    .font(Typo.body(16))
                 } header: {
                     Text("Muscles").eyebrow(11)
                 } footer: {
@@ -117,21 +132,33 @@ struct ExerciseEditor: View {
         }
     }
 
+    private func role(of muscle: Muscle) -> MuscleRole? {
+        if exercise.primary.contains(muscle) { return .primary }
+        if exercise.secondary.contains(muscle) { return .secondary }
+        if exercise.tertiary.contains(muscle) { return .tertiary }
+        return nil
+    }
+
     /// Cycles a muscle: not worked → primary → secondary → tertiary → not worked.
     private func toggle(_ muscle: Muscle) {
-        var primary = exercise.primary
-        var secondary = exercise.secondary
-        var tertiary = exercise.tertiary
-        if let index = primary.firstIndex(of: muscle) {
-            primary.remove(at: index)
-            secondary.append(muscle)
-        } else if let index = secondary.firstIndex(of: muscle) {
-            secondary.remove(at: index)
-            tertiary.append(muscle)
-        } else if let index = tertiary.firstIndex(of: muscle) {
-            tertiary.remove(at: index)
-        } else {
-            primary.append(muscle)
+        let next: MuscleRole? = switch role(of: muscle) {
+        case nil: .primary
+        case .primary?: .secondary
+        case .secondary?: .tertiary
+        case .tertiary?: nil
+        }
+        setRole(next, for: muscle)
+    }
+
+    private func setRole(_ newRole: MuscleRole?, for muscle: Muscle) {
+        var primary = exercise.primary.filter { $0 != muscle }
+        var secondary = exercise.secondary.filter { $0 != muscle }
+        var tertiary = exercise.tertiary.filter { $0 != muscle }
+        switch newRole {
+        case .primary: primary.append(muscle)
+        case .secondary: secondary.append(muscle)
+        case .tertiary: tertiary.append(muscle)
+        case nil: break
         }
         exercise.primaryMuscles = primary
         exercise.secondaryMuscles = secondary

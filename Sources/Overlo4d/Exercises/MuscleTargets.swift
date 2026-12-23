@@ -71,24 +71,21 @@ struct MuscleFocus: Equatable {
     let sides: AnatomySides
     let window: ClosedRange<Double>?
 
-    /// Primary muscles count fully, secondary ones a third, when picking the side.
-    private static let secondaryWeight = 0.35
     /// The smallest slice shown, so there's always enough body around the muscle to place it.
     private static let minimumSpan = 200.0
     private static let margin = 16.0
 
     init(primary: [Muscle], secondary: [Muscle]) {
-        let weights = Dictionary(
-            secondary.map { ($0, Self.secondaryWeight) } + primary.map { ($0, 1.0) },
-            uniquingKeysWith: max
-        )
-        guard !weights.isEmpty else {
+        // The primary muscles alone pick the side: a secondary chest must not turn a dip made for the
+        // triceps to the front. A tie (side delts look the same from both) stays on the front.
+        let leading = primary.isEmpty ? secondary : primary
+        guard !leading.isEmpty else {
             sides = .front
             window = nil
             return
         }
-        let front = weights.reduce(0) { $0 + $1.value * Self.area(of: $1.key, in: Self.frontBounds) }
-        let back = weights.reduce(0) { $0 + $1.value * Self.area(of: $1.key, in: Self.backBounds) }
+        let front = leading.reduce(0) { $0 + Self.area(of: $1, in: Self.frontAreas) }
+        let back = leading.reduce(0) { $0 + Self.area(of: $1, in: Self.backAreas) }
         let useBack = back > front
         sides = useBack ? .back : .front
 
@@ -115,16 +112,26 @@ struct MuscleFocus: Equatable {
         self.init(primary: exercise.primary, secondary: exercise.secondary)
     }
 
-    private static func area(of muscle: Muscle, in bounds: [Muscle: CGRect]) -> Double {
-        guard let rect = bounds[muscle] else { return 0 }
-        return Double(rect.width * rect.height)
+    private static func area(of muscle: Muscle, in areas: [Muscle: Double]) -> Double {
+        areas[muscle] ?? 0
+    }
+
+    /// Summed region by region: one box around a left and right pair would count the body between
+    /// them and make muscles far apart, such as the forearms, look big.
+    private static func areas(_ regions: [FigureRegion]) -> [Muscle: Double] {
+        var result: [Muscle: Double] = [:]
+        for region in regions where !region.detail {
+            guard let muscle = region.muscle else { continue }
+            result[muscle, default: 0] += Double(region.bounds.width * region.bounds.height)
+        }
+        return result
     }
 
     private static func bounds(_ regions: [FigureRegion]) -> [Muscle: CGRect] {
         var result: [Muscle: CGRect] = [:]
         for region in regions where !region.detail {
             guard let muscle = region.muscle else { continue }
-            let rect = region.path.boundingRect
+            let rect = region.bounds
             result[muscle] = result[muscle].map { $0.union(rect) } ?? rect
         }
         return result
@@ -132,6 +139,8 @@ struct MuscleFocus: Equatable {
 
     private static let frontBounds = bounds(Figure.front)
     private static let backBounds = bounds(Figure.back)
+    private static let frontAreas = areas(Figure.front)
+    private static let backAreas = areas(Figure.back)
 }
 
 // MARK: - Views
@@ -142,6 +151,8 @@ struct MuscleThumbnail: View {
     let primary: [Muscle]
     let secondary: [Muscle]
     var size: CGFloat = 44
+    /// Shown instead of a figure with nothing lit up.
+    var fallbackSymbol = "figure.strengthtraining.traditional"
 
     init(primary: [Muscle], secondary: [Muscle], size: CGFloat = 44) {
         self.primary = primary
@@ -151,20 +162,32 @@ struct MuscleThumbnail: View {
 
     init(exercise: ExerciseDef?, size: CGFloat = 44) {
         self.init(primary: exercise?.primary ?? [], secondary: exercise?.secondary ?? [], size: size)
+        if exercise?.muscle == .cardio { fallbackSymbol = "figure.run" }
     }
 
     var body: some View {
-        let focus = MuscleFocus(primary: primary, secondary: secondary)
-        AnatomyFigure(
-            primary: Set(primary),
-            secondary: Set(secondary),
-            sides: focus.sides,
-            window: focus.window
-        )
-        .padding(size * 0.08)
-        .frame(width: size, height: size)
-        .background(Theme.fill, in: .rect(cornerRadius: size * 0.28))
-        .accessibilityHidden(true)
+        content
+            .frame(width: size, height: size)
+            .background(Theme.fill, in: .rect(cornerRadius: size * 0.28))
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if primary.isEmpty && secondary.isEmpty {
+            Image(systemName: fallbackSymbol)
+                .font(.system(size: size * 0.45))
+                .foregroundStyle(Theme.ink3)
+        } else {
+            let focus = MuscleFocus(primary: primary, secondary: secondary)
+            AnatomyFigure(
+                primary: Set(primary),
+                secondary: Set(secondary),
+                sides: focus.sides,
+                window: focus.window
+            )
+            .padding(size * 0.08)
+        }
     }
 }
 
@@ -202,7 +225,14 @@ struct MuscleTargetsCard: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("What it trains").font(Typo.title(18)).foregroundStyle(Theme.ink)
 
-            if sizeClass == .regular {
+            if exercise.primary.isEmpty && exercise.secondary.isEmpty && exercise.tertiary.isEmpty {
+                // A blank body says nothing, so leave the figure out.
+                Text(exercise.isCustom ? "No muscles picked. Edit the exercise to add them." : "No muscles listed.")
+                    .font(Typo.body(14))
+                    .foregroundStyle(Theme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                tags
+            } else if sizeClass == .regular {
                 HStack(alignment: .center, spacing: 28) {
                     figure.frame(height: 320).frame(maxWidth: 340)
                     details.frame(maxWidth: .infinity, alignment: .leading)
@@ -231,7 +261,9 @@ struct MuscleTargetsCard: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
-            roleRow(.primary, exercise.primary)
+            if !exercise.primary.isEmpty {
+                roleRow(.primary, exercise.primary)
+            }
             if !exercise.secondary.isEmpty {
                 roleRow(.secondary, exercise.secondary)
             }
@@ -246,14 +278,19 @@ struct MuscleTargetsCard: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            if exercise.grip != nil || exercise.force != nil {
-                HStack(spacing: 8) {
-                    if let grip = exercise.grip {
-                        tag("\(grip.label) grip", symbol: "hand.raised.fill")
-                    }
-                    if let force = exercise.force {
-                        tag(force.label, symbol: force.symbol)
-                    }
+            tags
+        }
+    }
+
+    @ViewBuilder
+    private var tags: some View {
+        if exercise.grip != nil || exercise.force != nil {
+            HStack(spacing: 8) {
+                if let grip = exercise.grip {
+                    tag("\(grip.label) grip", symbol: "hand.raised.fill")
+                }
+                if let force = exercise.force {
+                    tag(force.label, symbol: force.symbol)
                 }
             }
         }
@@ -264,12 +301,8 @@ struct MuscleTargetsCard: View {
             Text(role == .primary ? "Primary" : "Secondary")
                 .font(Typo.body(12.5, .medium))
                 .foregroundStyle(Theme.ink3)
-            if muscles.isEmpty {
-                Text(exercise.muscle.label).font(Typo.body(15, .semibold)).foregroundStyle(Theme.ink)
-            } else {
-                FlowLayout(spacing: 6) {
-                    ForEach(muscles) { MuscleChip(muscle: $0, role: role) }
-                }
+            FlowLayout(spacing: 6) {
+                ForEach(muscles) { MuscleChip(muscle: $0, role: role) }
             }
         }
         .accessibilityElement(children: .combine)

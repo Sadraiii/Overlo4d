@@ -117,9 +117,11 @@ struct PlanCard: View {
                         .lineLimit(3)
                 }
                 Spacer(minLength: 0)
-                AnatomyFigure(primary: Set(defs.flatMap(\.primary)), secondary: Set(defs.flatMap(\.secondary)))
-                    .frame(height: 78)
-                    .accessibilityHidden(true)
+                if defs.contains(where: { !$0.primary.isEmpty || !$0.secondary.isEmpty }) {
+                    AnatomyFigure(primary: Set(defs.flatMap(\.primary)), secondary: Set(defs.flatMap(\.secondary)))
+                        .frame(height: 78)
+                        .accessibilityHidden(true)
+                }
             }
 
             Rectangle().fill(Theme.line).frame(height: 1)

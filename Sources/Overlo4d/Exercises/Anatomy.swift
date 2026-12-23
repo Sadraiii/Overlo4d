@@ -121,7 +121,8 @@ enum MuscleRole: CaseIterable {
         switch self {
         case .primary: Theme.accent
         case .secondary: Theme.accent.mix(with: Theme.card, by: 0.45)
-        case .tertiary: Theme.accent.mix(with: Theme.card, by: 0.72)
+        // Any paler and it can't be told from an untrained muscle.
+        case .tertiary: Theme.accent.mix(with: Theme.card, by: 0.62)
         }
     }
 
@@ -162,17 +163,20 @@ struct FigureRegion: @unchecked Sendable {
     /// The point the region swells around when it contracts: its own middle, or for a detail the
     /// middle of the muscle it sits on, so the two move as one.
     let anchor: CGPoint
+    /// Fine lines in the direction the muscle runs, to be clipped to the region. Built once, so
+    /// animated frames don't rebuild them.
+    let fibres: Path?
 }
 
 enum Figure {
-    static let front = build(AnatomyShapes.front)
-    static let back = build(AnatomyShapes.back)
+    static let front = build(AnatomyShapes.front, back: false)
+    static let back = build(AnatomyShapes.back, back: true)
     /// The silhouette both sides are clipped to.
     static let outline = parse(AnatomyShapes.outline)
     static let frontLines = AnatomyShapes.frontLines.map(parse)
     static let backLines = AnatomyShapes.backLines.map(parse)
 
-    private static func build(_ shapes: [(muscle: Muscle?, path: String, detail: Bool)]) -> [FigureRegion] {
+    private static func build(_ shapes: [(muscle: Muscle?, path: String, detail: Bool)], back: Bool) -> [FigureRegion] {
         let paths = shapes.map { parse($0.path) }
         let bounds = paths.map(\.boundingRect)
         return shapes.indices.map { index in
@@ -186,7 +190,11 @@ enum Figure {
                     anchor = CGPoint(x: bounds[parent].midX, y: bounds[parent].midY)
                 }
             }
-            return FigureRegion(muscle: shape.muscle, path: paths[index], detail: shape.detail, bounds: bounds[index], anchor: anchor)
+            var fibreLines: Path?
+            if !shape.detail, let muscle = shape.muscle {
+                fibreLines = fibres(muscle, back: back, in: bounds[index])
+            }
+            return FigureRegion(muscle: shape.muscle, path: paths[index], detail: shape.detail, bounds: bounds[index], anchor: anchor, fibres: fibreLines)
         }
     }
 
@@ -221,6 +229,50 @@ enum Figure {
             } else {
                 token.append(character)
             }
+        }
+        return path
+    }
+
+    /// Fibre direction per muscle in degrees from vertical; positive leans the top of the line
+    /// toward the outside of the body.
+    private static func fibreAngle(_ muscle: Muscle, back: Bool) -> Double {
+        switch muscle {
+        case .chest: -62
+        case .frontDelts: 18
+        case .sideDelts: 10
+        case .rearDelts: -15
+        case .traps: back ? 58 : 70
+        case .upperBack: -55
+        case .lats: 38
+        case .biceps, .triceps: 6
+        case .forearms: 8
+        case .abs, .lowerBack, .calves: 0
+        case .obliques: -38
+        case .quads: 8
+        case .hamstrings: 4
+        case .adductors: back ? -10 : -22
+        case .glutes: -48
+        }
+    }
+
+    /// Parallel lines across a muscle's bounding box at its fibre angle, to be clipped to the muscle.
+    private static func fibres(_ muscle: Muscle, back: Bool, in rect: CGRect) -> Path? {
+        // The traps on the back are one shape across both sides, so no single direction fits.
+        if muscle == .traps && back && abs(rect.midX - AnatomyShapes.width / 2) < 1 { return nil }
+        // Regions left of the centre line are the figure's other side, so the lean flips.
+        let outwardIsLeft = rect.midX < AnatomyShapes.width / 2
+        let radians = fibreAngle(muscle, back: back) * (outwardIsLeft ? -1 : 1) * .pi / 180
+        let direction = CGPoint(x: sin(radians), y: -cos(radians))
+        let normal = CGPoint(x: -direction.y, y: direction.x)
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let reach = hypot(rect.width, rect.height) / 2 + 2
+        var path = Path()
+        var offset = -reach
+        while offset <= reach {
+            let base = CGPoint(x: center.x + normal.x * offset, y: center.y + normal.y * offset)
+            path.move(to: CGPoint(x: base.x - direction.x * reach, y: base.y - direction.y * reach))
+            path.addLine(to: CGPoint(x: base.x + direction.x * reach, y: base.y + direction.y * reach))
+            offset += 2.6
         }
         return path
     }
@@ -266,10 +318,52 @@ struct AnatomyFigure: View {
     private static let pad = 3.0
 
     var body: some View {
+        if onTap == nil {
+            figures
+        } else {
+            // A drawing can't be tapped with VoiceOver, so it is offered as one button per muscle.
+            figures.accessibilityRepresentation { muscleButtons }
+        }
+    }
+
+    private var figures: some View {
         HStack(spacing: 0) {
             if sides != .back { labelled("Front", figure(Figure.front, back: false)) }
             if sides != .front { labelled("Back", figure(Figure.back, back: true)) }
         }
+    }
+
+    private var muscleButtons: some View {
+        VStack {
+            ForEach(drawnMuscles) { muscle in
+                Button(muscle.label) { onTap?(muscle) }
+                    .accessibilityValue(spokenState(muscle))
+                    .accessibilityAddTraits(selected == muscle ? .isSelected : [])
+            }
+        }
+    }
+
+    /// The muscles that appear on the sides being shown.
+    private var drawnMuscles: [Muscle] {
+        var drawn: Set<Muscle> = []
+        if sides != .back { drawn.formUnion(Figure.front.compactMap(\.muscle)) }
+        if sides != .front { drawn.formUnion(Figure.back.compactMap(\.muscle)) }
+        return Muscle.allCases.filter(drawn.contains)
+    }
+
+    /// What the fill colour says about a muscle, in words.
+    private func spokenState(_ muscle: Muscle) -> String {
+        // Custom shades carry a meaning only the caller knows.
+        if shades != nil { return "" }
+        if let weeklySets {
+            let sets = weeklySets[muscle] ?? 0
+            guard let zone = VolumeZone(sets: sets) else { return "Not trained" }
+            return "\(VolumeZone.format(sets)) sets a week, \(zone.label)"
+        }
+        if primary.contains(muscle) { return MuscleRole.primary.label }
+        if secondary.contains(muscle) { return MuscleRole.secondary.label }
+        if tertiary.contains(muscle) { return MuscleRole.tertiary.label }
+        return ""
     }
 
     /// Top of the drawn slice and its height, in figure units.
@@ -298,7 +392,6 @@ struct AnatomyFigure: View {
             fills: regions.map { color($0.muscle) },
             effort: regions.map { effort($0.muscle) },
             lines: back ? Figure.backLines : Figure.frontLines,
-            back: back,
             selected: selected,
             skin: Self.skin,
             tissue: Self.tissue,
@@ -331,7 +424,7 @@ struct AnatomyFigure: View {
                         .onTapGesture { location in
                             let scale = proxy.size.width / (AnatomyShapes.width + pad * 2)
                             let point = CGPoint(x: location.x / scale - pad, y: location.y / scale + slice.top)
-                            if let muscle = Self.muscle(at: point, in: regions) {
+                            if let muscle = Self.muscle(at: point, in: regions, unitsPerPoint: 1 / scale) {
                                 onTap(muscle)
                             }
                         }
@@ -373,13 +466,19 @@ struct AnatomyFigure: View {
         }
     }
 
-    /// The muscle under a point, allowing a few units of slack for taps that land on a gap.
-    private static func muscle(at point: CGPoint, in regions: [FigureRegion]) -> Muscle? {
-        let offsets: [CGPoint] = [.zero, CGPoint(x: 4, y: 0), CGPoint(x: -4, y: 0), CGPoint(x: 0, y: 4), CGPoint(x: 0, y: -4)]
-        for offset in offsets {
-            let probe = CGPoint(x: point.x + offset.x, y: point.y + offset.y)
-            if let region = regions.last(where: { $0.muscle != nil && $0.path.contains(probe) }) {
-                return region.muscle
+    /// The muscle under a point or, for a tap on a gap or beside a narrow muscle, the nearest one
+    /// within a fingertip. The reach is in screen points because a figure unit is well under a point
+    /// at most sizes.
+    private static func muscle(at point: CGPoint, in regions: [FigureRegion], unitsPerPoint: Double) -> Muscle? {
+        for reach in [0.0, 3, 6, 9, 12, 15] {
+            let radius = reach * unitsPerPoint
+            let directions = reach == 0 ? 1 : 16
+            for step in 0..<directions {
+                let angle = Double(step) / Double(directions) * 2 * .pi
+                let probe = CGPoint(x: point.x + radius * cos(angle), y: point.y + radius * sin(angle))
+                if let region = regions.last(where: { $0.muscle != nil && $0.path.contains(probe) }) {
+                    return region.muscle
+                }
             }
         }
         return nil
@@ -409,7 +508,6 @@ private struct FigureDrawing {
     let effort: [Double]
     /// Collarbones, kneecaps, spine.
     let lines: [Path]
-    let back: Bool
     let selected: Muscle?
     let skin: Color
     let tissue: Color
@@ -486,10 +584,10 @@ private struct FigureDrawing {
         layer.fill(region.path, with: .color(faded ? fill.opacity(0.35) : fill))
         // Light from the upper left: each muscle belly brighter in the middle and darker at its
         // edges, so the body reads as rounded rather than flat cut-outs.
-        if !region.detail && !faded, let muscle = region.muscle {
+        if !region.detail && !faded, region.muscle != nil {
             layer.fill(region.path, with: Self.shading(region.bounds))
             // Fine fibre lines in the direction the muscle runs, where they're big enough to see.
-            if scale >= 0.6, let fibres = Self.fibres(muscle, back: back, in: region.bounds) {
+            if scale >= 0.6, let fibres = region.fibres {
                 var clipped = layer
                 clipped.clip(to: region.path)
                 let lit = fill != untrained
@@ -545,50 +643,6 @@ private struct FigureDrawing {
             endRadius: max(rect.width, rect.height) * 0.8
         )
     }
-
-    /// Fibre direction per muscle in degrees from vertical; positive leans the top of the line
-    /// toward the outside of the body.
-    private static func fibreAngle(_ muscle: Muscle, back: Bool) -> Double {
-        switch muscle {
-        case .chest: -62
-        case .frontDelts: 18
-        case .sideDelts: 10
-        case .rearDelts: -15
-        case .traps: back ? 58 : 70
-        case .upperBack: -55
-        case .lats: 38
-        case .biceps, .triceps: 6
-        case .forearms: 8
-        case .abs, .lowerBack, .calves: 0
-        case .obliques: -38
-        case .quads: 8
-        case .hamstrings: 4
-        case .adductors: back ? -10 : -22
-        case .glutes: -48
-        }
-    }
-
-    /// Parallel lines across a muscle's bounding box at its fibre angle, to be clipped to the muscle.
-    private static func fibres(_ muscle: Muscle, back: Bool, in rect: CGRect) -> Path? {
-        // The traps on the back are one shape across both sides, so no single direction fits.
-        if muscle == .traps && back && abs(rect.midX - AnatomyShapes.width / 2) < 1 { return nil }
-        // Regions left of the centre line are the figure's other side, so the lean flips.
-        let outwardIsLeft = rect.midX < AnatomyShapes.width / 2
-        let radians = fibreAngle(muscle, back: back) * (outwardIsLeft ? -1 : 1) * .pi / 180
-        let direction = CGPoint(x: sin(radians), y: -cos(radians))
-        let normal = CGPoint(x: -direction.y, y: direction.x)
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let reach = hypot(rect.width, rect.height) / 2 + 2
-        var path = Path()
-        var offset = -reach
-        while offset <= reach {
-            let base = CGPoint(x: center.x + normal.x * offset, y: center.y + normal.y * offset)
-            path.move(to: CGPoint(x: base.x - direction.x * reach, y: base.y - direction.y * reach))
-            path.addLine(to: CGPoint(x: base.x + direction.x * reach, y: base.y + direction.y * reach))
-            offset += 2.6
-        }
-        return path
-    }
 }
 
 /// "Primary: Chest", "Secondary: Front delts, Triceps" and so on, with the figure's colours.
@@ -633,7 +687,8 @@ enum VolumeZone: CaseIterable {
 
     /// Nil for no sets at all.
     init?(sets: Double) {
-        switch sets {
+        // Judged on the rounded number that's on screen, so "10 sets" is never called maintenance.
+        switch (sets * 10).rounded() / 10 {
         case ..<0.25: return nil
         case ..<4: self = .light
         case ..<10: self = .maintenance
@@ -656,13 +711,13 @@ enum VolumeZone: CaseIterable {
         case .light: "1–3"
         case .maintenance: "4–9"
         case .growth: "10–20"
-        case .high: "20+"
+        case .high: ">20"
         }
     }
 
     var advice: String {
         switch self {
-        case .light: "Very little work this week. Add a few sets if you want this muscle to grow."
+        case .light: "Very little work. Add a few sets a week if you want this muscle to grow."
         case .maintenance: "Enough to hold on to what you have. Most people grow best on 10–20 sets a week."
         case .growth: "In the 10–20 set range where most people grow best."
         case .high: "Over 20 sets a week. Watch your recovery: past this point more sets rarely means more growth."
@@ -671,10 +726,13 @@ enum VolumeZone: CaseIterable {
 
     var color: Color {
         switch self {
-        case .light: Theme.accent.mix(with: Theme.card, by: 0.72)
+        case .light: Theme.accent.mix(with: Theme.card, by: 0.62)
         case .maintenance: Theme.accent.mix(with: Theme.card, by: 0.42)
         case .growth: Theme.accent
-        case .high: Theme.hot
+        // With a warm accent, "hot" looks the same as the growth colour, so go a step deeper instead.
+        case .high: [Accent.orange, .red, .gold].contains(Theme.accentChoice)
+            ? Theme.accent.mix(with: Theme.ink, by: 0.45)
+            : Theme.hot
         }
     }
 
@@ -714,8 +772,16 @@ struct MuscleVolumeCard: View {
     /// Rows shown before "Show all".
     private let collapsedCount = 5
 
+    /// Trained muscles, most sets first. Built from `allCases` so ties keep the same order instead
+    /// of following the dictionary's, which can change between updates.
     private var ranked: [(muscle: Muscle, sets: Double)] {
-        weeklySets.map { (muscle: $0.key, sets: $0.value) }.sorted { $0.sets > $1.sets }
+        Muscle.allCases.enumerated()
+            .compactMap { order, muscle -> (order: Int, muscle: Muscle, sets: Double)? in
+                let sets = weeklySets[muscle] ?? 0
+                return VolumeZone(sets: sets) == nil ? nil : (order, muscle, sets)
+            }
+            .sorted { ($1.sets, $0.order) < ($0.sets, $1.order) }
+            .map { (muscle: $0.muscle, sets: $0.sets) }
     }
 
     private var untrained: [Muscle] {
@@ -746,7 +812,7 @@ struct MuscleVolumeCard: View {
 
             if ranked.count > collapsedCount {
                 Button {
-                    withAnimation(.snappy) { showingAll.toggle() }
+                    Motion.animate { showingAll.toggle() }
                 } label: {
                     Text(verbatim: showingAll ? "Show less" : "Show all \(ranked.count) muscles")
                         .font(Typo.body(14, .semibold))
@@ -773,7 +839,7 @@ struct MuscleVolumeCard: View {
     }
 
     private func select(_ muscle: Muscle) {
-        withAnimation(.snappy) { selected = selected == muscle ? nil : muscle }
+        Motion.animate { selected = selected == muscle ? nil : muscle }
     }
 
     private func detail(_ muscle: Muscle) -> some View {
@@ -831,5 +897,6 @@ struct MuscleVolumeCard: View {
         .buttonStyle(.plain)
         .padding(.horizontal, -8)
         .accessibilityLabel("\(muscle.label), \(VolumeZone.format(sets)) sets a week, \(zone?.label ?? "not trained")")
+        .accessibilityAddTraits(selected == muscle ? .isSelected : [])
     }
 }

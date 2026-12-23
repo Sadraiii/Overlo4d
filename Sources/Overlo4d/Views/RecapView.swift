@@ -247,9 +247,12 @@ struct LastWeekCard: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        AnatomyFigure(weeklySets: gym.weeklyMuscleSets(in: recap.week))
-                            .frame(height: 70)
-                            .accessibilityHidden(true)
+                        let muscleSets = gym.weeklyMuscleSets(in: recap.week)
+                        if !muscleSets.isEmpty {
+                            AnatomyFigure(weeklySets: muscleSets)
+                                .frame(height: 70)
+                                .accessibilityHidden(true)
+                        }
                     }
                     .contentShape(.rect)
                 }
