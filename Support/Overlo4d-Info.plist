@@ -57,6 +57,8 @@
 			<string>number</string>
 		</dict>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Overlo4d uses the camera to scan food barcodes and take progress photos.</string>
 	<key>NSHealthShareUsageDescription</key>

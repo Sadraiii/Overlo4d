@@ -1,0 +1,101 @@
+name: TestFlight
+
+# Builds the app with Xcode on a GitHub Mac, signs it with the team's App Store Connect API key
+# (Xcode creates and keeps the distribution certificate and profile) and uploads it to TestFlight.
+# Runs for every release (a push to main that changes the app's Info.plist, where the version lives)
+# and by hand from the Actions tab. Without the secrets it only checks that the app compiles.
+# Local installs still use xtool; this is the App Store route, which xtool can't produce.
+on:
+  push:
+    branches: [main]
+    paths: [Support/Overlo4d-Info.plist]
+  workflow_dispatch:
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the newest released Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Prepare the Info.plists
+        run: |
+          # The asset catalog supplies the icon; xtool's loose icon files are not bundled here.
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" Support/Overlo4d-Info.plist
+          # App Store Connect needs a higher build number on every upload: "<build>.<run>", e.g. 19.4.
+          BASE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Support/Overlo4d-Info.plist)
+          for PLIST in Support/Overlo4d-Info.plist Support/Overlo4dWidget-Info.plist; do
+            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BASE.$GITHUB_RUN_NUMBER" "$PLIST"
+          done
+          echo "Build $BASE.$GITHUB_RUN_NUMBER"
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Check for signing secrets
+        id: secrets
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets are missing, so this run only compiles the app."
+          fi
+
+      - name: Compile only (no secrets)
+        if: steps.secrets.outputs.present != 'true'
+        run: |
+          xcodebuild build -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Archive
+        if: steps.secrets.outputs.present == 'true'
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
+          echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+          xcodebuild archive -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Overlo4d.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tee archive.log | grep -E "error:|warning:|ARCHIVE" || true
+          grep -q "ARCHIVE SUCCEEDED" archive.log
+
+      - name: Upload to TestFlight
+        if: steps.secrets.outputs.present == 'true'
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" Support/ExportOptions.plist
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Overlo4d.xcarchive" \
+            -exportOptionsPlist Support/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs
+          path: "*.log"

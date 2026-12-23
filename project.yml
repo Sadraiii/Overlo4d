@@ -1,0 +1,66 @@
+# XcodeGen spec for TestFlight builds on a GitHub Mac (.github/workflows/testflight.yml).
+# Day-to-day installs from the PC still use xtool (xtool.yml); both build the same sources.
+# Bundle and App Group IDs match xtool.yml. xtool signs them as XTL-<id>.com.mahmud.plusultra, so the
+# TestFlight app is a separate app on the phone: move data across with Backup › Restore.
+name: Overlo4d
+options:
+  deploymentTarget:
+    iOS: "26.1"
+  createIntermediateGroups: true
+packages:
+  Overlo4dCore:
+    path: Packages/Overlo4dCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Keys the Info.plists leave out (executable, bundle ID, package type) are generated.
+    GENERATE_INFOPLIST_FILE: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  # Theme, shared data and Live Activity attributes used by both the app and the widget.
+  Overlo4dKit:
+    type: library.static
+    platform: iOS
+    sources: [Sources/Overlo4dKit]
+  Overlo4d:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/Overlo4d
+      - path: Resources/ExercisePhotos
+        type: folder
+      - Resources/Fonts
+      - Resources/Seal.png
+      - Resources/Glyph.png
+      - Support/Assets.xcassets
+    dependencies:
+      - target: Overlo4dKit
+      - package: Overlo4dCore
+      - target: Overlo4dWidget
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_NAME: Overlo4d
+        PRODUCT_BUNDLE_IDENTIFIER: com.mahmud.plusultra
+        INFOPLIST_FILE: Support/Overlo4d-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Support/Overlo4d.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  # Home Screen / Lock Screen widgets and the workout Live Activity.
+  Overlo4dWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Sources/Overlo4dWidget
+      - Resources/Seal.png
+      - path: Resources/Fonts
+        excludes: ["OFL-*.txt", "SchibstedGrotesk-Regular.ttf"]
+    dependencies:
+      - target: Overlo4dKit
+    settings:
+      base:
+        PRODUCT_NAME: Overlo4dWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.mahmud.plusultra.TallyWidget
+        INFOPLIST_FILE: Support/Overlo4dWidget-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Support/Overlo4dWidget.entitlements
