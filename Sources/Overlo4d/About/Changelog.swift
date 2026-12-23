@@ -20,6 +20,10 @@ struct ChangelogEntry: Identifiable {
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.20", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
+            "The peptide tracker moved to its own app, Vialog. Settings › Private has Export peptide data, for importing in Vialog, and Remove from Overlo4d.",
+            "Old peptide reminders are cleared; Vialog sends its own.",
+        ]),
         ChangelogEntry(version: "0.19", date: DateComponents(year: 2026, month: 11, day: 19), changes: [
             "Peptides: cycles with weeks on and off, so nothing is due in an off week and each card shows the week you're in.",
             "Peptides: spare vials (starting a new vial takes one), how long ago the vial was mixed against the days you set, and a warning when it runs low.",

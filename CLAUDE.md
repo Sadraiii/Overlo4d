@@ -48,7 +48,7 @@ All JSON in the app's Documents folder unless noted. Every store loads at init a
 | `body.json` | `BodyStore` | measurements (one `BodyEntry` per day) + photo metadata; photos are JPEGs (2048 px, file protection on) in `Documents/ProgressPhotos`, never in the photo library |
 | `programs.json` | `ProgramStore` | strength programs and progress |
 | `coach.json`, `coach-chat.json` | `CoachStore` / chat | saved feedback, chat transcripts |
-| `peptides.json` | `PeptideStore` (created only while the tracker is open) | peptide profiles + log; deliberately **not** in `BackupStore.documentFiles`, widgets, coach or `CoachToolbox`; own JSON export/import |
+| `peptides.json` | none (left over from ≤0.19) | old peptide data; only exported (Settings › Private, `PeptideHandover`) or deleted, never read. The tracker is now the separate app **Vialog** (`github.com/Sadraiii/Vialog`), which imports this file |
 | `reps.json`, `activity.json`, `food-widget.json` | App Group container (`SharedStorage`) | quick-rep counters and snapshots the widgets read |
 | `exercises.json` + GIF/photo cache | `ExerciseMediaStore` (Caches-like folder) | Workout API catalogue and downloaded demos, fetched once |
 
@@ -87,7 +87,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 
 **Health** (`Health/*`): HealthKit read (steps, energy, exercise minutes, sleep, weight, body fat, waist, workouts) and write (finished workouts); imports other apps' / Watch workouts, merges overlapping sessions (`Overlo4dCore/Overlap`, `HealthLinking`). Health access is re-granted on a new phone.
 
-**Peptides** (`Peptides/*`; Overlo4dCore `Peptides`): private tracker opened only from Settings › Private (full-screen cover, Hide button closes it and Settings). `Reconstitution` maths for U-100 syringes (mg/mL = vial mg ÷ water mL; mcg per unit = mcg/mL ÷ 100; units = target mcg ÷ mcg per unit, rounded to the nearest 1 or 0.5 unit mark), `SyringeGauge` (Canvas), schedules, site rotation, vial countdown; `PeptideInsights` (Overlo4dCore): cycles (weeks on/off, nothing due when off), adherence, reminder dates, `PeptideTrainingSummary` (workouts/week and body weight since a start day vs the time before), mixed-vial age, spare vials; per-entry custom draw and feeling 1–5. The tracker gets workouts and weights as a plain `PeptideTrainingContext` snapshot when it opens (one-way). `PeptideReminders` schedules generic "You have a reminder." notifications (ids `pep.N`), refreshed on change and when the app backgrounds; no PIN (removed at the user's request), the screen only blanks in the app switcher. Ships no suggested amounts; keep it that way and keep it isolated from the rest of the app.
+**Peptides**: moved out to the separate app **Vialog** (`github.com/Sadraiii/Vialog`, bundle `com.mahmud.vialog`, TestFlight via GitHub Actions) in 0.20. All that stays is `Peptides/PeptideHandover.swift`: Settings › Private shows Export peptide data and Remove from Overlo4d while `peptides.json` exists, and old `pep.0…23` reminders are cleared when the app backgrounds. Don't add peptide features here.
 
 **Tools and extras**: `Tools/` plate calculator, 1RM calculator, stopwatch/countdown/intervals/EMOM; `QuickCount/` rep counter (Outdoor Office style, shared with the Reps widget); `Share/` story-style share cards (PNG), export to CSV/text/JSON (`Overlo4dCore/Export`); `About/Changelog.swift`; Edit Home sheet (`HomeLayout`, hide/reorder cards); Home is `Views/HomeTab` (greeting, week card with weekly goal, tool tiles, Today and Training sections).
 
@@ -122,7 +122,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.19 / 19, stage "Beta".
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.20 / 20, stage "Beta".
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.
