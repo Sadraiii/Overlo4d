@@ -94,7 +94,7 @@ struct TodayCard: View {
                 Text("Today").eyebrow()
                 Spacer()
                 Menu {
-                    Picker("Daily goal", selection: Binding(get: { model.dailyGoal }, set: model.setGoal)) {
+                    Picker("Daily goal", selection: Binding(get: { model.dailyGoal }, set: { model.setGoal($0) })) {
                         ForEach(goals, id: \.self) { Text("\($0) reps").tag($0) }
                     }
                 } label: {

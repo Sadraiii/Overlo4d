@@ -557,7 +557,7 @@ struct FoodAmountView: View {
                         NumberField(value: $amount, placeholder: "0", decimal: true)
                             .frame(width: 110)
                         if food.servingGrams != nil {
-                            Picker("Unit", selection: Binding(get: { unit }, set: switchUnit)) {
+                            Picker("Unit", selection: Binding(get: { unit }, set: { switchUnit($0) })) {
                                 Text(food.servingLabel.map { "× \($0)" } ?? "Servings").tag(Unit.servings)
                                 Text("Grams").tag(Unit.grams)
                             }
