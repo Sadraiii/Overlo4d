@@ -15,6 +15,13 @@ struct WorkoutSummaryView: View {
     @State private var coaching = false
     @State private var workoutHealth: HealthManager.WorkoutHealth?
 
+    /// Says Health has the workout only once it does: saving runs after this screen opens and can fail.
+    private var healthStatus: String? {
+        guard let current = gym.workouts.first(where: { $0.id == workout.id }) else { return nil }
+        if current.savedHealthID != nil { return "Added to Apple Health" }
+        return current.linkedHealthID != nil ? "Matched with your Apple Health workout" : nil
+    }
+
     var body: some View {
         let records = workout.exercises.flatMap { exercise in
             exercise.sets.compactMap { set in
@@ -40,8 +47,8 @@ struct WorkoutSummaryView: View {
                         .font(Typo.body(15))
                         .foregroundStyle(Theme.ink2)
                         .multilineTextAlignment(.center)
-                    if health.isConnected && health.savesWorkouts {
-                        Label("Added to Apple Health", systemImage: "heart.fill")
+                    if let healthStatus {
+                        Label(healthStatus, systemImage: "heart.fill")
                             .font(Typo.body(12.5, .semibold))
                             .foregroundStyle(Theme.ink3)
                             .padding(.top, 2)
