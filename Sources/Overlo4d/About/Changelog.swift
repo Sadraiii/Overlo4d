@@ -20,6 +20,9 @@ struct ChangelogEntry: Identifiable {
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.27", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
+            "Exercise animations: the figure is redrawn to match the new muscle figure.",
+        ]),
         ChangelogEntry(version: "0.26", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
             "Muscle figure: redrawn, with stronger colours and an outline so it's much easier to see.",
             "Muscles are easier to tap, and VoiceOver and the exercise editor can pick them from a list.",
