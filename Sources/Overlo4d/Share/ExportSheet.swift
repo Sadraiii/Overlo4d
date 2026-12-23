@@ -25,7 +25,7 @@ struct ExportSheet: View {
             switch self {
             case .spreadsheet: "Every set as a row (CSV), for Numbers, Excel or Google Sheets."
             case .log: "Workouts set by set as text, for Notes, Messages or your coach."
-            case .backup: "Workouts, cardio, plans, exercises and notes (JSON)."
+            case .backup: "Workouts, cardio, plans, exercises and notes (JSON). Can't be restored in Settings › Backup."
             }
         }
 

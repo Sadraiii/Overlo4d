@@ -51,6 +51,9 @@ struct RecapView: View {
     private func content(_ recap: WeeklyRecap) -> some View {
         let last = recap.week.end.addingTimeInterval(-1)
         let records = records(in: recap.week)
+        // An unfinished week is only behind because it isn't over, so falls aren't shown.
+        let unfinished = recap.week.end > .now
+        func change(_ value: Double) -> Double { unfinished ? max(value, 0) : value }
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -66,13 +69,13 @@ struct RecapView: View {
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
                     RecapTile(label: "Workouts", value: "\(recap.totals.workouts)",
-                              change: Double(recap.totals.workouts - recap.previous.workouts)) { "\(Int($0))" }
+                              change: change(Double(recap.totals.workouts - recap.previous.workouts))) { "\(Int($0))" }
                     RecapTile(label: "Time", value: Fmt.duration(recap.totals.duration),
-                              change: recap.totals.duration - recap.previous.duration) { Fmt.duration($0) }
+                              change: change(recap.totals.duration - recap.previous.duration)) { Fmt.duration($0) }
                     RecapTile(label: "Volume", value: Fmt.volume(recap.totals.volume),
-                              change: recap.totals.volume - recap.previous.volume) { Fmt.volume($0) }
+                              change: change(recap.totals.volume - recap.previous.volume)) { Fmt.volume($0) }
                     RecapTile(label: "Sets", value: "\(recap.totals.sets)",
-                              change: Double(recap.totals.sets - recap.previous.sets)) { "\(Int($0))" }
+                              change: change(Double(recap.totals.sets - recap.previous.sets))) { "\(Int($0))" }
                 }
 
                 if recap.totals.activities > 0 {

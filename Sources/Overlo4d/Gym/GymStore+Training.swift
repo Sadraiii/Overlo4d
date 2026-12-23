@@ -5,7 +5,13 @@ import Overlo4dCore
 extension GymStore {
     // MARK: Deload
 
-    var isDeloading: Bool { Deload.isActive(start: deloadStart, now: .now) }
+    var isDeloading: Bool { Deload.isActive(start: deloadStart, end: deloadEnd, now: .now) }
+
+    /// Whether the workout was lightened by the latest deload, so it says nothing about strength.
+    /// Program days are never lightened.
+    func isDeloadSession(_ workout: Workout) -> Bool {
+        workout.programDay == nil && Deload.isActive(start: deloadStart, end: deloadEnd, now: workout.startedAt)
+    }
 
     /// Fewer working sets while a deload week runs; warm-ups and everything else stay.
     func deloaded(_ sets: [WorkoutSet]) -> [WorkoutSet] {
@@ -55,13 +61,14 @@ extension GymStore {
     }
 
     func startDeload() {
+        deloadEnd = nil
         deloadStart = .now
     }
 
     /// Ends a running deload early. The start date is kept so the hard-week count restarts from it.
     func endDeload() {
         guard isDeloading else { return }
-        deloadStart = Date.now.addingTimeInterval(-Double(Deload.days) * 86_400)
+        deloadEnd = .now
     }
 
     // MARK: Forecast
@@ -69,7 +76,8 @@ extension GymStore {
     /// Where the lift's estimated max is heading. Nil for other kinds of exercise or too little history.
     func forecast(for exercise: ExerciseDef, now: Date = .now) -> StrengthForecast.Result? {
         guard exercise.kind == .weightReps else { return nil }
-        let points = sessions(for: exercise.id).compactMap { session -> StrengthForecast.Point? in
+        let deloadIDs = Set(workouts.filter(isDeloadSession).map(\.id))
+        let points = sessions(for: exercise.id).filter { !deloadIDs.contains($0.workoutID) }.compactMap { session -> StrengthForecast.Point? in
             let best = session.sets.filter { $0.type != .warmup }.map(\.estimatedOneRepMax).max() ?? 0
             return best > 0 ? StrengthForecast.Point(date: session.date, oneRepMax: best) : nil
         }
@@ -127,7 +135,7 @@ extension GymStore {
         let totals = CardioTotals.totals(cardio, in: week)
         let other = healthWorkouts.filter { !$0.isStrengthLike && $0.start >= week.start && $0.start < week.end }
         let isRecent = week.end > now.addingTimeInterval(-8 * 86_400)
-        let wasDeload = deloadStart.map { $0 >= week.start.addingTimeInterval(-3 * 86_400) && $0 < week.end.addingTimeInterval(-2 * 86_400) } ?? false
+        let wasDeload = Deload.covers(week: week, start: deloadStart, end: deloadEnd)
         var names: [String: String] = [:]
         for muscle in Muscle.allCases { names[muscle.rawValue] = muscle.label }
         return WeeklyReport.build(.init(
@@ -144,7 +152,8 @@ extension GymStore {
             wasDeload: wasDeload,
             sleepHours: sleepHours,
             sleepGoalHours: sleepGoalHours,
-            unit: Units.weight
+            unit: Units.weight,
+            inProgress: week.end > now
         ))
     }
 

@@ -343,7 +343,7 @@ public enum CoachChat {
                 ["type": "text", "text": .string(context)],
             ],
             "tools": .array(CoachTool.allCases.map(\.definition)),
-            "messages": .array(messages.map { ["role": .string($0.role), "content": .array($0.content)] }),
+            "messages": .array(withoutOldThinking(messages).map { ["role": .string($0.role), "content": .array($0.content)] }),
             "output_config": ["effort": "medium"],
             // Caches everything up to the last message, so each tool round only pays for what's new.
             "cache_control": ["type": "ephemeral"],
@@ -352,6 +352,28 @@ public enum CoachChat {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return try encoder.encode(body)
+    }
+
+    /// Drops the thinking from before the latest question. A thinking block is only accepted while
+    /// the system prompt before it is unchanged, and ours carries the time. Removing all the older
+    /// ones is allowed; within one question, pass the same `now` to every request.
+    static func withoutOldThinking(_ messages: [CoachChatMessage]) -> [CoachChatMessage] {
+        guard let question = messages.lastIndex(where: { $0.role == "user" && !$0.isToolResults }) else { return messages }
+        var messages = messages
+        for index in 0..<question {
+            messages[index].content.removeAll { $0["type"] == "thinking" || $0["type"] == "redacted_thinking" }
+        }
+        return messages
+    }
+
+    /// The conversation without the question Claude refused, so it isn't sent again with the next one.
+    public static func removingRefused(_ messages: [CoachChatMessage]) -> [CoachChatMessage] {
+        guard let question = messages.lastIndex(where: { $0.role == "user" && !$0.isToolResults }) else { return messages }
+        var kept = Array(messages[...question])
+        // A question added after tool results (the last one failed) leaves the results behind.
+        kept[question].content.removeAll { $0["type"] != "tool_result" }
+        if kept[question].content.isEmpty { kept.removeLast() }
+        return kept
     }
 
     public static func request(apiKey: String, model: CoachModel, messages: [CoachChatMessage], goal: String, now: Date = .now) throws -> URLRequest {

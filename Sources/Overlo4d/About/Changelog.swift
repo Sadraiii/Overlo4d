@@ -20,6 +20,15 @@ struct ChangelogEntry: Identifiable {
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.21", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
+            "Workouts: added exercises keep your warm-ups as warm-ups, the duration can be typed again, and warm-up weights are right in pounds.",
+            "Supersets: the Lock Screen and workout bar show the right next exercise.",
+            "Deload: suggestions and predictions no longer build on lighter weeks, program days keep all their sets, and ending a deload early no longer counts last week.",
+            "Weekly recap: the current week isn't judged before it's over, and set counts leave out warm-ups.",
+            "Coach: always gets your weights in kg, follow-up questions don't fail, and a proposal can't be applied twice or lost.",
+            "Cardio and programs: typed numbers are saved even if you don't close the keypad, and editing a session keeps its exact distance.",
+            "Timers, rep counter undo, rest shortcut, training reminders and first-time records behave as expected.",
+        ]),
         ChangelogEntry(version: "0.20", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
             "Backup can include progress photos. Turn on \"Include progress photos\" in Settings › Backup before moving to a new install.",
             "Apple Health: after restoring on a new install, workouts, cardio and food the old app saved aren't counted twice.",

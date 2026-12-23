@@ -248,12 +248,15 @@ struct ExerciseEditorSection: View {
     /// Ramp-up sets to the heaviest working set, starting from the empty bar on barbell lifts.
     private func warmUps(for def: ExerciseDef?) -> [WorkoutSet] {
         guard let working = exercise.sets.filter({ $0.type != .warmup }).compactMap(\.weight).max() else { return [] }
+        let pounds = Units.weight == .lb
         let bar: Double = switch def?.equipment ?? .other {
-        case .barbell, .smith: 20
-        case .ezBar: 10
+        case .barbell, .smith: pounds ? 45 : 20
+        case .ezBar: pounds ? 25 : 10
         default: 0
         }
-        return WarmUp.sets(working: working, bar: bar).map { WorkoutSet(type: .warmup, weight: $0.weight, reps: $0.reps) }
+        let step = Units.loadStepKg
+        // The bar is rounded the same way as the ramp, so float error can't add it twice.
+        return WarmUp.sets(working: working, bar: Plates.round(Units.weight.toKg(bar), to: step), step: step).map { WorkoutSet(type: .warmup, weight: $0.weight, reps: $0.reps) }
     }
 
     /// Replaces warm-ups not done yet with a fresh ramp, placed before the working sets.

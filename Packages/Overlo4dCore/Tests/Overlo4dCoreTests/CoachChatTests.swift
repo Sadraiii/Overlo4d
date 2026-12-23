@@ -89,6 +89,35 @@ private func json(_ text: String) -> Data { Data(text.utf8) }
         #expect(message.toolCalls.map(\.id) == ["t1"])
     }
 
+    @Test func thinkingFromEarlierQuestionsIsDropped() {
+        let thinking: JSONValue = ["type": "thinking", "thinking": "", "signature": "a"]
+        let call: JSONValue = ["type": "tool_use", "id": "t1", "name": "get_plans", "input": [:]]
+        let messages: [CoachChatMessage] = [
+            .user("One"),
+            CoachChatMessage(role: "assistant", content: [thinking, ["type": "text", "text": "Answer"]]),
+            .user("Two"),
+            CoachChatMessage(role: "assistant", content: [thinking, call]),
+            CoachChat.results([CoachToolResult(id: "t1", text: "Push")]),
+        ]
+        let sent = CoachChat.withoutOldThinking(messages)
+        #expect(sent[1].content == [["type": "text", "text": "Answer"]])
+        #expect(sent[3] == messages[3])
+    }
+
+    @Test func refusedQuestionIsRemoved() {
+        let answered: [CoachChatMessage] = [.user("One"), CoachChatMessage(role: "assistant", content: [["type": "text", "text": "A"]])]
+        #expect(CoachChat.removingRefused(answered + [.user("Bad")]) == answered)
+
+        let call = CoachChatMessage(role: "assistant", content: [["type": "tool_use", "id": "t1", "name": "get_plans", "input": [:]]])
+        let results = CoachChat.results([CoachToolResult(id: "t1", text: "Push")])
+        // Refused after a tool round: the whole question goes.
+        #expect(CoachChat.removingRefused(answered + [.user("Bad"), call, results]) == answered)
+        // Asked after an earlier failure left the chat on tool results: only the question goes.
+        var appended = results
+        appended.content.append(["type": "text", "text": "Bad"])
+        #expect(CoachChat.removingRefused([.user("Two"), call, appended]) == [.user("Two"), call, results])
+    }
+
     @Test func toolResultsMessage() throws {
         let message = CoachChat.results([
             CoachToolResult(id: "t1", text: "3 workouts"),

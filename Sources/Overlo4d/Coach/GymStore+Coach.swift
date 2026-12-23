@@ -68,7 +68,7 @@ extension GymStore {
                         name: def?.name ?? "Deleted exercise",
                         muscles: def.map(Self.muscleText) ?? "",
                         sets: item.sets.map { set in
-                            let text = Fmt.set(set, kind: def?.kind ?? .weightReps)
+                            let text = Fmt.set(set, kind: def?.kind ?? .weightReps, unit: .kg)
                             return set.type == .normal ? text : "\(set.type.badge) \(text)"
                         },
                         notes: item.notes

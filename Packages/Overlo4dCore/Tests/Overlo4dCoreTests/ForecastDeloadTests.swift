@@ -103,6 +103,22 @@ import Testing
         #expect(Deload.hardWeeks([], lastDeload: nil) == 0)
     }
 
+    @Test func endingEarlyStopsTheDeloadButKeepsItsDays() {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let day = 86_400.0
+        let end = start.addingTimeInterval(2 * day)
+        #expect(Deload.isActive(start: start, end: end, now: start.addingTimeInterval(day)))
+        #expect(!Deload.isActive(start: start, end: end, now: start.addingTimeInterval(3 * day)))
+        // An end left over from an older deload is ignored.
+        #expect(Deload.isActive(start: start, end: start.addingTimeInterval(-day), now: start.addingTimeInterval(3 * day)))
+
+        let week = DateInterval(start: start, duration: 7 * day)
+        let before = DateInterval(start: start.addingTimeInterval(-7 * day), duration: 7 * day)
+        #expect(Deload.covers(week: week, start: start))
+        #expect(!Deload.covers(week: week, start: start, end: end))
+        #expect(!Deload.covers(week: before, start: start, end: end))
+    }
+
     @Test func deloadInTheAppEndsTheRun() {
         let all = weeks([60, 60, 60, 60, 60, 60])
         #expect(Deload.hardWeeks(all, lastDeload: all[3].start.addingTimeInterval(3600)) == 2)

@@ -4,6 +4,15 @@ import Overlo4dCore
 extension Array where Element == WorkoutExercise {
     var supersetIDs: [UUID?] { map(\.supersetID) }
 
+    /// The exercise with the next set to do, taking turns inside a superset.
+    var upNext: WorkoutExercise? {
+        Supersets.upNext(
+            in: supersetIDs,
+            done: map { $0.sets.filter(\.isDone).count },
+            remaining: map { $0.sets.filter { !$0.isDone }.count }
+        ).map { self[$0] }
+    }
+
     func supersetPosition(of id: WorkoutExercise.ID) -> Supersets.Position {
         guard let index = firstIndex(where: { $0.id == id }) else { return .none }
         return Supersets.position(at: index, in: supersetIDs)

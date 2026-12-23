@@ -36,7 +36,7 @@ final class RepModel {
     }
 
     func undoLast(for exercise: QuickExercise) {
-        guard let index = data.entries.lastIndex(where: { $0.exerciseID == exercise.id }) else { return }
+        guard let index = data.entries.lastIndex(where: { $0.exerciseID == exercise.id && Calendar.current.isDateInToday($0.date) }) else { return }
         data.entries.remove(at: index)
         persist()
     }

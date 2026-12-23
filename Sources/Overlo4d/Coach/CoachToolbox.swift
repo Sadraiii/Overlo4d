@@ -51,7 +51,7 @@ struct CoachToolbox {
 
     private func setsText(_ sets: [WorkoutSet], kind: ExerciseKind) -> String {
         sets.map { set in
-            let text = Fmt.set(set, kind: kind)
+            let text = Fmt.set(set, kind: kind, unit: .kg)
             return set.type == .normal ? text : "\(set.type.badge) \(text)"
         }.joined(separator: ", ")
     }

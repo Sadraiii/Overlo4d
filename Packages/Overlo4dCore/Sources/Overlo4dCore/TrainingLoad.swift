@@ -46,7 +46,7 @@ public enum LoadFlag: Sendable, Equatable {
     case tooMuch(muscle: String, sets: Double)
     /// The last 7 days were far above the muscle's usual week.
     case spike(muscle: String, sets: Double, usual: Double)
-    /// The muscle was trained hard again before it had two days to recover.
+    /// The muscle was trained hard again before it had time to recover.
     case shortRecovery(muscle: String, hours: Double)
     /// One side of a pair got much more work than the other over the last 4 weeks.
     case imbalance(pair: String, more: String, less: String, ratio: Double)
@@ -80,8 +80,9 @@ public enum TrainingLoad {
     static let spikeRatio = 1.5
     /// A session with at least this many sets for a muscle counts as training it hard.
     static let hardSessionSets = 4.0
-    /// Muscles need about this long between hard sessions.
-    static let recoveryHours = 48.0
+    /// Hard sessions closer than this are too close. A bit under two days, so training every other
+    /// day at slightly different times isn't flagged.
+    static let recoveryHours = 40.0
     /// One side of a pair getting this many times the work of the other is an imbalance.
     static let imbalanceRatio = 2.0
 

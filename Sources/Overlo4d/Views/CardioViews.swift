@@ -43,7 +43,7 @@ struct CardioLogSheet: View {
         _activity = State(initialValue: editing?.activity ?? .run)
         _date = State(initialValue: editing?.start ?? .now)
         _seconds = State(initialValue: editing?.seconds)
-        _kilometres = State(initialValue: editing?.meters.map { ($0 / 10).rounded() / 100 })
+        _kilometres = State(initialValue: editing?.meters.map { $0 / 1000 })
         _effort = State(initialValue: editing?.effort ?? .steady)
         _kcal = State(initialValue: editing?.kcal.map { Int($0.rounded()) })
         _heartRate = State(initialValue: editing?.averageHeartRate.map { Int($0.rounded()) })
@@ -154,7 +154,7 @@ struct CardioLogSheet: View {
                         HStack {
                             Text("Calories").font(Typo.body(15, .semibold))
                             Spacer()
-                            TextField("Estimated", value: $kcal, format: .number)
+                            TypedNumberField(placeholder: "Estimated", value: whole($kcal))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 110)
@@ -166,7 +166,7 @@ struct CardioLogSheet: View {
                         HStack {
                             Text("Average heart rate").font(Typo.body(15, .semibold))
                             Spacer()
-                            TextField("Optional", value: $heartRate, format: .number)
+                            TypedNumberField(placeholder: "Optional", value: whole($heartRate))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 90)
@@ -213,6 +213,13 @@ struct CardioLogSheet: View {
         }
     }
 
+    private func whole(_ number: Binding<Int?>) -> Binding<Double?> {
+        Binding(
+            get: { number.wrappedValue.map(Double.init) },
+            set: { number.wrappedValue = $0.flatMap { Int(exactly: $0.rounded()) } }
+        )
+    }
+
     private func save() {
         var edited = draft
         guard edited.seconds > 0 else { return }
@@ -235,6 +242,30 @@ struct CardioLogSheet: View {
             }
         }
         dismiss()
+    }
+}
+
+/// A number field that writes on every keystroke. `TextField(value:format:)` only writes when the
+/// field is left, and number pads have no return key, so Save could miss what was typed.
+struct TypedNumberField: View {
+    let placeholder: String
+    @Binding var value: Double?
+
+    @State private var text = ""
+
+    private var separator: String { Locale.current.decimalSeparator ?? "." }
+
+    var body: some View {
+        TextField(placeholder, text: $text)
+            .onAppear { text = NumberInput.text(value, decimalSeparator: separator) }
+            .onChange(of: text) { _, newText in
+                if NumberInput.shouldWrite(newText, over: value, decimalSeparator: separator) {
+                    value = NumberInput.double(newText)
+                }
+            }
+            .onChange(of: value) { _, newValue in
+                if NumberInput.double(text) != newValue { text = NumberInput.text(newValue, decimalSeparator: separator) }
+            }
     }
 }
 

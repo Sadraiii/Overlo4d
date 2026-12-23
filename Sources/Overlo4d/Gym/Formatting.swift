@@ -30,8 +30,8 @@ enum Fmt {
     }
 
     /// Kilograms with the chosen unit: "82.5 kg" or "181.88 lb".
-    static func mass(_ kg: Double) -> String {
-        "\(load(kg)) \(unit)"
+    static func mass(_ kg: Double, in unit: WeightUnit = Units.weight) -> String {
+        "\(weight(unit.fromKg(kg))) \(unit.label)"
     }
 
     static func volume(_ kg: Double) -> String {
@@ -52,18 +52,19 @@ enum Fmt {
     }
 
     /// e.g. "60 kg × 8", "+10 kg × 8", "−20 kg × 8", "12 reps", "1:30", "5 km · 25:00 · 5:00 /km".
-    static func set(_ set: WorkoutSet, kind: ExerciseKind) -> String {
+    /// Pass `unit: .kg` for text the coach reads, which is always in kilograms.
+    static func set(_ set: WorkoutSet, kind: ExerciseKind, unit: WeightUnit = Units.weight) -> String {
         switch kind {
         case .weightReps:
-            "\(mass(set.weight ?? 0)) × \(set.reps ?? 0)"
+            "\(mass(set.weight ?? 0, in: unit)) × \(set.reps ?? 0)"
         case .repsOnly:
             "\(set.reps ?? 0) reps"
         case .duration:
             seconds(set.seconds ?? 0)
         case .weightedBodyweight:
-            (set.weight ?? 0) > 0 ? "+\(mass(set.weight ?? 0)) × \(set.reps ?? 0)" : "\(set.reps ?? 0) reps"
+            (set.weight ?? 0) > 0 ? "+\(mass(set.weight ?? 0, in: unit)) × \(set.reps ?? 0)" : "\(set.reps ?? 0) reps"
         case .assistedBodyweight:
-            (set.assistance ?? 0) > 0 ? "−\(mass(set.assistance ?? 0)) × \(set.reps ?? 0)" : "\(set.reps ?? 0) reps"
+            (set.assistance ?? 0) > 0 ? "−\(mass(set.assistance ?? 0, in: unit)) × \(set.reps ?? 0)" : "\(set.reps ?? 0) reps"
         case .distanceDuration:
             distanceSet(set)
         }

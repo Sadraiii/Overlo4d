@@ -39,7 +39,10 @@ enum TrainingReminders {
         let weeklyReport = UserDefaults.standard.bool(forKey: Keys.weeklyReport)
         let calendar = Calendar.current
         // The workout in progress counts, so "Time to train" doesn't fire in the middle of it.
-        let last = (gym.activityDates + [gym.activeWorkout?.startedAt].compactMap { $0 }).max()
+        // A walk or other light activity in Health doesn't count as training.
+        let trained = gym.workouts.map(\.startedAt) + gym.cardio.map(\.start)
+            + gym.healthWorkouts.filter(\.isStrengthLike).map(\.start)
+        let last = (trained + [gym.activeWorkout?.startedAt].compactMap { $0 }).max()
         let trainedToday = last.map { calendar.isDate($0, inSameDayAs: now) } ?? false
         let upcoming = WorkoutReminders.upcoming(settings, now: now, trainedToday: trainedToday, calendar: calendar)
         let nudge = WorkoutReminders.nudge(settings, lastWorkout: last, now: now, calendar: calendar)

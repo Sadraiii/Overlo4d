@@ -65,6 +65,13 @@ import Testing
         #expect(program.source == .coach)
     }
 
+    @Test func handledInboxItemsDontComeBack() {
+        let items = ["1", "2"].map { CoachInboxItem(id: $0, createdAt: "", kind: .program, title: "", input: [:]) }
+        let (pending, stale) = CoachCloud.split(items, handled: ["0", "1"])
+        #expect(pending.map(\.id) == ["2"])
+        #expect(stale == ["1"])
+    }
+
     @Test func claimedServerHasItsOwnError() {
         let data = Data(#"{"error":"This server is linked to another token."}"#.utf8)
         #expect(throws: CoachCloudError.claimed) { try CoachCloud.check(status: 403, data: data) }

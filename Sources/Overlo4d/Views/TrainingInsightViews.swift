@@ -87,14 +87,14 @@ struct ForecastCard: View {
                     Text(confidence(forecast)).font(Typo.body(12.5)).foregroundStyle(Theme.ink3)
                 }
                 HStack(spacing: 8) {
-                    Tile(value: Fmt.load(forecast.current.rounded()), label: "Est. 1RM now")
+                    Tile(value: Fmt.weight(Units.weight.fromKg(forecast.current).rounded()), label: "Est. 1RM now")
                     Tile(
-                        value: Fmt.load(forecast.inFourWeeks.rounded()),
+                        value: Fmt.weight(Units.weight.fromKg(forecast.inFourWeeks).rounded()),
                         label: "In 4 weeks",
                         tint: forecast.trend == .rising ? Theme.good : Theme.ink
                     )
                     Tile(
-                        value: Fmt.load(forecast.inTwelveWeeks.rounded()),
+                        value: Fmt.weight(Units.weight.fromKg(forecast.inTwelveWeeks).rounded()),
                         label: "In 12 weeks",
                         tint: forecast.trend == .rising ? Theme.good : Theme.ink
                     )
@@ -166,7 +166,8 @@ struct CoachReportCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 14) {
-                ZStack {
+                // No score until the week is over.
+                if !report.inProgress { ZStack {
                     Circle().stroke(Theme.line, lineWidth: 6)
                     Circle()
                         .trim(from: 0, to: CGFloat(report.score) / 100)
@@ -181,6 +182,7 @@ struct CoachReportCard: View {
                 .frame(width: 62, height: 62)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Score \(report.score) out of 100")
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Coach report").eyebrow(11)
                     Text(report.headline).font(Typo.title(21)).foregroundStyle(Theme.ink)
@@ -192,7 +194,7 @@ struct CoachReportCard: View {
             }
             group("Went well", symbol: "checkmark.circle.fill", color: Theme.good, lines: report.wins)
             group("Keep an eye on", symbol: "exclamationmark.circle.fill", color: Theme.hot, lines: report.watch)
-            group("Next week", symbol: "arrow.right.circle.fill", color: Theme.accent, lines: report.next)
+            group(report.inProgress ? "Next" : "Next week", symbol: "arrow.right.circle.fill", color: Theme.accent, lines: report.next)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 16, cornerRadius: 20)

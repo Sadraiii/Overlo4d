@@ -74,11 +74,13 @@ extension CoachStore {
 
         let model = self.model
         let goal = CoachGoal.current.label
+        // One time for every round: changing the system prompt mid-answer breaks the thinking blocks.
+        let now = Date.now
         chatStatus = "Thinking…"
         defer { chatStatus = nil }
         do {
             for _ in 0..<CoachChat.maxRounds {
-                let request = try CoachChat.request(apiKey: apiKey, model: model, messages: chat, goal: goal)
+                let request = try CoachChat.request(apiKey: apiKey, model: model, messages: chat, goal: goal, now: now)
                 let (data, response) = try await URLSession.shared.data(for: request)
                 let reply = try CoachChat.parse(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
                 chat.append(reply)
@@ -96,6 +98,10 @@ extension CoachStore {
             }
             chatError = .api("The coach took too many steps on that one. Try asking a narrower question.")
         } catch let error as CoachError {
+            if error == .refused {
+                chat = CoachChat.removingRefused(chat)
+                saveChat()
+            }
             chatError = error
         } catch is CancellationError {
             // Left the screen; nothing to show.

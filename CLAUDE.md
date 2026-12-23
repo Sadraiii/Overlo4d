@@ -123,7 +123,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.20 / 20, stage "Beta".
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.21 / 21, stage "Beta".
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.
@@ -141,7 +141,7 @@ mahmud is on a Windows PC only (no Mac). They can't see cloud-container output, 
 ## Added in 0.12 (app layer uncompiled, Overlo4dCore tested)
 - **Units**: `Units.weight` (kg/lb, key `units.weight` in the App Group defaults, `SharedUnit` for widgets). Weights are always stored in kg. Show them with `Fmt.load` / `Fmt.mass` / `Fmt.volume`; `Fmt.weight` is a plain number formatter. Body weight is still kg only.
 - **Cardio**: `CardioSession` (Overlo4dCore) in `gym.json` under `cardio`; `Views/CardioViews.swift`; saved to Health by `HealthManager.save(_: CardioSession)`.
-- **Deload**: `Deload.assess` + `GymStore.deloadAdvice/startDeload` (`deload.start`), `DeloadCard` on Home. **Forecast**: `StrengthForecast`, `ForecastCard` on the exercise screen. **Weekly report**: `WeeklyReport.build`, `CoachReportCard` in the recap.
+- **Deload**: `Deload.assess` + `GymStore.deloadAdvice/startDeload` (`deload.start`; `deload.end` when stopped early; program days are never lightened, and lightened sessions are left out of progression and forecast), `DeloadCard` on Home. **Forecast**: `StrengthForecast`, `ForecastCard` on the exercise screen. **Weekly report**: `WeeklyReport.build`, `CoachReportCard` in the recap.
 - **Reminders**: `Gym/TrainingReminders.swift` (keys `reminders.*`), rescheduled when the app opens or closes.
 - **Import**: `WorkoutImport` (Strong, Hevy, own CSV), `Share/ImportSheet.swift`, `GymStore.importWorkouts`.
 - **Links**: `AppLink` parses every `overlo4d://` (and old `tally://`) link (widgets, Home Screen menu in Info.plist, Shortcuts "Open URLs"). App Intents are not used: xtool doesn't generate their metadata.

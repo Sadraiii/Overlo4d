@@ -26,7 +26,11 @@ struct ProgramEditor: View {
                             HStack {
                                 Text(program.lifts[index].exercise).font(Typo.body(15))
                                 Spacer()
-                                TextField(Fmt.unit, value: Binding(get: { Units.weight.fromKg(program.lifts[index].trainingMax) }, set: { program.lifts[index].trainingMax = Units.weight.toKg($0) }), format: FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2)))
+                                TypedNumberField(placeholder: Fmt.unit, value: Binding(
+                                    // Zero shows as empty, so the field can be cleared and retyped.
+                                    get: { program.lifts[index].trainingMax > 0 ? Units.weight.fromKg(program.lifts[index].trainingMax) : nil },
+                                    set: { program.lifts[index].trainingMax = Units.weight.toKg($0 ?? 0) }
+                                ))
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .frame(width: 80)

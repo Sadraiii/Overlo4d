@@ -24,12 +24,15 @@ public enum WeeklyReport {
         public var sleepHours: Double?
         public var sleepGoalHours: Double?
         public var unit: WeightUnit
+        /// The week isn't over, so nothing is judged as missing yet.
+        public var inProgress: Bool
 
         public init(
             totals: WeekTotals, previous: WeekTotals, weeklyGoal: Int = 0, mostImproved: (name: String, percent: Double)? = nil,
             flags: [LoadFlag] = [], muscleNames: [String: String] = [:], cardioSessions: Int = 0, cardioMinutes: Int = 0,
             streakWeeks: Int = 0, deload: Deload.Advice? = nil, wasDeload: Bool = false,
-            sleepHours: Double? = nil, sleepGoalHours: Double? = nil, unit: WeightUnit = .kg
+            sleepHours: Double? = nil, sleepGoalHours: Double? = nil, unit: WeightUnit = .kg,
+            inProgress: Bool = false
         ) {
             self.totals = totals
             self.previous = previous
@@ -45,6 +48,7 @@ public enum WeeklyReport {
             self.sleepHours = sleepHours
             self.sleepGoalHours = sleepGoalHours
             self.unit = unit
+            self.inProgress = inProgress
         }
     }
 
@@ -59,6 +63,8 @@ public enum WeeklyReport {
         public let watch: [String]
         /// At most three things to do next week.
         public let next: [String]
+        /// The week isn't over; the score isn't final.
+        public var inProgress = false
     }
 
     public static func build(_ input: Input) -> Report {
@@ -68,16 +74,20 @@ public enum WeeklyReport {
         let aim = input.weeklyGoal > 0 ? input.weeklyGoal : max(min(previous.workouts, 5), 3)
 
         guard totals.workouts > 0 else {
-            var next = ["Plan \(aim) sessions and put the first one in your calendar."]
+            var next = [input.inProgress
+                ? "Put your first session of the week in your calendar."
+                : "Plan \(aim) sessions and put the first one in your calendar."]
             if previous.workouts > 0 { next.append("Start with the weights from your last session. They will still be there.") }
             let cardio = input.cardioSessions > 0 ? ["\(input.cardioSessions) cardio \(input.cardioSessions == 1 ? "session" : "sessions") kept you moving."] : []
             return Report(
-                headline: "No lifting logged",
-                summary: previous.workouts > 0 ? "A week off now and then does no harm. Pick it back up." : "Nothing in the log for this week.",
+                headline: input.inProgress ? "Week in progress" : "No lifting logged",
+                summary: input.inProgress ? "No lifting logged yet this week."
+                    : previous.workouts > 0 ? "A week off now and then does no harm. Pick it back up." : "Nothing in the log for this week.",
                 score: input.cardioSessions > 0 ? 20 : 0,
                 wins: cardio,
                 watch: [],
-                next: next
+                next: next,
+                inProgress: input.inProgress
             )
         }
 
@@ -89,6 +99,9 @@ public enum WeeklyReport {
         if input.weeklyGoal > 0 {
             if totals.workouts >= input.weeklyGoal {
                 wins.append("Weekly goal reached: \(totals.workouts) of \(input.weeklyGoal) workouts.")
+            } else if input.inProgress {
+                let left = input.weeklyGoal - totals.workouts
+                next.append("\(left) more \(left == 1 ? "workout" : "workouts") to reach your goal this week.")
             } else {
                 let missed = input.weeklyGoal - totals.workouts
                 watch.append("\(totals.workouts) of \(input.weeklyGoal) planned workouts: \(missed) short.")
@@ -114,7 +127,7 @@ public enum WeeklyReport {
                 wins.append("Volume up \(percent(volumeChange)) to \(volume(totals.volume, input.unit)).")
             } else if volumeChange > 30 && previous.workouts >= 2 {
                 watch.append("Volume jumped \(percent(volumeChange)) in one week. Build up more gradually to stay healthy.")
-            } else if volumeChange <= -25 {
+            } else if volumeChange <= -25 && !input.inProgress {
                 watch.append("Volume fell \(percent(-volumeChange)) against the week before.")
             }
         }
@@ -178,7 +191,11 @@ public enum WeeklyReport {
             headline = "Quiet week"
             summary = "A light week. Next week is a clean start."
         }
-        return Report(headline: headline, summary: summary, score: min(score, 100), wins: wins, watch: watch, next: Array(next.prefix(3)))
+        return Report(
+            headline: input.inProgress ? "Week in progress" : headline,
+            summary: input.inProgress ? "\(totals.workouts) \(totals.workouts == 1 ? "workout" : "workouts") so far this week." : summary,
+            score: min(score, 100), wins: wins, watch: watch, next: Array(next.prefix(3)), inProgress: input.inProgress
+        )
     }
 
     /// One line about a load flag, and what to do about it.

@@ -5,11 +5,13 @@
 // programs in an inbox that the app shows with Apply buttons (GET /api/inbox, POST /api/inbox/ack).
 //
 // The first sync claims the server: its token's hash is stored and every later request must
-// carry the same token. Everything lives in one KV namespace bound as COACH.
+// carry the same token. Everything lives in one KV namespace bound as COACH; each inbox item has its own
+// key, so proposals made in parallel don't overwrite each other.
 
 const SERVER = { name: "overlo4d-coach", title: "Overlo4d coach", version: "1.0.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_INBOX = 20;
+const INBOX_PREFIX = "inbox:";
 
 const INSTRUCTIONS = `You are the coach for someone who logs their training in Overlo4d, a gym tracker on their iPhone. \
 These tools read a copy of their log that the app uploads, and can send plan changes and programs back to the app.
@@ -210,6 +212,27 @@ function ago(iso, now) {
   return hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
 }
 
+// MARK: Inbox
+
+/// Waiting proposals, oldest first. The `inbox` key holds those saved before each had its own key.
+async function readInbox(env) {
+  const legacy = (await env.COACH.get("inbox", "json")) ?? [];
+  const { keys } = await env.COACH.list({ prefix: INBOX_PREFIX });
+  const items = await Promise.all(keys.map((key) => env.COACH.get(key.name, "json")));
+  return [...legacy, ...items.filter(Boolean)].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+async function removeFromInbox(env, ids) {
+  await Promise.all([...ids].map((id) => env.COACH.delete(INBOX_PREFIX + id)));
+  const legacy = (await env.COACH.get("inbox", "json")) ?? [];
+  const left = legacy.filter((item) => !ids.has(item.id));
+  if (left.length !== legacy.length) await env.COACH.put("inbox", JSON.stringify(left));
+}
+
+/// The day the app made the snapshot, in the user's time zone.
+const snapshotDay = (snapshot) =>
+  new Date(snapshot.generatedAt).toLocaleDateString("en-CA", { timeZone: snapshot.timeZone });
+
 // MARK: Tool calls
 
 async function callTool(env, name, args, now) {
@@ -220,7 +243,7 @@ async function callTool(env, name, args, now) {
   args = args ?? {};
   switch (name) {
     case "get_overview": {
-      const inbox = (await env.COACH.get("inbox", "json")) ?? [];
+      const inbox = (await readInbox(env)).slice(-MAX_INBOX);
       const lines = [
         `Synced ${ago(snapshot.generatedAt, now)} (${snapshot.generatedAt}), their time zone ${snapshot.timeZone}.`,
         `Now: ${new Date(now).toISOString()}.`,
@@ -252,8 +275,11 @@ async function callTool(env, name, args, now) {
       const matches = snapshot.exercises.filter((line) => words.every((word) => line.toLowerCase().includes(word)));
       return text(matches.length ? matches.slice(0, 40).map((line) => `- ${line}`).join("\n") : `No exercises match ${args.query}.`);
     }
-    case "get_weekly_sets":
-      return text(bullets(snapshot.weeklySets.slice(0, clamp(args.weeks, 1, 12, 4)), "No sets logged."));
+    case "get_weekly_sets": {
+      // The weeks count back from the last sync, not from today.
+      const weeks = bullets(snapshot.weeklySets.slice(0, clamp(args.weeks, 1, 12, 4)), "No sets logged.");
+      return text(`As of ${snapshotDay(snapshot)}:\n${weeks}`);
+    }
     case "get_sleep":
       return text(bullets(snapshot.sleep, "They don't track sleep."));
     case "get_food":
@@ -355,9 +381,10 @@ function program(snapshot, args) {
 
 async function propose(env, now, proposal) {
   if (proposal.problem) return error(proposal.problem);
-  const inbox = (await env.COACH.get("inbox", "json")) ?? [];
-  inbox.push({ id: crypto.randomUUID(), createdAt: new Date(now).toISOString(), ...proposal });
-  await env.COACH.put("inbox", JSON.stringify(inbox.slice(-MAX_INBOX)));
+  const item = { id: crypto.randomUUID(), createdAt: new Date(now).toISOString(), ...proposal };
+  await env.COACH.put(INBOX_PREFIX + item.id, JSON.stringify(item));
+  const extra = (await readInbox(env)).slice(0, -MAX_INBOX);
+  if (extra.length) await removeFromInbox(env, new Set(extra.map((old) => old.id)));
   return text(
     `Sent to Overlo4d: ${proposal.title}. It shows on the Coach screen with an Apply button the next time they open the app; nothing changes until they tap it.`,
   );
@@ -460,14 +487,13 @@ async function handleApi(request, env, path) {
   if (state !== "ok") return json({ error: state === "unclaimed" ? "Sync from the app first." : "Wrong token." }, 403);
 
   if (path === "/api/inbox" && request.method === "GET") {
-    return json({ items: (await env.COACH.get("inbox", "json")) ?? [] });
+    return json({ items: (await readInbox(env)).slice(-MAX_INBOX) });
   }
   if (path === "/api/inbox/ack" && request.method === "POST") {
     const { ids } = await request.json().catch(() => ({}));
     const done = new Set(Array.isArray(ids) ? ids : []);
-    const inbox = (await env.COACH.get("inbox", "json")) ?? [];
-    const left = inbox.filter((item) => !done.has(item.id));
-    if (left.length !== inbox.length) await env.COACH.put("inbox", JSON.stringify(left));
+    const left = (await readInbox(env)).filter((item) => !done.has(item.id));
+    await removeFromInbox(env, done);
     return json({ ok: true, left: left.length });
   }
   return json({ error: "Not found." }, 404);

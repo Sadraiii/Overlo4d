@@ -132,7 +132,7 @@ final class LiveActivityManager {
         restPaused: TimeInterval?,
         exercises: (UUID) -> ExerciseDef?
     ) -> WorkoutActivityAttributes.ContentState {
-        let next = workout.exercises.first { $0.sets.contains { !$0.isDone } }
+        let next = workout.exercises.upNext
         let nextIndex = next?.sets.firstIndex { !$0.isDone }
         let nextSet = next.flatMap { exercise in nextIndex.map { "Set \($0 + 1) of \(exercise.sets.count)" } }
         let def = next.flatMap { exercises($0.exerciseID) }

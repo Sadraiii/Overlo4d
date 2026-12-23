@@ -37,7 +37,8 @@ struct WorkoutTimesRows: View {
                 TimeField(
                     seconds: Binding(
                         get: { times.duration.map { Int($0) } },
-                        set: { if let seconds = $0 { apply(times.withDuration(TimeInterval(seconds))) } }
+                        // Under a minute is still being typed: applying it would rewrite the field.
+                        set: { if let seconds = $0, seconds >= 60 { apply(times.withDuration(TimeInterval(seconds))) } }
                     ),
                     placeholder: "h:mm:ss"
                 )

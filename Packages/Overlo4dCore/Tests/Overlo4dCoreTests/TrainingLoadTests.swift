@@ -68,6 +68,15 @@ private func work(_ days: Double, _ primary: [String], _ secondary: [String] = [
         #expect(report.flags == [.shortRecovery(muscle: "quads", hours: 24)])
     }
 
+    @Test func everyOtherDayIsNotShortRecovery() {
+        // Monday evening, then Wednesday an hour earlier.
+        let everyOtherDay = TrainingLoad.report([work(1, ["quads"], sets: 5), work(1 + 47.0 / 24, ["quads"], sets: 5)], now: now)
+        #expect(everyOtherDay.flags.isEmpty)
+
+        let tooSoon = TrainingLoad.report([work(1, ["quads"], sets: 5), work(1 + 39.0 / 24, ["quads"], sets: 5)], now: now)
+        #expect(tooSoon.flags.count == 1)
+    }
+
     @Test func comparesBothSidesOfAPair() {
         let pair = BalancePair(name: "Push and pull", first: .init("Push", ["chest", "frontDelts"]), second: .init("Pull", ["lats", "upperBack"]))
         let pushHeavy = TrainingLoad.report([

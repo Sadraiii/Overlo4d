@@ -12,6 +12,7 @@ final class CoachCloudStore {
         static let server = "coachCloud.server"
         static let last = "coachCloud.lastSync"
         static let fingerprint = "coachCloud.fingerprint"
+        static let handled = "coachCloud.handled"
         static let tokenAccount = "coach-cloud-token"
     }
 
@@ -99,7 +100,10 @@ final class CoachCloudStore {
         guard let cloud else { return }
         do {
             let (data, response) = try await URLSession.shared.data(for: cloud.inboxRequest())
-            inbox = try CoachCloud.parseInbox(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
+            let items = try CoachCloud.parseInbox(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
+            let (pending, stale) = CoachCloud.split(items, handled: handled)
+            inbox = pending
+            if !stale.isEmpty { acknowledge(stale) }
         } catch {
             problem = Self.message(error)
         }
@@ -128,10 +132,18 @@ final class CoachCloudStore {
 
     private func remove(_ item: CoachInboxItem) {
         inbox.removeAll { $0.id == item.id }
+        // Remembered, so an item whose acknowledgement gets lost can't be applied twice.
+        UserDefaults.standard.set(Array((handled + [item.id]).suffix(100)), forKey: Keys.handled)
+        acknowledge([item.id])
+    }
+
+    private var handled: [String] { UserDefaults.standard.stringArray(forKey: Keys.handled) ?? [] }
+
+    private func acknowledge(_ ids: [String]) {
         guard let cloud else { return }
         Task {
-            // If this fails the item comes back on the next refresh, and can be dismissed again.
-            _ = try? await URLSession.shared.data(for: cloud.ackRequest([item.id]))
+            // If this fails, the next refresh sends it again.
+            _ = try? await URLSession.shared.data(for: cloud.ackRequest(ids))
         }
     }
 

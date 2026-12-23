@@ -452,8 +452,8 @@ struct EditWorkoutView: View {
                         gym.updateWorkout(workout)
                         dismiss()
                     }
-                    // A new workout needs at least one set with values.
-                    .disabled(isNew && !workout.allSets.contains(where: \.hasValues))
+                    // A workout needs at least one set with values; to remove one, delete it.
+                    .disabled(!workout.allSets.contains(where: \.hasValues))
                 }
             }
             .sheet(isPresented: $showingPicker) {

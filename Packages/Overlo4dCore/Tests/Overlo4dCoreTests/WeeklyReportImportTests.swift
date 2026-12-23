@@ -99,6 +99,19 @@ import Testing
         #expect(report.wins.contains("Volume up 10% to 24251 lb."))
     }
 
+    @Test func unfinishedWeekIsNotJudged() {
+        let report = WeeklyReport.build(.init(
+            totals: totals(workouts: 1, volume: 3000), previous: totals(workouts: 4, volume: 20_000), weeklyGoal: 4, inProgress: true
+        ))
+        #expect(report.inProgress)
+        #expect(report.headline == "Week in progress")
+        #expect(report.watch.isEmpty)
+        #expect(report.next.first == "3 more workouts to reach your goal this week.")
+
+        let empty = WeeklyReport.build(.init(totals: totals(workouts: 0), previous: totals(workouts: 3), inProgress: true))
+        #expect(empty.headline == "Week in progress")
+    }
+
     @Test func neverMoreThanThreeActions() {
         let report = WeeklyReport.build(.init(
             totals: totals(workouts: 1), previous: totals(workouts: 4, volume: 100), weeklyGoal: 4,
@@ -230,7 +243,7 @@ import Testing
             ExportedSet(workoutStart: start, workoutEnd: start.addingTimeInterval(3600), workoutName: "Upper, heavy", workoutNotes: "-5 kg today",
                         exercise: "Bench Press (Barbell)", superset: "A", setNumber: 1, setType: "Warm-up", weight: 60, reps: 5),
             ExportedSet(workoutStart: start, workoutEnd: start.addingTimeInterval(3600), workoutName: "Upper, heavy", workoutNotes: "-5 kg today",
-                        exercise: "Bench Press (Barbell)", superset: "A", setNumber: 2, setType: "Normal", weight: 82.5, reps: 5),
+                        exercise: "Bench Press (Barbell)", superset: "A", setNumber: 2, setType: "Normal", weight: 82.5, reps: 5, rpe: 8.5),
             ExportedSet(workoutStart: start, workoutEnd: start.addingTimeInterval(3600), workoutName: "Upper, heavy", workoutNotes: "-5 kg today",
                         exercise: "Pull Up (Assisted)", superset: "A", setNumber: 1, setType: "Normal", reps: 8, assistance: 20),
             ExportedSet(workoutStart: start, workoutEnd: start.addingTimeInterval(3600), workoutName: "Upper, heavy", workoutNotes: "-5 kg today",
@@ -247,6 +260,7 @@ import Testing
         #expect(workout.exercises.map(\.name) == ["Bench Press (Barbell)", "Pull Up (Assisted)", "Plank"])
         #expect(workout.exercises[0].sets.map(\.type) == ["warmup", "normal"])
         #expect(workout.exercises[0].sets[1].weight == 82.5)
+        #expect(workout.exercises[0].sets.map(\.rpe) == [nil, 8.5])
         #expect(workout.exercises[0].superset == "A")
         #expect(workout.exercises[1].kind == "assistedBodyweight")
         #expect(workout.exercises[1].sets[0].assistance == 20)
@@ -286,6 +300,14 @@ import Testing
         // "Café" saved by Excel on Windows: an even byte count that UTF-16 would swallow.
         #expect(WorkoutImport.decode(Data([0x43, 0x61, 0x66, 0xE9])) == "Café")
         #expect(WorkoutImport.decode(Data([0xFF, 0xFE, 0x41, 0x00])) == "A")
+    }
+
+    @Test func readsExportsMadeBeforeTheRPEColumn() throws {
+        let old = "Date,Workout,Exercise,Set type,Weight (kg),Reps,Records\n2026-10-20 18:02,Push,Bench Press,Normal,80,5,\n"
+        let set = try #require(try WorkoutImport.parse(old, timeZone: utc).workouts.first?.exercises.first?.sets.first)
+        #expect(set.weight == 80)
+        #expect(set.reps == 5)
+        #expect(set.rpe == nil)
     }
 
     @Test func rejectsOtherFiles() {

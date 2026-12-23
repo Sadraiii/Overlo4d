@@ -38,6 +38,10 @@ final class GymStore {
     var deloadStart: Date? {
         didSet { UserDefaults.standard.set(deloadStart?.timeIntervalSince1970 ?? 0, forKey: "deload.start") }
     }
+    /// When a deload was ended early.
+    var deloadEnd: Date? {
+        didSet { UserDefaults.standard.set(deloadEnd?.timeIntervalSince1970 ?? 0, forKey: "deload.end") }
+    }
 
     private let fileURL = URL.documentsDirectory.appending(path: "gym.json")
     /// A write waiting for typing to settle (see `saveSoon`).
@@ -63,6 +67,8 @@ final class GymStore {
         cardio = (data.cardio ?? []).sorted { $0.start > $1.start }
         let deload = UserDefaults.standard.double(forKey: "deload.start")
         deloadStart = deload > 0 ? Date(timeIntervalSince1970: deload) : nil
+        let deloadStop = UserDefaults.standard.double(forKey: "deload.end")
+        deloadEnd = deloadStop > 0 ? Date(timeIntervalSince1970: deloadStop) : nil
         let migrated = migrateAssistedSets()
         if exercises != data.exercises || migrated { save() }
         recomputeRecords()
@@ -188,7 +194,8 @@ final class GymStore {
         let exercises = templates.map { template in
             WorkoutExercise(
                 exerciseID: template.exerciseID,
-                sets: deloaded(template.sets).map { $0.copyForNewSet() },
+                // A program day already sets its own sets and loads, so a deload doesn't trim it.
+                sets: (programDay == nil ? deloaded(template.sets) : template.sets).map { $0.copyForNewSet() },
                 restSeconds: restSeconds ?? template.restSeconds,
                 notes: template.notes,
                 supersetID: template.supersetID
@@ -242,9 +249,9 @@ final class GymStore {
     }
 
     func newWorkoutExercise(for exercise: ExerciseDef) -> WorkoutExercise {
-        // Same number of sets as last time (values come from the "Previous" column).
-        let previousCount = previousSets(for: exercise.id).count
-        let sets = (0..<max(previousCount, 1)).map { _ in WorkoutSet() }
+        // Same sets and set types as last time (values come from the "Previous" column).
+        let previous = previousSets(for: exercise.id)
+        let sets = previous.isEmpty ? [WorkoutSet()] : previous.map { WorkoutSet(type: $0.type) }
         let timed = exercise.kind == .duration || exercise.kind == .distanceDuration
         return WorkoutExercise(exerciseID: exercise.id, sets: sets, restSeconds: timed ? 60 : defaultRestSeconds)
     }
@@ -353,7 +360,7 @@ final class GymStore {
     /// reached `targetReps`, the same weight while reps are missing, lighter after a plateau.
     func progression(for exerciseID: UUID, targetReps: Int?) -> Progression.Suggestion? {
         var history: [[Progression.PastSet]] = []
-        for workout in workouts {
+        for workout in workouts where !isDeloadSession(workout) {
             let sets = workout.exercises.filter { $0.exerciseID == exerciseID }.flatMap(\.sets)
                 .filter { $0.type == .normal && ($0.weight ?? 0) > 0 && ($0.reps ?? 0) > 0 }
                 .map { Progression.PastSet(weight: $0.weight ?? 0, reps: $0.reps ?? 0, rpe: $0.rpe) }
@@ -431,10 +438,13 @@ final class GymStore {
         var bests: [UUID: [RecordKind: Double]] = [:]
         var result: [UUID: [RecordKind]] = [:]
         for workout in workouts.reversed() {
-            for exercise in workout.exercises {
-                guard let def = self.exercise(exercise.exerciseID) else { continue }
-                let previous = bests[exercise.exerciseID]
-                let workingSets = exercise.sets.filter { $0.type != .warmup }
+            // An exercise listed twice counts once, against the bests from before this workout.
+            let entries = Dictionary(grouping: workout.exercises, by: \.exerciseID)
+            var seen = Set<UUID>()
+            for id in workout.exercises.map(\.exerciseID) where seen.insert(id).inserted {
+                guard let def = self.exercise(id) else { continue }
+                let previous = bests[id]
+                let workingSets = (entries[id] ?? []).flatMap(\.sets).filter { $0.type != .warmup }
                 for kind in RecordKind.kinds(for: def.kind) {
                     let scored = workingSets.compactMap { set in kind.value(of: set).map { (set: set, value: $0) } }
                     guard let best = scored.max(by: { kind.isBetter($1.value, than: $0.value) }) else { continue }
@@ -445,7 +455,7 @@ final class GymStore {
                         result[best.set.id, default: []].append(kind)
                     }
                     if beatsEarlier {
-                        bests[exercise.exerciseID, default: [:]][kind] = best.value
+                        bests[id, default: [:]][kind] = best.value
                     }
                 }
             }
@@ -622,7 +632,7 @@ final class GymStore {
                 start: workout.startedAt,
                 duration: workout.duration,
                 volume: workout.volume,
-                sets: workout.completedSets.count,
+                sets: workout.completedSets.filter { $0.type != .warmup }.count,
                 records: recordCount(in: workout),
                 bestOneRepMax: best
             )

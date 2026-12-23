@@ -248,6 +248,12 @@ struct RootView: View {
                 showingStart = false
             }
         }
+        // A Live Activity switched back on in Settings starts without the rest; send it again.
+        .onChange(of: ui.showingSettings) { _, showing in
+            if !showing, let workout = gym.activeWorkout {
+                gym.updateActive(workout, rest: rest.interval, restPaused: rest.pausedRemaining)
+            }
+        }
         .fullScreenCover(isPresented: $gym.isPresentingWorkout) {
             WorkoutFlowView()
         }
@@ -351,7 +357,8 @@ struct RootView: View {
             food.logWeight(kg, on: food.today)
             return .done("Weight logged: \(kg.formatted(.number.precision(.fractionLength(0...1)))) kg")
         case .rest(let seconds):
-            let length = seconds ?? gym.defaultRestSeconds
+            // With the default rest set to Off, asking for a rest still starts one.
+            let length = seconds ?? (gym.defaultRestSeconds > 0 ? gym.defaultRestSeconds : 90)
             rest.start(seconds: length)
             // The Lock Screen and Dynamic Island follow, even if the workout screen isn't open.
             if let workout = gym.activeWorkout {
@@ -500,8 +507,7 @@ struct WorkoutAccessory: View {
         let done = workout.completedSets.count
         let total = workout.allSets.count
         guard rest.isRunning || rest.justFinished else { return "\(done) of \(total) sets" }
-        let next = workout.exercises.first { $0.sets.contains { !$0.isDone } }
-            .flatMap { gym.exercise($0.exerciseID)?.name }
+        let next = workout.exercises.upNext.flatMap { gym.exercise($0.exerciseID)?.name }
         let state = rest.justFinished ? "Rest over" : rest.isPaused ? "Rest paused" : "Rest"
         return next.map { "\(state) · Next: \($0)" } ?? state
     }

@@ -10,6 +10,10 @@ function kv() {
       return value === undefined ? null : type === "json" ? JSON.parse(value) : value;
     },
     async put(key, value) { store.set(key, value); },
+    async delete(key) { store.delete(key); },
+    async list({ prefix }) {
+      return { keys: [...store.keys()].filter((key) => key.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true };
+    },
   };
 }
 
@@ -91,9 +95,41 @@ test("proposals reach the inbox and can be acknowledged", async () => {
   assert.ok(!prog.result.isError, prog.result.content[0].text);
   const inbox = await (await api(e, "/api/inbox")).json();
   assert.equal(inbox.items.length, 2);
-  assert.equal(inbox.items[0].input.plan, "Push");
-  assert.equal(inbox.items[0].input.changes[0].exercise, "Face Pull (Cable)");
-  assert.equal(inbox.items[1].kind, "program");
-  await api(e, "/api/inbox/ack", "POST", { ids: [inbox.items[0].id] });
+  const change = inbox.items.find((item) => item.kind === "plan_change");
+  assert.equal(change.input.plan, "Push");
+  assert.equal(change.input.changes[0].exercise, "Face Pull (Cable)");
+  assert.ok(inbox.items.some((item) => item.kind === "program"));
+  await api(e, "/api/inbox/ack", "POST", { ids: [change.id] });
   assert.equal((await (await api(e, "/api/inbox")).json()).items.length, 1);
+});
+
+const addFacePull = { name: "propose_plan_change", arguments: {
+  plan: "Push", summary: "", changes: [{ action: "add", exercise: "face pull", new_exercise: "", sets: 3, reps: 15 }] } };
+const waiting = async (e) => (await (await api(e, "/api/inbox")).json()).items;
+
+test("parallel proposals are all kept, up to the newest 20", async () => {
+  const e = env();
+  await api(e, "/api/sync", "POST", snapshot);
+  await Promise.all([1, 2, 3].map(() => rpc(e, "tools/call", addFacePull)));
+  assert.equal((await waiting(e)).length, 3);
+  for (let i = 0; i < 20; i++) await rpc(e, "tools/call", addFacePull);
+  assert.equal((await waiting(e)).length, 20);
+});
+
+test("items in the old inbox key are still delivered and acknowledged", async () => {
+  const e = env();
+  await api(e, "/api/sync", "POST", snapshot);
+  const old = { id: "old", createdAt: "2026-01-01T00:00:00.000Z", kind: "program", title: "Old", input: {} };
+  await e.COACH.put("inbox", JSON.stringify([old]));
+  await rpc(e, "tools/call", addFacePull);
+  assert.deepEqual((await waiting(e)).map((item) => item.title), ["Old", "Change to Push"]);
+  await api(e, "/api/inbox/ack", "POST", { ids: ["old"] });
+  assert.deepEqual((await waiting(e)).map((item) => item.title), ["Change to Push"]);
+});
+
+test("weekly sets say which day they count back from", async () => {
+  const e = env();
+  await api(e, "/api/sync", "POST", { ...snapshot, generatedAt: "2026-03-01T23:30:00Z" });
+  const reply = await rpc(e, "tools/call", { name: "get_weekly_sets", arguments: { weeks: 1 } });
+  assert.equal(reply.result.content[0].text, "As of 2026-03-02:\n- Last 7 days: Chest 3");
 });

@@ -92,4 +92,17 @@ private let b = UUID()
         }
         #expect(result == [fresh[0], fresh[0], nil, fresh[1], fresh[1]])
     }
+
+    @Test func upNextTakesTurnsInsideASuperset() {
+        let group = UUID()
+        let ids: [UUID?] = [group, group, nil]
+        // After A's first set, B is behind.
+        #expect(Supersets.upNext(in: ids, done: [1, 0, 0], remaining: [2, 3, 3]) == 1)
+        // Level again: the earlier one.
+        #expect(Supersets.upNext(in: ids, done: [1, 1, 0], remaining: [2, 2, 3]) == 0)
+        // B has nothing left, so A even though it is ahead.
+        #expect(Supersets.upNext(in: ids, done: [3, 2, 0], remaining: [1, 0, 3]) == 0)
+        #expect(Supersets.upNext(in: ids, done: [3, 3, 0], remaining: [0, 0, 3]) == 2)
+        #expect(Supersets.upNext(in: ids, done: [3, 3, 3], remaining: [0, 0, 0]) == nil)
+    }
 }

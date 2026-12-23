@@ -72,7 +72,7 @@ final class ProgramStore {
             var top: [String: Int] = [:]
             for lift in program.lifts {
                 let sets = workout.exercises
-                    .filter { gym.exercise($0.exerciseID)?.name == lift.exercise }
+                    .filter { gym.exercise($0.exerciseID)?.name.caseInsensitiveCompare(lift.exercise) == .orderedSame }
                     .flatMap(\.sets)
                     .filter { $0.type != .warmup && ($0.weight ?? 0) > 0 }
                 guard let heaviest = sets.compactMap(\.weight).max() else { continue }
@@ -115,7 +115,8 @@ final class ProgramStore {
 
     /// Best estimated one-rep max from the last 4 months, or ever if none since.
     static func estimatedMax(_ exercise: String, gym: GymStore) -> Double? {
-        guard let def = gym.exercises.first(where: { $0.name == exercise }) else { return nil }
+        guard let def = gym.exercises.first(where: { $0.name == exercise })
+            ?? gym.exercises.first(where: { $0.name.caseInsensitiveCompare(exercise) == .orderedSame }) else { return nil }
         let sessions = gym.sessions(for: def.id)
         let since = Calendar.current.date(byAdding: .month, value: -4, to: .now) ?? .now
         func best(_ list: [ExerciseSession]) -> Double? {
@@ -171,9 +172,9 @@ final class ProgramStore {
                 var line = "- \(def.name): \(count) session\(count == 1 ? "" : "s")"
                 let sets = gym.sessions(for: id).filter { $0.date >= since }.flatMap(\.sets).filter { $0.type != .warmup }
                 if let best = sets.max(by: { $0.estimatedOneRepMax < $1.estimatedOneRepMax }), best.estimatedOneRepMax > 0 {
-                    line += ", best recent set \(Fmt.set(best, kind: def.kind)), est. max \(Int(best.estimatedOneRepMax.rounded())) kg"
+                    line += ", best recent set \(Fmt.set(best, kind: def.kind, unit: .kg)), est. max \(Int(best.estimatedOneRepMax.rounded())) kg"
                 } else if let last = sets.first {
-                    line += ", e.g. \(Fmt.set(last, kind: def.kind))"
+                    line += ", e.g. \(Fmt.set(last, kind: def.kind, unit: .kg))"
                 }
                 return line
             }

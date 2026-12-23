@@ -137,10 +137,24 @@ public enum Deload {
         return lighter >= weight ? max(weight - step, step) : max(lighter, step)
     }
 
-    /// Whether a deload started at `start` is still running.
-    public static func isActive(start: Date?, now: Date) -> Bool {
+    /// Whether a deload started at `start` is running at `now`. `end` is when it was stopped early;
+    /// one from before `start` belongs to an older deload and is ignored.
+    public static func isActive(start: Date?, end: Date? = nil, now: Date) -> Bool {
         guard let start else { return false }
-        return now >= start && now < start.addingTimeInterval(Double(days) * 86_400)
+        return now >= start && now < finish(start: start, end: end)
+    }
+
+    /// Whether at least three days of `week` were spent deloading.
+    public static func covers(week: DateInterval, start: Date?, end: Date? = nil) -> Bool {
+        guard let start else { return false }
+        let overlap = min(week.end, finish(start: start, end: end)).timeIntervalSince(max(week.start, start))
+        return overlap >= 3 * 86_400
+    }
+
+    private static func finish(start: Date, end: Date?) -> Date {
+        let planned = start.addingTimeInterval(Double(days) * 86_400)
+        guard let end, end >= start else { return planned }
+        return min(end, planned)
     }
 
     /// Whole days left of a running deload, counting today.

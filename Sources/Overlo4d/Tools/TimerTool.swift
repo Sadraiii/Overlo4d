@@ -72,6 +72,8 @@ final class IntervalClock {
 
     func start() {
         guard startedAt == nil else { return }
+        // A finished timer starts over.
+        if let total, accumulated >= total { accumulated = 0 }
         startedAt = .now
         scheduleEndNotification()
     }
@@ -278,6 +280,10 @@ private struct ClockFace: View {
         }
         .frame(maxWidth: .infinity)
         .card(padding: 20, cornerRadius: 24)
+        // It may have finished while the sheet was closed; the notification already said so.
+        .onAppear {
+            if state.finished, clock.isRunning { clock.pause() }
+        }
         .onChange(of: state.phase) { _, _ in
             guard clock.isRunning, !state.finished else { return }
             AudioServicesPlaySystemSound(1057)

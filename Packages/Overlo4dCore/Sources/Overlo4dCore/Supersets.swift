@@ -107,6 +107,14 @@ public enum Supersets {
         }
     }
 
+    /// The exercise to show as next: the first with sets left or, when that one is in a superset,
+    /// the member with sets left that has the fewest done (the earlier one on a tie).
+    public static func upNext(in ids: [UUID?], done: [Int], remaining: [Int]) -> Int? {
+        guard done.count == ids.count, remaining.count == ids.count,
+              let first = remaining.firstIndex(where: { $0 > 0 }) else { return nil }
+        return members(of: first, in: ids).filter { remaining[$0] > 0 }.min { done[$0] < done[$1] } ?? first
+    }
+
     /// Which exercise to do after finishing a set of the one at `index`. `remaining` holds the sets
     /// still to do per exercise. Inside a group the next member with sets left comes first (wrapping
     /// round to the start); otherwise the same exercise until it's done, then the next one down the

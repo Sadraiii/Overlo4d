@@ -194,6 +194,13 @@ public struct CoachCloud: Equatable, Sendable {
         return request("api/inbox/ack", method: "POST", body: body)
     }
 
+    /// Splits a fetched inbox into what still waits and the ids of items already applied or
+    /// dismissed here, whose acknowledgement didn't reach the server.
+    public static func split(_ items: [CoachInboxItem], handled: [String]) -> (pending: [CoachInboxItem], stale: [String]) {
+        let done = Set(handled)
+        return (items.filter { !done.contains($0.id) }, items.map(\.id).filter(done.contains))
+    }
+
     /// Throws for anything but a 2xx answer.
     public static func check(status: Int, data: Data) throws {
         guard !(200..<300).contains(status) else { return }

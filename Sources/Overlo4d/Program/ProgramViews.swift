@@ -349,7 +349,7 @@ struct NewProgramSheet: View {
                         HStack {
                             Text(lift).font(Typo.body(15))
                             Spacer()
-                            TextField(Fmt.unit, value: Binding(get: { maxes[lift].map(Units.weight.fromKg) }, set: { maxes[lift] = $0.map(Units.weight.toKg) }), format: FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1)))
+                            TypedNumberField(placeholder: Fmt.unit, value: Binding(get: { maxes[lift].map(Units.weight.fromKg) }, set: { maxes[lift] = $0.map(Units.weight.toKg) }))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 80)
