@@ -16,7 +16,8 @@ struct MonthCalendar: View {
             gym.healthWorkouts.filter { interval?.contains($0.start) ?? false }.map { calendar.startOfDay(for: $0.start) }
                 + gym.cardio.filter { interval?.contains($0.start) ?? false }.map { calendar.startOfDay(for: $0.start) }
         )
-        let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+        let dayCount = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+        let dates = (0..<dayCount).compactMap { calendar.date(byAdding: .day, value: $0, to: month) }
         let leading = ActivitySnapshot.weekdayIndex(of: month)
         let isCurrent = calendar.isDate(month, equalTo: .now, toGranularity: .month)
 
@@ -40,15 +41,16 @@ struct MonthCalendar: View {
                     Text(WeekStrip.weekdaySymbols[index]).eyebrow(10)
                         .accessibilityHidden(true)
                 }
-                ForEach(0..<leading, id: \.self) { _ in
+                // Negative, so no blank shares an id with a weekday header: a lazy grid
+                // leaves cells empty when ids repeat. The days are identified by date.
+                ForEach(-leading..<0, id: \.self) { _ in
                     Color.clear.frame(height: 34)
                 }
-                ForEach(1...days, id: \.self) { day in
-                    let date = calendar.date(byAdding: .day, value: day - 1, to: month) ?? month
+                ForEach(dates, id: \.self) { date in
                     let didTrain = trained.contains(calendar.startOfDay(for: date))
                     let watchOnly = !didTrain && watchDays.contains(calendar.startOfDay(for: date))
                     let isToday = calendar.isDateInToday(date)
-                    Text("\(day)")
+                    Text("\(calendar.component(.day, from: date))")
                         .font(Typo.body(13, didTrain || watchOnly || isToday ? .bold : .medium))
                         .monospacedDigit()
                         .foregroundStyle(didTrain ? Theme.accentInk : (watchOnly || isToday) ? Theme.accent : Theme.ink2)
