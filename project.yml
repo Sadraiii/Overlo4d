@@ -35,6 +35,7 @@ targets:
       - Resources/Seal.png
       - Resources/Glyph.png
       - Support/Assets.xcassets
+      - Support/PrivacyInfo.xcprivacy
     dependencies:
       - target: Overlo4dKit
       - package: Overlo4dCore
@@ -54,6 +55,7 @@ targets:
     sources:
       - Sources/Overlo4dWidget
       - Resources/Seal.png
+      - Support/PrivacyInfo.xcprivacy
       - path: Resources/Fonts
         excludes: ["OFL-*.txt", "SchibstedGrotesk-Regular.ttf"]
     dependencies:
