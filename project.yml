@@ -17,7 +17,6 @@ settings:
     CODE_SIGN_STYLE: Automatic
     # Keys the Info.plists leave out (executable, bundle ID, package type) are generated.
     GENERATE_INFOPLIST_FILE: YES
-    ENABLE_USER_SCRIPT_SANDBOXING: YES
 targets:
   # Theme, shared data and Live Activity attributes used by both the app and the widget.
   Overlo4dKit:
