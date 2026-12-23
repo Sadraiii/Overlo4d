@@ -38,12 +38,13 @@ jobs:
         run: |
           # The asset catalog supplies the icon; xtool's loose icon files are not bundled here.
           /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" Support/Overlo4d-Info.plist
+          # Xcode writes both version keys from these build settings, over whatever the plists say.
           # App Store Connect needs a higher build number on every upload: "<build>.<run>", e.g. 19.4.
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Support/Overlo4d-Info.plist)
           BASE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Support/Overlo4d-Info.plist)
-          for PLIST in Support/Overlo4d-Info.plist Support/Overlo4dWidget-Info.plist; do
-            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BASE.$GITHUB_RUN_NUMBER" "$PLIST"
-          done
-          echo "Build $BASE.$GITHUB_RUN_NUMBER"
+          echo "MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "CURRENT_PROJECT_VERSION=$BASE.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "Version $VERSION, build $BASE.$GITHUB_RUN_NUMBER"
 
       - name: Generate the Xcode project
         run: |
@@ -64,7 +65,8 @@ jobs:
         if: steps.secrets.outputs.present != 'true'
         run: |
           xcodebuild build -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning:|BUILD" || true
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" | tee build.log | grep -E "error:|warning:|BUILD" || true
           if ! grep -q "BUILD SUCCEEDED" build.log; then
             # Print the compiler's messages in the job log; the full log is in the artifact.
             grep -n -B3 -A12 -E "error:|Stack dump|unable to type-check|Command SwiftCompile failed" build.log | head -400
@@ -80,6 +82,7 @@ jobs:
           xcodebuild archive -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Overlo4d.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             | tee archive.log | grep -E "error:|warning:|ARCHIVE" || true
