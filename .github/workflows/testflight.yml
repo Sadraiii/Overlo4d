@@ -2,13 +2,14 @@ name: TestFlight
 
 # Builds the app with Xcode on a GitHub Mac, signs it with the team's App Store Connect API key
 # (Xcode creates and keeps the distribution certificate and profile) and uploads it to TestFlight.
-# Runs for every release (a push to main that changes the app's Info.plist, where the version lives)
+# Runs for every release (a push to main that changes the app's Info.plist, where the version lives),
+# when the build setup changes,
 # and by hand from the Actions tab. Without the secrets it only checks that the app compiles.
 # Local installs still use xtool; this is the App Store route, which xtool can't produce.
 on:
   push:
     branches: [main]
-    paths: [Support/Overlo4d-Info.plist]
+    paths: [Support/Overlo4d-Info.plist, project.yml, .github/workflows/testflight.yml]
   workflow_dispatch:
 
 concurrency:
