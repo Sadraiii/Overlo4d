@@ -545,8 +545,9 @@ final class GymStore {
         var added = 0
         for day in template.days {
             let exercises: [WorkoutExercise] = day.items.compactMap { item in
-                guard let def = exercises.first(where: { !$0.isCustom && $0.name == item.exercise })
-                    ?? exercises.first(where: { $0.name.caseInsensitiveCompare(item.exercise) == .orderedSame }) else { return nil }
+                // `self.`: the local `exercises` being built shadows the library here.
+                guard let def = self.exercises.first(where: { !$0.isCustom && $0.name == item.exercise })
+                    ?? self.exercises.first(where: { $0.name.caseInsensitiveCompare(item.exercise) == .orderedSame }) else { return nil }
                 let timed = def.kind == .duration || def.kind == .distanceDuration
                 // Start from last time's weight when the exercise has been done before.
                 let lastWeight = previousSets(for: def.id).filter { $0.type == .normal }.compactMap(\.weight).max()
