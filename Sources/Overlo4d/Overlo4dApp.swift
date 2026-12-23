@@ -214,7 +214,8 @@ struct RootView: View {
         @Bindable var ui = ui
         let inbox = LinkInbox.shared
 
-        TabView(selection: Binding(get: { tab }, set: select)) {
+        // A closure, not `set: select`: Swift 6.3 (Xcode 26.6) crashes emitting the thunk for the method reference.
+        TabView(selection: Binding(get: { tab }, set: { select($0) })) {
             Tab("Home", systemImage: "house.fill", value: AppTab.home) {
                 HomeTab(onStart: { select(.start) })
             }
