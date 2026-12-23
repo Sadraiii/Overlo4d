@@ -98,6 +98,8 @@ private let catalogue = [
 }
 
 @Suite struct MotionTests {
+    private typealias P = MotionPose
+
     @Test func everyExerciseInTheTableHasAMove() {
         #expect(MotionLibrary.exercises.count >= 129)
         #expect(MotionLibrary.motion(for: "Pull-ups")?.move == .pullUp)
@@ -188,6 +190,52 @@ private let catalogue = [
             let next = MotionPattern.phase(at: Double(frame) / 60, duration: 2)
             #expect(abs(next - last) < 0.04)
             last = next
+        }
+    }
+
+    @Test func keyframesArePassedThrough() {
+        let pattern = MotionPattern(start: P(torso: 0), end: P(torso: 0),
+                                    via: [MotionKeyframe(0.5, P(torso: 60))])
+        #expect(pattern.pose(at: 0).torso == 0)
+        #expect(abs(pattern.pose(at: 0.5).torso - 60) < 1e-9)
+        #expect(abs(pattern.pose(at: 1).torso) < 1e-9)
+        // It never goes past a keyframe.
+        for step in 0...100 {
+            let torso = pattern.pose(at: Double(step) / 100).torso
+            #expect(torso > -1e-9 && torso < 60 + 1e-9)
+        }
+    }
+
+    @Test func aCycleGoesRoundWithoutASeam() {
+        for move in MotionMove.allCases where move.pattern.cyclic {
+            let pattern = move.pattern
+            #expect(abs(pattern.phase(at: pattern.duration * 0.75) - 0.75) < 1e-9)
+            let a = pattern.skeleton(at: 0.999), b = pattern.skeleton(at: 0)
+            for (p, q) in zip(a.points, b.points) { #expect(p.distance(to: q) < 2) }
+        }
+    }
+
+    @Test func pedalsStayHalfATurnApart() {
+        let cycle = MotionMove.cycle.pattern
+        let orbit = cycle.orbit!
+        for phase in [0.0, 0.2, 0.55, 0.8] {
+            let s = cycle.skeleton(at: phase)
+            #expect(s.ankle.distance(to: orbit.ankle(at: phase)) < 0.01)
+            #expect(s.farAnkle.distance(to: orbit.ankle(at: phase + 0.5)) < 0.01)
+            #expect(abs(s.hip.distance(to: s.knee) - MotionBody.thigh) < 0.001)
+        }
+    }
+
+    @Test func burpeeStaysAboveTheFloorWithTheHandsPlanted() {
+        let burpee = MotionMove.burpee.pattern
+        for step in 0...200 {
+            let s = burpee.skeleton(at: Double(step) / 200)
+            #expect(s.points.allSatisfy { $0.y > -0.5 })
+        }
+        // From the crouch to the plank and back the hands barely move.
+        let crouch = burpee.skeleton(at: 0.17).hand
+        for phase in [0.27, 0.37, 0.57, 0.67] {
+            #expect(burpee.skeleton(at: phase).hand.distance(to: crouch) < 6)
         }
     }
 

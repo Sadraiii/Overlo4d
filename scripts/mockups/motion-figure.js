@@ -147,31 +147,47 @@ function drawMotion(svg, move, phase, fill, opts = {}) {
   }
 
   const shapes = MOTION_SHAPES[move.view] || MOTION_SHAPES.side;
-  // One piece, drawn along bone k of a chain. A far piece is faded toward the card, so the near side reads clearly.
-  const piece = (name, chain, k, far) => {
-    const shape = shapes[name];
-    const path = (pts, closed) => {
-      let d = '';
-      for (let i = 0; i < pts.length; i += 2) {
-        const p = chain(k, pts[i], pts[i + 1]);
-        d += (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2);
-      }
-      return closed ? d + 'Z' : d;
-    };
+  const weight = 'var(--ink2)';
+  // One body part placed on bone k of a chain. A far piece is faded toward the card.
+  const piece = (name, chain, k, far) => ({ shape: shapes[name], chain, k, far });
+  const path = ({ chain, k }, pts, closed = true) => {
+    let d = '';
+    for (let i = 0; i < pts.length; i += 2) {
+      const p = chain(k, pts[i], pts[i + 1]);
+      d += (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2);
+    }
+    return closed ? d + 'Z' : d;
+  };
+  const clipTo = (parent, d) => {
+    const id = 'mfClip' + motionCount++;
+    parent.insertAdjacentHTML('beforeend', `<clipPath id="${id}"><path d="${d}"/></clipPath>`);
+    return `url(#${id})`;
+  };
+  // Pieces that make up one silhouette. All their edges go down before any of them is filled, so
+  // the line runs round the whole and never across a joint.
+  const draw = (pieces, discs = []) => {
+    pieces.forEach(part => el(root, 'path', {
+      d: path(part, part.shape.outline), fill: 'none', 'stroke-width': 3.2, 'stroke-linejoin': 'round',
+      stroke: part.far ? 'color-mix(in srgb, var(--edge) 60%, var(--card))' : 'var(--edge)'
+    }));
+    discs.forEach(([p, r]) => dot(root, p, r, 'var(--body)'));
+    pieces.forEach(fillPiece);
+  };
+  const fillPiece = part => {
+    const { shape, chain, k, far } = part;
     // Where the light falls on each muscle: a point of its own, so it stays put as the piece bends.
     shape.lights = shape.lights || shape.regions.map(([, pts]) => {
       let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
       for (let i = 0; i < pts.length; i += 2) { ax = Math.min(ax, pts[i]); bx = Math.max(bx, pts[i]); ay = Math.min(ay, pts[i + 1]); by = Math.max(by, pts[i + 1]); }
       return [ax + (bx - ax) * .4, ay + (by - ay) * .3, Math.max(bx - ax, by - ay) * .8];
     });
-    const g = el(root, 'g', {}), outline = path(shape.outline, true), clip = 'mfClip' + motionCount++;
-    g.insertAdjacentHTML('beforeend', `<clipPath id="${clip}"><path d="${outline}"/></clipPath>`);
+    const g = el(root, 'g', {}), outline = path(part, shape.outline);
     // Skin a little beyond the piece, so that where it lies over another piece their muscles don't touch.
     el(g, 'path', { d: outline, fill: 'var(--body)', stroke: 'var(--body)', 'stroke-width': 1.4, 'stroke-linejoin': 'round' });
     // Everything else is clipped to the piece, so muscles can run to its edge.
-    const inner = el(g, 'g', { 'clip-path': `url(#${clip})`, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', fill: 'none' });
+    const inner = el(g, 'g', { 'clip-path': clipTo(g, outline), 'stroke-linejoin': 'round', 'stroke-linecap': 'round', fill: 'none' });
     shape.regions.forEach(([m, pts, detail], index) => {
-      const d = path(pts, true), color = m ? fill(m) : 'var(--tissue)';
+      const d = path(part, pts), color = m ? fill(m) : 'var(--tissue)';
       const tension = m && opts.effort ? opts.effort(m) * (opts.glow || 0) : 0;
       // A soft glow in the muscle's own colour: wider rings are fainter.
       if (tension > 0 && !detail) [4.4, 3, 1.6].forEach(width => el(inner, 'path', { d, stroke: color, 'stroke-width': width, 'stroke-opacity': .13 * tension }));
@@ -185,58 +201,82 @@ function drawMotion(svg, move, phase, fill, opts = {}) {
       if (tension > 0) el(inner, 'path', { d, fill: '#fff', 'fill-opacity': .12 * tension });
       el(inner, 'path', { d, stroke: 'var(--body)', 'stroke-width': detail ? .35 : .7 });
     });
-    shape.lines.forEach(pts => el(inner, 'path', { d: path(pts, false), stroke: 'var(--muscle)', 'stroke-width': .6 }));
+    shape.lines.forEach(pts => el(inner, 'path', { d: path(part, pts, false), stroke: 'var(--muscle)', 'stroke-width': .6 }));
     // A rim of skin around the piece (half of this width falls inside the clip).
     el(inner, 'path', { d: outline, stroke: 'var(--body)', 'stroke-width': 1.5 });
-    if (far) el(g, 'path', { d: outline, fill: 'var(--card)', 'fill-opacity': .38, stroke: 'var(--card)', 'stroke-opacity': .38, 'stroke-width': 1.4, 'stroke-linejoin': 'round' });
+    if (far) el(g, 'path', { d: outline, fill: 'var(--card)', 'fill-opacity': .4, stroke: 'var(--card)', 'stroke-opacity': .4, 'stroke-width': 1.4, 'stroke-linejoin': 'round' });
+  };
+  // The main muscles of the trunk, seen faintly through the arm in front of them (the chest under a
+  // bench press, the hips under hanging hands).
+  const showThrough = (torso, arm) => {
+    const outer = el(root, 'g', { 'clip-path': clipTo(root, arm.map(part => path(part, part.shape.outline)).join('')), opacity: .5 });
+    const inner = el(outer, 'g', { 'clip-path': clipTo(outer, path(torso, torso.shape.outline)) });
+    torso.shape.regions.forEach(([m, pts, detail]) => {
+      if (m && !detail && opts.effort && opts.effort(m) === 1) el(inner, 'path', { d: path(torso, pts), fill: fill(m) });
+    });
   };
   const rigid = (name, a, b, flip, far) => piece(name, motionChain([a, b], [MF_BODY[name]], [], flip), 0, far);
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  // The forearm, then the upper arm over it.
+  const arm = (shoulder, elbow, hand, flip, far) => {
+    const chain = motionChain([shoulder, elbow, hand], [MF_BODY.upperArm, MF_BODY.forearm], [MF_BEND.elbow], flip);
+    return [piece('forearm', chain, 1, far), piece('upperArm', chain, 0, far)];
+  };
   if (move.view === 'front') {
     // Both sides face the viewer; the far side is the near side mirrored.
     const neck = mid(s.shoulder, s.farShoulder), pelvis = mid(s.hip, s.farHip);
-    // Discs under the hips and shoulders close the gaps where the limbs turn against the torso.
-    [[s.hip, 8.4], [s.farHip, 8.4], [s.shoulder, 7.6], [s.farShoulder, 7.6]].forEach(([p, r]) => dot(root, p, r, 'var(--body)'));
-    [[s.hip, s.knee, s.ankle, false], [s.farHip, s.farKnee, s.farAnkle, true]].forEach(([hip, knee, ankle, flip]) => {
+    const legs = [[s.hip, s.knee, s.ankle, false], [s.farHip, s.farKnee, s.farAnkle, true]].flatMap(([hip, knee, ankle, flip]) => {
       const leg = motionChain([hip, knee, ankle], [MF_BODY.thigh, MF_BODY.shin], [MF_BEND.knee], flip);
-      piece('shin', leg, 1); piece('thigh', leg, 0);
+      return [piece('shin', leg, 1), piece('thigh', leg, 0)];
     });
-    rigid('torso', neck, pelvis, false);
-    rigid('head', s.head, neck, false);
-    [[s.shoulder, s.elbow, s.hand, false], [s.farShoulder, s.farElbow, s.farHand, true]].forEach(([shoulder, elbow, hand, flip]) => {
-      const arm = motionChain([shoulder, elbow, hand], [MF_BODY.upperArm, MF_BODY.forearm], [MF_BEND.elbow], flip);
-      piece('forearm', arm, 1); piece('upperArm', arm, 0);
-    });
+    // Discs under the hips and shoulders close the gaps where the limbs turn against the torso.
+    const torso = rigid('torso', neck, pelvis, false);
+    draw([...legs, torso, rigid('head', s.head, neck, false)],
+      [[s.hip, 8.4], [s.farHip, 8.4], [s.shoulder, 6.5], [s.farShoulder, 6.5]]);
+    const arms = [...arm(s.shoulder, s.elbow, s.hand, false), ...arm(s.farShoulder, s.farElbow, s.farHand, true)];
+    draw(arms);
+    showThrough(torso, arms);
   } else {
     // Lying face up, the front of the body is on the other side of every piece.
     const up = move.faceUp;
-    const arm = (shoulder, elbow, hand, far) => {
-      const chain = motionChain([shoulder, elbow, hand], [MF_BODY.upperArm, MF_BODY.forearm], [MF_BEND.elbow], up);
-      piece('forearm', chain, 1, far); piece('upperArm', chain, 0, far);
-    };
     // The trunk and a leg are one run of bones, so the hip bends like the knee does.
     const trunk = (hip, knee, ankle) => motionChain([s.shoulder, hip, knee, ankle], [MF_BODY.torso, MF_BODY.thigh, MF_BODY.shin], [MF_BEND.hip, MF_BEND.knee], up);
-    const leg = (chain, ankle, toe, far) => { rigid('foot', ankle, toe, up, far); piece('shin', chain, 2, far); piece('thigh', chain, 1, far); };
+    const leg = (chain, ankle, toe, far) => [rigid('foot', ankle, toe, up, far), piece('shin', chain, 2, far), piece('thigh', chain, 1, far)];
     const near = trunk(s.hip, s.knee, s.ankle);
-    arm(s.farShoulder, s.farElbow, s.farHand, true);
-    leg(trunk(s.farHip, s.farKnee, s.farAnkle), s.farAnkle, s.farToe, true);
-    rigid('head', s.head, s.shoulder, up);
-    piece('torso', near, 0);
-    leg(near, s.ankle, s.toe);
-    arm(s.shoulder, s.elbow, s.hand);
+    draw(arm(s.farShoulder, s.farElbow, s.farHand, up, true));
+    draw(leg(trunk(s.farHip, s.farKnee, s.farAnkle), s.farAnkle, s.farToe, true));
+    // The plate goes behind the near side, so it never hides the face or the worked muscles.
+    if (opts.load === 'barbell') {
+      const p = move.loadAtHip ? s.hip : s.hand;
+      // A ring, so what is behind it shows through.
+      el(root, 'circle', { cx: p[0], cy: p[1], r: 19, fill: weight, 'fill-opacity': .14, stroke: weight, 'stroke-width': 2.4 });
+      el(root, 'circle', { cx: p[0], cy: p[1], r: 13.5, fill: 'none', stroke: weight, 'stroke-width': .7, 'stroke-opacity': .6 });
+    }
+    const torso = piece('torso', near, 0);
+    draw([rigid('head', s.head, s.shoulder, up), torso, ...leg(near, s.ankle, s.toe)]);
+    const nearArm = arm(s.shoulder, s.elbow, s.hand, up);
+    draw(nearArm);
+    showThrough(torso, nearArm);
   }
 
-  const weight = 'var(--ink2)';
   if (opts.load === 'barbell') {
-    const p = move.loadAtHip ? s.hip : s.hand;
-    // The plate as a ring, so the body shows through it.
-    el(root, 'circle', { cx: p[0], cy: p[1], r: 19, fill: weight, 'fill-opacity': .1, stroke: weight, 'stroke-width': 2.4 });
-    el(root, 'circle', { cx: p[0], cy: p[1], r: 13.5, fill: 'none', stroke: weight, 'stroke-width': .7, 'stroke-opacity': .6 });
-    dot(root, p, 3.4, weight); dot(root, p, 1.3, 'var(--card)');
+    if (move.view === 'front') {
+      // Seen from the front: the bar runs through both hands, with its plates edge on.
+      const dx = s.hand[0] - s.farHand[0], dy = s.hand[1] - s.farHand[1], n = Math.max(Math.hypot(dx, dy), .001), ux = dx / n, uy = dy / n;
+      const along = (p, d) => [p[0] + ux * d, p[1] + uy * d];
+      line(root, along(s.farHand, -18), along(s.hand, 18), 2.4, weight);
+      [[s.hand, 1], [s.farHand, -1]].forEach(([hand, outward]) => {
+        const m = along(hand, 15 * outward);
+        line(root, [m[0] + uy * 11, m[1] - ux * 11], [m[0] - uy * 11, m[1] + ux * 11], 5, weight);
+      });
+    } else {
+      const p = move.loadAtHip ? s.hip : s.hand;
+      dot(root, p, 3.4, weight); dot(root, p, 1.3, 'var(--card)');
+    }
   } else if (opts.load === 'dumbbell') {
     (move.view === 'front' ? [s.hand, s.farHand] : [s.hand]).forEach(p => { dot(root, p, 6, weight); dot(root, p, 2, 'var(--ink3)'); });
   } else if (opts.load === 'kettlebell') {
-    dot(root, [s.hand[0], s.hand[1] - 7], 7, weight);
+    (move.view === 'front' ? [s.hand, s.farHand] : [s.hand]).forEach(p => dot(root, [p[0], p[1] - 7], 7, weight));
   }
   return root;
 }

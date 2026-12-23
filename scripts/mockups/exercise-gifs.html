@@ -4,8 +4,8 @@
 @font-face { font-family: Body; font-weight: 500; src: url(../../Resources/Fonts/SchibstedGrotesk-Medium.ttf); }
 @font-face { font-family: Body; font-weight: 600; src: url(../../Resources/Fonts/SchibstedGrotesk-SemiBold.ttf); }
 @font-face { font-family: Body; font-weight: 700; src: url(../../Resources/Fonts/SchibstedGrotesk-Bold.ttf); }
-.light { --card: #FFFFFF; --ink: #111411; --ink2: #4F554F; --ink3: #868C85; --accent: #5A3E8A; --body: #E9EBE6; --muscle: #D1D5CE; --tissue: #DCDFD9; --line2: #D4D8D1; --fill: #F1F2EF; }
-.dark { --card: #171A17; --ink: #EEF0EC; --ink2: #B2B8AF; --ink3: #858C83; --accent: #B9A0E6; --body: #252925; --muscle: #434943; --tissue: #343934; --line2: #363C36; --fill: #222622; }
+.light { --card: #FFFFFF; --ink: #111411; --ink2: #4F554F; --ink3: #868C85; --accent: #5A3E8A; --body: #D9DDD6; --muscle: #B9BFB6; --tissue: #CBD0C8; --edge: #7F877D; --line2: #D4D8D1; --fill: #F1F2EF; }
+.dark { --card: #171A17; --ink: #EEF0EC; --ink2: #B2B8AF; --ink3: #858C83; --accent: #B9A0E6; --body: #3A403A; --muscle: #596159; --tissue: #495049; --edge: #8B948A; --line2: #363C36; --fill: #222622; }
 body { margin: 0; display: grid; grid-template-columns: repeat(6, 440px); font-family: Body; --sec: color-mix(in oklab, var(--accent) 55%, var(--card)); --ter: color-mix(in oklab, var(--accent) 28%, var(--card)); }
 .card { width: 440px; height: 470px; box-sizing: border-box; padding: 22px 24px; background: var(--card); color: var(--ink); position: relative; overflow: hidden; }
 h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
@@ -40,11 +40,15 @@ window.setup = list => {
   frame(0);
 };
 window.frame = seconds => cards.forEach(c => {
-  const phase = motionPhase(seconds, c.move.duration);
+  // As MotionPattern.phase(at:) does: cycles only go forward, keyframed moves run evenly there and back.
+  const turn = (seconds / c.move.duration) % 1;
+  const phase = c.move.cyclic ? turn
+    : c.move.keyframed ? Math.min(Math.max((1 - Math.abs(2 * turn - 1) - MF_HOLD) / (1 - 2 * MF_HOLD), 0), 1)
+    : motionPhase(seconds, c.move.duration);
   const fill = m => c.p.includes(m) ? 'var(--accent)' : c.s.includes(m) ? 'var(--sec)' : c.t.includes(m) ? 'var(--ter)' : 'var(--muscle)';
   const effort = m => c.p.includes(m) ? 1 : c.s.includes(m) ? .6 : c.t.includes(m) ? .3 : 0;
   c.svg.replaceChildren();
   // The worked muscles glow harder toward the end position, where the lift is heaviest.
-  c.svg.append(drawMotion(c.svg, c.move, phase, fill, { load: c.load, glow: .3 + .7 * phase, effort }));
+  c.svg.append(drawMotion(c.svg, c.move, phase, fill, { load: c.load, glow: c.move.cyclic ? .75 : .3 + .7 * phase, effort }));
 });
 </script></body></html>

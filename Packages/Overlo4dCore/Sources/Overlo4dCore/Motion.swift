@@ -15,20 +15,23 @@ public struct MotionPose: Equatable, Sendable {
     public var farForearm: Double?
     public var farThigh: Double?
     public var farShin: Double?
+    public var farFoot: Double?
+    /// Sideways from the anchor, for feet that jump back while the hands stay (floor anchor only).
+    public var shift: Double
     /// 0...1, shoulders lifted (shrugs).
     public var shrug: Double
     /// Extra height above the anchor, for jumps.
     public var lift: Double
     /// 0...1, how far the elbows point out to the sides, toward the viewer. From the side that
     /// shortens the upper arm as drawn, which is what lets the bar reach the chest in a bench press
-    /// or a row. The front view ignores it.
+    /// or a row; past 1 it shows the elbow opening out the other way. The front view ignores it.
     public var elbowOut: Double
 
     public init(
         torso: Double = 0, upperArm: Double = 180, forearm: Double = 180,
         thigh: Double = 180, shin: Double = 180, foot: Double = 90,
         farUpperArm: Double? = nil, farForearm: Double? = nil, farThigh: Double? = nil, farShin: Double? = nil,
-        shrug: Double = 0, lift: Double = 0, elbowOut: Double = 0
+        shrug: Double = 0, lift: Double = 0, elbowOut: Double = 0, farFoot: Double? = nil, shift: Double = 0
     ) {
         self.torso = torso
         self.upperArm = upperArm
@@ -43,6 +46,8 @@ public struct MotionPose: Equatable, Sendable {
         self.shrug = shrug
         self.lift = lift
         self.elbowOut = elbowOut
+        self.farFoot = farFoot
+        self.shift = shift
     }
 
     public static let standing = MotionPose()
@@ -64,7 +69,23 @@ public struct MotionPose: Equatable, Sendable {
             farThigh: mix(farThigh ?? thigh, other.farThigh ?? other.thigh),
             farShin: mix(farShin ?? shin, other.farShin ?? other.shin),
             shrug: shrug + (other.shrug - shrug) * t, lift: lift + (other.lift - lift) * t,
-            elbowOut: elbowOut + (other.elbowOut - elbowOut) * t
+            elbowOut: elbowOut + (other.elbowOut - elbowOut) * t,
+            farFoot: mix(farFoot ?? foot, other.farFoot ?? other.foot), shift: shift + (other.shift - shift) * t
+        )
+    }
+
+    /// Every value as a number, the first `angleCount` of them angles, for running a curve through keyframes.
+    fileprivate var channels: [Double] {
+        [torso, upperArm, forearm, thigh, shin, foot, farUpperArm ?? upperArm, farForearm ?? forearm,
+         farThigh ?? thigh, farShin ?? shin, farFoot ?? foot, shrug, lift, shift, elbowOut]
+    }
+    fileprivate static let angleCount = 11
+
+    fileprivate init(channels c: [Double]) {
+        self.init(
+            torso: c[0], upperArm: c[1], forearm: c[2], thigh: c[3], shin: c[4], foot: c[5],
+            farUpperArm: c[6], farForearm: c[7], farThigh: c[8], farShin: c[9],
+            shrug: c[11], lift: c[12], elbowOut: c[14], farFoot: c[10], shift: c[13]
         )
     }
 }
@@ -92,6 +113,41 @@ public enum MotionAnchor: Equatable, Sendable {
     case hands(MotionPoint)
     /// Seated or lying: the hip stays at this point.
     case hip(MotionPoint)
+    /// Feet fixed while the hips travel (rowing): the near ankle stays at this point.
+    case feet(MotionPoint)
+    /// Walking or running on the spot: the hip stays at x = 0 and the lowest foot is on the floor.
+    case treadmill
+}
+
+/// A pose passed through on the way from the start to the end.
+public struct MotionKeyframe: Equatable, Sendable {
+    /// Where in the movement, between 0 and 1.
+    public var at: Double
+    public var pose: MotionPose
+
+    public init(_ at: Double, _ pose: MotionPose) {
+        self.at = at
+        self.pose = pose
+    }
+}
+
+/// A closed path the ankles go round, half a turn apart (pedals, stair steps), with the knees
+/// bending forward to follow. One turn per movement, clockwise: top, front, bottom, back.
+public struct MotionOrbit: Equatable, Sendable {
+    public var center: MotionPoint
+    public var radiusX: Double
+    public var radiusY: Double
+
+    public init(center: MotionPoint, radiusX: Double, radiusY: Double) {
+        self.center = center
+        self.radiusX = radiusX
+        self.radiusY = radiusY
+    }
+
+    public func ankle(at turn: Double) -> MotionPoint {
+        let r = turn * 2 * .pi
+        return MotionPoint(center.x + radiusX * sin(r), center.y + radiusY * cos(r))
+    }
 }
 
 /// Seen from the side, or from the front (arms and legs mirrored left and right).
@@ -288,7 +344,7 @@ public struct MotionChain: Sendable {
     }
 }
 
-/// One movement: two poses the figure moves between, how it is fixed and what is around it.
+/// One movement: the poses the figure moves between, how it is fixed and what is around it.
 public struct MotionPattern: Equatable, Sendable {
     public var view: MotionView
     public var anchor: MotionAnchor
@@ -308,11 +364,18 @@ public struct MotionPattern: Equatable, Sendable {
     /// a pull-up, with the elbows bending to follow. Without it each arm segment just turns from its
     /// first angle to its last, which swings the hands through an arc.
     public var straightHands: Bool
+    /// Poses in between `start` and `end`, in order. Empty for a plain two-pose movement.
+    public var via: [MotionKeyframe]
+    /// Goes round and round (gait, pedalling) rather than there and back: `end` is not used,
+    /// phase 1 is phase 0 again and `duration` is one turn.
+    public var cyclic: Bool
+    public var orbit: MotionOrbit?
 
     public init(
         view: MotionView = .side, anchor: MotionAnchor = .floor(), start: MotionPose, end: MotionPose,
         fixtures: [MotionFixture] = [], pulley: MotionPoint? = nil, duration: Double = 2.6, loadAtHip: Bool = false,
-        faceUp: Bool = false, straightHands: Bool = false
+        faceUp: Bool = false, straightHands: Bool = false,
+        via: [MotionKeyframe] = [], cyclic: Bool = false, orbit: MotionOrbit? = nil
     ) {
         self.view = view
         self.anchor = anchor
@@ -324,6 +387,9 @@ public struct MotionPattern: Equatable, Sendable {
         self.loadAtHip = loadAtHip
         self.faceUp = faceUp
         self.straightHands = straightHands
+        self.via = via
+        self.cyclic = cyclic
+        self.orbit = orbit
     }
 
     /// The share of each half of a repetition spent still, at its start and again at its end.
@@ -340,21 +406,103 @@ public struct MotionPattern: Equatable, Sendable {
         return t * t * t * (10 + t * (6 * t - 15))
     }
 
-    public func pose(at phase: Double) -> MotionPose { start.blended(to: end, phase) }
+    /// The phase of this movement at a moment. A two-pose movement eases there and back (above). One
+    /// with keyframes runs evenly, because its curve already starts and stops gently. A cyclic one
+    /// only ever goes forward.
+    public func phase(at seconds: Double) -> Double {
+        var cycle = (seconds / duration).truncatingRemainder(dividingBy: 1)
+        if cycle < 0 { cycle += 1 }
+        if cyclic { return cycle }
+        if via.isEmpty { return Self.phase(at: seconds, duration: duration) }
+        let half = cycle < 0.5 ? cycle * 2 : (1 - cycle) * 2
+        return min(max((half - Self.hold) / (1 - 2 * Self.hold), 0), 1)
+    }
+
+    /// The phases shown without animation. A cycle ends where it starts, so it shows the half turn.
+    public var stillPhases: [Double] { cyclic ? [0, 0.5] : [0, 1] }
+
+    /// 0...1, how hard the worked muscles glow. Cyclic work is steady.
+    public func effort(at phase: Double) -> Double { cyclic ? 0.75 : 0.3 + 0.7 * phase }
+
+    private var keyframes: [MotionKeyframe] {
+        [MotionKeyframe(0, start)] + via + [MotionKeyframe(1, cyclic ? start : end)]
+    }
+
+    /// The share of one turn that `phase` stands for.
+    private func wrapped(_ phase: Double) -> Double { cyclic ? phase - phase.rounded(.down) : phase }
+
+    public func pose(at phase: Double) -> MotionPose {
+        if via.isEmpty && !cyclic { return start.blended(to: end, phase) }
+        let frames = keyframes
+        var values = frames.map { $0.pose.channels }
+        // The short way round from each frame to the next.
+        for k in values.indices.dropFirst() {
+            for c in 0..<MotionPose.angleCount {
+                var delta = (values[k][c] - values[k - 1][c]).truncatingRemainder(dividingBy: 360)
+                if delta > 180 { delta -= 360 }
+                if delta < -180 { delta += 360 }
+                values[k][c] = values[k - 1][c] + delta
+            }
+        }
+        return MotionPose(channels: curve(frames.map(\.at), values, at: wrapped(phase)))
+    }
+
+    /// A smooth curve through values at the given times. A cyclic one carries its speed across the
+    /// seam; a there-and-back one is still at both ends and never overshoots a keyframe.
+    private func curve(_ times: [Double], _ values: [[Double]], at phase: Double) -> [Double] {
+        let last = times.count - 1
+        let k = max(0, min(last - 1, (times.lastIndex { $0 <= phase } ?? 0)))
+        let span = times[k + 1] - times[k]
+        let t = min(max((phase - times[k]) / span, 0), 1)
+        func slope(_ i: Int, _ c: Int) -> Double { (values[i + 1][c] - values[i][c]) / (times[i + 1] - times[i]) }
+        func tangent(_ i: Int, _ c: Int) -> Double {
+            if cyclic {
+                let before = i == 0 || i == last ? last - 1 : i - 1
+                let after = i == last ? 0 : i
+                return (slope(before, c) + slope(after, c)) / 2
+            }
+            if i == 0 || i == last { return 0 }
+            let a = slope(i - 1, c), b = slope(i, c)
+            return a * b > 0 ? 2 * a * b / (a + b) : 0
+        }
+        let t2 = t * t, t3 = t2 * t
+        return values[k].indices.map { c in
+            (2 * t3 - 3 * t2 + 1) * values[k][c] + (t3 - 2 * t2 + t) * span * tangent(k, c)
+                + (3 * t2 - 2 * t3) * values[k + 1][c] + (t3 - t2) * span * tangent(k + 1, c)
+        }
+    }
 
     public func skeleton(at phase: Double) -> MotionSkeleton {
         let pose = pose(at: phase)
         var s = joints(pose)
         if straightHands && view == .side {
-            let a = joints(start), b = joints(end)
+            // The hands run straight from each keyframe to the next.
+            let frames = keyframes
+            let p = wrapped(phase)
+            let k = max(0, min(frames.count - 2, (frames.lastIndex { $0.at <= p } ?? 0)))
+            let t = via.isEmpty ? p : min(max((p - frames[k].at) / (frames[k + 1].at - frames[k].at), 0), 1)
+            let a = joints(frames[k].pose), b = joints(frames[k + 1].pose)
             let upper = MotionBody.upperArm * (1 - pose.elbowOut)
             func between(_ p: MotionPoint, _ q: MotionPoint) -> MotionPoint {
-                MotionPoint(p.x + (q.x - p.x) * phase, p.y + (q.y - p.y) * phase)
+                MotionPoint(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t)
             }
             (s.elbow, s.hand) = Self.reach(from: s.shoulder, to: between(a.hand, b.hand), upper: upper, fore: MotionBody.forearm, near: s.elbow)
             (s.farElbow, s.farHand) = Self.reach(from: s.farShoulder, to: between(a.farHand, b.farHand), upper: upper, fore: MotionBody.forearm, near: s.farElbow)
         }
-        return anchored(s, pose)
+        s = anchored(s, pose)
+        if let orbit { pedal(&s, orbit: orbit, turn: wrapped(phase), pose: pose) }
+        return s
+    }
+
+    /// Puts the ankles on the orbit, half a turn apart, with the knees forward.
+    private func pedal(_ s: inout MotionSkeleton, orbit: MotionOrbit, turn: Double, pose: MotionPose) {
+        func leg(_ hip: MotionPoint, _ turn: Double) -> (MotionPoint, MotionPoint) {
+            Self.reach(from: hip, to: orbit.ankle(at: turn), upper: MotionBody.thigh, fore: MotionBody.shin, near: hip + MotionPoint(60, 0))
+        }
+        (s.knee, s.ankle) = leg(s.hip, turn)
+        (s.farKnee, s.farAnkle) = leg(s.farHip, turn + 0.5)
+        s.toe = s.ankle + Self.direction(pose.foot, MotionBody.foot)
+        s.farToe = s.farAnkle + Self.direction(pose.farFoot ?? pose.foot, MotionBody.foot)
     }
 
     public func skeleton(for pose: MotionPose) -> MotionSkeleton { anchored(joints(pose), pose) }
@@ -387,11 +535,16 @@ public struct MotionPattern: Equatable, Sendable {
             var contacts = [s.ankle, s.toe, s.farAnkle, s.farToe, s.knee, s.farKnee]
             if hands { contacts += [s.hand, s.farHand, s.elbow, s.farElbow] }
             let low = contacts.map(\.y).min() ?? 0
-            s.shift(by: MotionPoint(-s.ankle.x, -low + pose.lift))
+            s.shift(by: MotionPoint(-s.ankle.x + pose.shift, -low + pose.lift))
         case .hands(let point):
             s.shift(by: point - s.hand + MotionPoint(0, pose.lift))
         case .hip(let point):
             s.shift(by: point - s.hip + MotionPoint(0, pose.lift))
+        case .feet(let point):
+            s.shift(by: point - s.ankle)
+        case .treadmill:
+            let low = [s.ankle.y, s.toe.y, s.farAnkle.y, s.farToe.y].min() ?? 0
+            s.shift(by: MotionPoint(-s.hip.x, -low + pose.lift))
         }
         return s
     }
@@ -409,15 +562,15 @@ public struct MotionPattern: Equatable, Sendable {
             let elbow = shoulder + direction(upper, MotionBody.upperArm * (1 - p.elbowOut))
             return (elbow, elbow + direction(fore, MotionBody.forearm))
         }
-        func leg(_ thigh: Double, _ shin: Double) -> (MotionPoint, MotionPoint, MotionPoint) {
+        func leg(_ thigh: Double, _ shin: Double, _ foot: Double) -> (MotionPoint, MotionPoint, MotionPoint) {
             let knee = hip + direction(thigh, MotionBody.thigh)
             let ankle = knee + direction(shin, MotionBody.shin)
-            return (knee, ankle, ankle + direction(p.foot, MotionBody.foot))
+            return (knee, ankle, ankle + direction(foot, MotionBody.foot))
         }
         let (elbow, hand) = arm(p.upperArm, p.forearm)
         let (farElbow, farHand) = arm(p.farUpperArm ?? p.upperArm, p.farForearm ?? p.forearm)
-        let (knee, ankle, toe) = leg(p.thigh, p.shin)
-        let (farKnee, farAnkle, farToe) = leg(p.farThigh ?? p.thigh, p.farShin ?? p.shin)
+        let (knee, ankle, toe) = leg(p.thigh, p.shin, p.foot)
+        let (farKnee, farAnkle, farToe) = leg(p.farThigh ?? p.thigh, p.farShin ?? p.shin, p.farFoot ?? p.foot)
         return MotionSkeleton(
             hip: hip, shoulder: shoulder, head: head,
             elbow: elbow, hand: hand, knee: knee, ankle: ankle, toe: toe,
@@ -452,10 +605,11 @@ public struct MotionPattern: Equatable, Sendable {
         )
     }
 
-    /// The area the animation covers (both poses, fixtures, pulley and floor), for fitting it in a view.
+    /// The area the animation covers (all poses, fixtures, pulley and floor), for fitting it in a view.
     public var bounds: (minX: Double, minY: Double, maxX: Double, maxY: Double) {
         var points: [MotionPoint] = []
-        for phase in stride(from: 0.0, through: 1.0, by: 0.25) {
+        let steps = via.isEmpty && !cyclic && orbit == nil ? 4 : 40
+        for phase in (0...steps).map({ Double($0) / Double(steps) }) {
             let s = skeleton(at: phase)
             points += s.points
             points.append(s.head + MotionPoint(0, MotionBody.headRadius))

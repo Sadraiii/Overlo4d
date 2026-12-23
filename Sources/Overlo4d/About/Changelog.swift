@@ -20,6 +20,12 @@ struct ChangelogEntry: Identifiable {
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.22", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
+            "Exercise animations: most movements redone, with better positions, benches and machines.",
+            "Burpees, cycling, rowing, walking and running now show the whole motion.",
+            "The animated figure is much easier to see in light and dark mode.",
+            "Decline press, incline chest press, pec deck, seated dip, side plank and chest supported row have their own animations.",
+        ]),
         ChangelogEntry(version: "0.21", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
             "Workouts: added exercises keep your warm-ups as warm-ups, the duration can be typed again, and warm-up weights are right in pounds.",
             "Supersets: the Lock Screen and workout bar show the right next exercise.",

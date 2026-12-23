@@ -10,7 +10,8 @@ func point(_ p: MotionPoint) -> String { "[\(String(format: "%.2f", p.x)),\(Stri
 var moves: [String] = []
 for move in MotionMove.allCases {
     let pattern = move.pattern
-    let steps = 20
+    // Movements with more than two poses need finer steps.
+    let steps = pattern.via.isEmpty && !pattern.cyclic && pattern.orbit == nil ? 20 : 48
     let frames = (0...steps).map { step -> String in
         let s = pattern.skeleton(at: Double(step) / Double(steps))
         return "[" + s.points.map(point).joined(separator: ",") + "]"
@@ -24,7 +25,7 @@ for move in MotionMove.allCases {
     }
     let b = pattern.bounds
     moves.append("""
-    "\(move.rawValue)":{"view":"\(pattern.view == .side ? "side" : "front")","faceUp":\(pattern.faceUp),"duration":\(pattern.duration),\
+    "\(move.rawValue)":{"view":"\(pattern.view == .side ? "side" : "front")","faceUp":\(pattern.faceUp),"cyclic":\(pattern.cyclic),"keyframed":\(!pattern.via.isEmpty),"duration":\(pattern.duration),\
     "loadAtHip":\(pattern.loadAtHip),"pulley":\(pattern.pulley.map(point) ?? "null"),\
     "bounds":[\(number(b.minX)),\(number(b.minY)),\(number(b.maxX)),\(number(b.maxY))],\
     "fixtures":[\(fixtures.joined(separator: ","))],"frames":[\(frames.joined(separator: ","))]}

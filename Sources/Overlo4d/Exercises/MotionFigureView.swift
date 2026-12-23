@@ -4,8 +4,8 @@ import Overlo4dKit
 
 /// The app's own exercise animation: an anatomical figure moving between the exercise's start and
 /// end position, with the worked muscles in their role colours, glowing as the lift gets heavy. Its
-/// limbs bend at the joints rather than hinge, so the body has no seams. Drawn in the theme colours,
-/// so it works offline, in light and dark mode, for every built-in exercise.
+/// limbs bend at the joints rather than hinge, so the body has no seams. Drawn from shapes in the
+/// app, so it works offline, in light and dark mode, for every built-in exercise.
 struct MotionFigureView: View {
     let move: MotionMove
     var load: MotionLoad = .none
@@ -21,20 +21,17 @@ struct MotionFigureView: View {
         let pattern = move.pattern
         if animated && !reduceMotion {
             TimelineView(.animation(minimumInterval: 1.0 / 60)) { context in
-                let phase = MotionPattern.phase(at: context.date.timeIntervalSinceReferenceDate, duration: pattern.duration)
+                let phase = pattern.phase(at: context.date.timeIntervalSinceReferenceDate)
                 canvas(pattern, phases: [phase])
             }
         } else {
-            canvas(pattern, phases: [0, 1])
+            canvas(pattern, phases: pattern.stillPhases)
         }
     }
 
     private func canvas(_ pattern: MotionPattern, phases: [Double]) -> some View {
         Canvas { context, size in
-            let frame = MotionFrame(
-                pattern: pattern, load: load, roles: roles, size: size,
-                skin: AnatomyFigure.skin, tissue: AnatomyFigure.tissue, untrained: AnatomyFigure.untrained
-            )
+            let frame = MotionFrame(pattern: pattern, load: load, roles: roles, size: size)
             frame.draw(phases: phases, in: context)
         }
         .accessibilityHidden(true)
@@ -103,9 +100,6 @@ struct MotionFrame {
     let pattern: MotionPattern
     let load: MotionLoad
     let roles: [Muscle: MuscleRole]
-    let skin: Color
-    let tissue: Color
-    let untrained: Color
     /// Points per scene unit.
     let scale: Double
     let originX: Double, originY: Double
@@ -114,16 +108,25 @@ struct MotionFrame {
     /// Where the soles are: a little under the ankle-to-toe line the skeleton stands on.
     let ground: Double
 
-    init(
-        pattern: MotionPattern, load: MotionLoad, roles: [Muscle: MuscleRole], size: CGSize,
-        skin: Color, tissue: Color, untrained: Color
-    ) {
+    // The figure's own greys: the muscle map's are too faint for a small moving figure on a card.
+    private static let skin = Color(light: 0xD9DDD6, dark: 0x3A403A)
+    private static let tissue = Color(light: 0xCBD0C8, dark: 0x495049)
+    private static let untrained = Color(light: 0xB9BFB6, dark: 0x596159)
+    /// The line round the silhouette.
+    private static let edge = Color(light: 0x7F877D, dark: 0x8B948A)
+
+    /// One body part placed on a bone of a chain. `far` fades it toward the card.
+    private struct Piece {
+        let shape: MotionPartShape
+        let chain: MotionChain
+        let bone: Int
+        let far: Bool
+    }
+
+    init(pattern: MotionPattern, load: MotionLoad, roles: [Muscle: MuscleRole], size: CGSize) {
         self.pattern = pattern
         self.load = load
         self.roles = roles
-        self.skin = skin
-        self.tissue = tissue
-        self.untrained = untrained
         let b = pattern.bounds
         let ground = pattern.view == .front ? -8.5 : -3.2
         // The joints' bounds, plus room for the body around them and for a barbell's plates.
@@ -176,7 +179,7 @@ struct MotionFrame {
             }
         } else if let phase = phases.first {
             // The worked muscles glow harder toward the end position, where the lift is heaviest.
-            drawFigure(pattern.skeleton(at: phase), glow: 0.3 + 0.7 * phase, in: context)
+            drawFigure(pattern.skeleton(at: phase), glow: pattern.effort(at: phase), in: context)
         }
     }
 
@@ -228,30 +231,36 @@ struct MotionFrame {
             }
             let near = trunk(s.hip, s.knee, s.ankle)
             // The far arm and leg first, faded so the near side reads clearly.
-            arm(s.farShoulder, s.farElbow, s.farHand, flip: flip, far: true, glow: glow, in: context)
-            leg(trunk(s.farHip, s.farKnee, s.farAnkle), thigh: 1, s.farAnkle, s.farToe, flip: flip, far: true, glow: glow, in: context)
-            rigid(.head, s.head, s.shoulder, flip: flip, glow: glow, in: context)
-            piece(.torso, near, bone: 0, glow: glow, in: context)
-            leg(near, thigh: 1, s.ankle, s.toe, flip: flip, glow: glow, in: context)
-            arm(s.shoulder, s.elbow, s.hand, flip: flip, glow: glow, in: context)
+            draw(arm(s.farShoulder, s.farElbow, s.farHand, flip: flip, far: true), glow: glow, in: context)
+            let farLeg = leg(trunk(s.farHip, s.farKnee, s.farAnkle), thigh: 1, s.farAnkle, s.farToe, flip: flip, far: true)
+            draw(farLeg, glow: glow, in: context)
+            // The plate goes behind the near side, so it never hides the face or the worked muscles.
+            if load == .barbell { drawPlate(at: pattern.loadAtHip ? s.hip : s.hand, in: context) }
+            let torso = [piece(.torso, near, bone: 0)].compactMap { $0 }
+            let head = rigid(.head, s.head, s.shoulder, flip: flip)
+            draw(head + torso + leg(near, thigh: 1, s.ankle, s.toe, flip: flip), glow: glow, in: context)
+            let nearArm = arm(s.shoulder, s.elbow, s.hand, flip: flip)
+            draw(nearArm, glow: glow, in: context)
+            for piece in torso { showThrough(piece, over: nearArm, in: context) }
         } else {
             // Both sides face the viewer; the far side is the near side mirrored.
             let neck = MotionPoint((s.shoulder.x + s.farShoulder.x) / 2, (s.shoulder.y + s.farShoulder.y) / 2)
             let pelvis = MotionPoint((s.hip.x + s.farHip.x) / 2, (s.hip.y + s.farHip.y) / 2)
             // Discs under the hips and shoulders close the gaps where the limbs turn against the torso.
-            for joint in [s.hip, s.farHip] { dot(joint, radius: 8.4, skin, in: context) }
-            for joint in [s.shoulder, s.farShoulder] { dot(joint, radius: 7.6, skin, in: context) }
+            let discs = [s.hip, s.farHip].map { circle($0, radius: 8.4) } + [s.shoulder, s.farShoulder].map { circle($0, radius: 6.5) }
+            var body: [Piece] = []
             for (hip, knee, ankle, flip) in [(s.hip, s.knee, s.ankle, false), (s.farHip, s.farKnee, s.farAnkle, true)] {
                 let chain = MotionChain(
                     joints: [hip, knee, ankle], lengths: [MotionBody.thigh, MotionBody.shin],
                     bends: [MotionBody.kneeBend], flipped: flip
                 )
-                leg(chain, thigh: 0, ankle, nil, flip: flip, glow: glow, in: context)
+                body += leg(chain, thigh: 0, ankle, nil, flip: flip)
             }
-            rigid(.torso, neck, pelvis, flip: false, glow: glow, in: context)
-            rigid(.head, s.head, neck, flip: false, glow: glow, in: context)
-            arm(s.shoulder, s.elbow, s.hand, flip: false, glow: glow, in: context)
-            arm(s.farShoulder, s.farElbow, s.farHand, flip: true, glow: glow, in: context)
+            let torso = rigid(.torso, neck, pelvis, flip: false)
+            draw(body + torso + rigid(.head, s.head, neck, flip: false), discs: discs, glow: glow, in: context)
+            let arms = arm(s.shoulder, s.elbow, s.hand, flip: false) + arm(s.farShoulder, s.farElbow, s.farHand, flip: true)
+            draw(arms, glow: glow, in: context)
+            for piece in torso { showThrough(piece, over: arms, in: context) }
         }
 
         let weight = Theme.ink2
@@ -259,18 +268,18 @@ struct MotionFrame {
         switch load {
         case .barbell:
             if side {
-                // The plate as a ring, so the body shows through it.
                 let p = pattern.loadAtHip ? s.hip : s.hand
-                let plate = circle(p, radius: 19)
-                context.fill(plate, with: .color(weight.opacity(0.1)))
-                context.stroke(plate, with: .color(weight), lineWidth: 2.4 * scale)
-                context.stroke(circle(p, radius: 13.5), with: .color(weight.opacity(0.6)), lineWidth: 0.7 * scale)
                 dot(p, radius: 3.4, weight, in: context)
                 dot(p, radius: 1.3, Theme.card, in: context)
             } else {
-                for p in hands {
-                    dot(p, radius: 5, weight, in: context)
-                    dot(p, radius: 2.5, Theme.card, in: context)
+                // Seen from the front: the bar runs through both hands, with its plates edge on.
+                let length = max(s.hand.distance(to: s.farHand), 0.001)
+                let ux = (s.hand.x - s.farHand.x) / length, uy = (s.hand.y - s.farHand.y) / length
+                func along(_ p: MotionPoint, _ d: Double) -> MotionPoint { MotionPoint(p.x + ux * d, p.y + uy * d) }
+                stroke(along(s.farHand, -18), along(s.hand, 18), width: 2.4, weight, in: context)
+                for (hand, outward) in [(s.hand, 1.0), (s.farHand, -1.0)] {
+                    let middle = along(hand, 15 * outward)
+                    stroke(MotionPoint(middle.x + uy * 11, middle.y - ux * 11), MotionPoint(middle.x - uy * 11, middle.y + ux * 11), width: 5, weight, in: context)
                 }
             }
         case .dumbbell:
@@ -285,74 +294,95 @@ struct MotionFrame {
         }
     }
 
+    /// A barbell plate seen from the side: a ring, so what is behind it shows through.
+    private func drawPlate(at p: MotionPoint, in context: GraphicsContext) {
+        let plate = circle(p, radius: 19)
+        context.fill(plate, with: .color(Theme.ink2.opacity(0.14)))
+        context.stroke(plate, with: .color(Theme.ink2), lineWidth: 2.4 * scale)
+        context.stroke(circle(p, radius: 13.5), with: .color(Theme.ink2.opacity(0.6)), lineWidth: 0.7 * scale)
+    }
+
     /// The forearm, then the upper arm over it; the two bend into each other at the elbow.
-    private func arm(_ shoulder: MotionPoint, _ elbow: MotionPoint, _ hand: MotionPoint, flip: Bool, far: Bool = false, glow: Double, in context: GraphicsContext) {
+    private func arm(_ shoulder: MotionPoint, _ elbow: MotionPoint, _ hand: MotionPoint, flip: Bool, far: Bool = false) -> [Piece] {
         let chain = MotionChain(
             joints: [shoulder, elbow, hand], lengths: [MotionBody.upperArm, MotionBody.forearm],
             bends: [MotionBody.elbowBend], flipped: flip
         )
-        piece(.forearm, chain, bone: 1, far: far, glow: glow, in: context)
-        piece(.upperArm, chain, bone: 0, far: far, glow: glow, in: context)
+        return [piece(.forearm, chain, bone: 1, far: far), piece(.upperArm, chain, bone: 0, far: far)].compactMap { $0 }
     }
 
     /// The foot, the shin and the thigh over them.
     /// - Parameters:
     ///   - thigh: Which bone of the chain the thigh is; the shin is the next.
     ///   - toe: Nil in the front view, where the foot is drawn with the shin.
-    private func leg(_ chain: MotionChain, thigh: Int, _ ankle: MotionPoint, _ toe: MotionPoint?, flip: Bool, far: Bool = false, glow: Double, in context: GraphicsContext) {
-        if let toe { rigid(.foot, ankle, toe, flip: flip, far: far, glow: glow, in: context) }
-        piece(.shin, chain, bone: thigh + 1, far: far, glow: glow, in: context)
-        piece(.thigh, chain, bone: thigh, far: far, glow: glow, in: context)
+    private func leg(_ chain: MotionChain, thigh: Int, _ ankle: MotionPoint, _ toe: MotionPoint?, flip: Bool, far: Bool = false) -> [Piece] {
+        let foot = toe.map { rigid(.foot, ankle, $0, flip: flip, far: far) } ?? []
+        return foot + [piece(.shin, chain, bone: thigh + 1, far: far), piece(.thigh, chain, bone: thigh, far: far)].compactMap { $0 }
     }
 
     /// A piece that doesn't bend, from joint `a` to joint `b`.
-    private func rigid(_ name: MotionBodyPart, _ a: MotionPoint, _ b: MotionPoint, flip: Bool, far: Bool = false, glow: Double, in context: GraphicsContext) {
+    private func rigid(_ name: MotionBodyPart, _ a: MotionPoint, _ b: MotionPoint, flip: Bool, far: Bool = false) -> [Piece] {
         let length: Double
         switch name {
         case .head: length = MotionBody.head
         case .foot: length = MotionBody.foot
         default: length = MotionBody.torso
         }
-        piece(name, MotionChain(joints: [a, b], lengths: [length], flipped: flip), bone: 0, far: far, glow: glow, in: context)
+        return [piece(name, MotionChain(joints: [a, b], lengths: [length], flipped: flip), bone: 0, far: far)].compactMap { $0 }
     }
 
-    /// One piece, drawn along a bone of a chain. `far` fades it toward the card.
-    private func piece(_ name: MotionBodyPart, _ chain: MotionChain, bone: Int, far: Bool = false, glow: Double, in context: GraphicsContext) {
+    private func piece(_ name: MotionBodyPart, _ chain: MotionChain, bone: Int, far: Bool = false) -> Piece? {
         let shapes = pattern.view == .side ? MotionShapes.side : MotionShapes.front
-        guard let shape = shapes[name] else { return }
-        func place(_ p: MotionPoint) -> CGPoint {
-            point(chain.place(bone: bone, x: p.x, y: p.y))
-        }
-        func path(_ points: [MotionPoint], closed: Bool = true) -> Path {
-            var path = Path()
-            for (index, p) in points.enumerated() {
-                if index == 0 { path.move(to: place(p)) } else { path.addLine(to: place(p)) }
-            }
-            if closed { path.closeSubpath() }
-            return path
-        }
-        func line(_ width: Double) -> StrokeStyle {
-            StrokeStyle(lineWidth: width * scale, lineCap: .round, lineJoin: .round)
-        }
+        return shapes[name].map { Piece(shape: $0, chain: chain, bone: bone, far: far) }
+    }
 
-        let outline = path(shape.outline)
+    private func place(_ p: MotionPoint, on piece: Piece) -> CGPoint {
+        point(piece.chain.place(bone: piece.bone, x: p.x, y: p.y))
+    }
+
+    private func path(_ points: [MotionPoint], on piece: Piece, closed: Bool = true) -> Path {
+        var path = Path()
+        for (index, p) in points.enumerated() {
+            if index == 0 { path.move(to: place(p, on: piece)) } else { path.addLine(to: place(p, on: piece)) }
+        }
+        if closed { path.closeSubpath() }
+        return path
+    }
+
+    private func line(_ width: Double) -> StrokeStyle {
+        StrokeStyle(lineWidth: width * scale, lineCap: .round, lineJoin: .round)
+    }
+
+    /// Pieces that make up one silhouette. All their edges go down before any of them is filled, so
+    /// the line runs round the whole and never across a joint.
+    private func draw(_ pieces: [Piece], discs: [Path] = [], glow: Double, in context: GraphicsContext) {
+        for piece in pieces {
+            let color = piece.far ? Self.edge.mix(with: Theme.card, by: 0.4) : Self.edge
+            context.stroke(path(piece.shape.outline, on: piece), with: .color(color), style: line(3.2))
+        }
+        for disc in discs { context.fill(disc, with: .color(Self.skin)) }
+        for piece in pieces { fill(piece, glow: glow, in: context) }
+    }
+
+    private func fill(_ piece: Piece, glow: Double, in context: GraphicsContext) {
+        let outline = path(piece.shape.outline, on: piece)
         // Skin a little beyond the piece, so that where it lies over another piece their muscles don't touch.
-        context.stroke(outline, with: .color(skin), style: line(1.4))
-        context.fill(outline, with: .color(skin))
+        context.stroke(outline, with: .color(Self.skin), style: line(1.4))
+        context.fill(outline, with: .color(Self.skin))
         // Everything else is clipped to the piece, so muscles can run to its edge.
         var layer = context
         layer.clip(to: outline)
-        for region in shape.regions {
+        for region in piece.shape.regions {
             var role: MuscleRole?
             if let muscle = region.muscle { role = roles[muscle] }
             let fill: Color
             if region.muscle == nil {
-                fill = tissue
+                fill = Self.tissue
             } else {
-                fill = role?.color ?? untrained
+                fill = role?.color ?? Self.untrained
             }
             let tension = glow * Self.effort(role)
-            let muscle = path(region.points)
+            let muscle = path(region.points, on: piece)
             if tension > 0 && !region.detail {
                 // A soft glow in the muscle's own colour: wider rings are fainter.
                 for width in [4.4, 3, 1.6] {
@@ -362,22 +392,38 @@ struct MotionFrame {
             layer.fill(muscle, with: .color(fill))
             if region.muscle != nil && !region.detail {
                 // Light from one side, so each muscle belly reads as rounded.
-                layer.fill(muscle, with: .radialGradient(Self.shade, center: place(region.light), startRadius: 0, endRadius: region.spread * scale))
+                layer.fill(muscle, with: .radialGradient(Self.shade, center: place(region.light, on: piece), startRadius: 0, endRadius: region.spread * scale))
             }
             if tension > 0 {
                 layer.fill(muscle, with: .color(.white.opacity(0.12 * tension)))
             }
-            layer.stroke(muscle, with: .color(skin), style: line(region.detail ? 0.35 : 0.7))
+            layer.stroke(muscle, with: .color(Self.skin), style: line(region.detail ? 0.35 : 0.7))
         }
-        for points in shape.lines {
-            layer.stroke(path(points, closed: false), with: .color(untrained), style: line(0.6))
+        for points in piece.shape.lines {
+            layer.stroke(path(points, on: piece, closed: false), with: .color(Self.untrained), style: line(0.6))
         }
         // A rim of skin around the piece (half of this width falls inside the clip).
-        layer.stroke(outline, with: .color(skin), style: line(1.5))
-        if far {
-            let fade = Theme.card.opacity(0.38)
+        layer.stroke(outline, with: .color(Self.skin), style: line(1.5))
+        if piece.far {
+            let fade = Theme.card.opacity(0.4)
             context.fill(outline, with: .color(fade))
             context.stroke(outline, with: .color(fade), style: line(1.4))
+        }
+    }
+
+    /// The main muscles of the trunk, seen faintly through the arm in front of them (the chest under
+    /// a bench press, the
+    /// hips under hanging hands).
+    private func showThrough(_ torso: Piece, over arm: [Piece], in context: GraphicsContext) {
+        var cover = Path()
+        for piece in arm { cover.addPath(path(piece.shape.outline, on: piece)) }
+        var layer = context
+        layer.clip(to: cover)
+        layer.clip(to: path(torso.shape.outline, on: torso))
+        layer.opacity = 0.5
+        for region in torso.shape.regions where !region.detail {
+            guard let muscle = region.muscle, roles[muscle] == .primary else { continue }
+            layer.fill(path(region.points, on: torso), with: .color(MuscleRole.primary.color))
         }
     }
 

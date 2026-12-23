@@ -217,11 +217,14 @@ FRONT_JOINTS = {
     "thigh": ((80, 218), (77, 302), 42),
     "shin": ((77, 302), (78, 380), 40),       # the foot comes with it
 }
+# Muscles the exercise figure shows from the front that the muscle map doesn't, as in anatomy.FRONT:
+# the gluteus medius on the side of each hip.
+FRONT_EXTRA = [("glutes", "!67,189 61,201 58,215 57,231 !68,232.5 76,223 80,210 78.5,197 !73,189", True)]
 # Scene units per figure unit across a part; along it each part is fitted to its own length.
 FRONT_WIDTH = 0.43
 FRONT_MUSCLES = {"traps": "torso", "chest": "torso", "abs": "torso", "obliques": "torso", "sideDelts": "upperArm",
                  "frontDelts": "upperArm", "biceps": "upperArm", "triceps": "upperArm", "forearms": "forearm",
-                 "quads": "thigh", "adductors": "thigh", "calves": "shin"}
+                 "quads": "thigh", "adductors": "thigh", "calves": "shin", "glutes": "torso"}
 
 
 def front():
@@ -247,14 +250,16 @@ def front():
     def negate(plane):
         return tuple(-v for v in plane)
 
-    arm_side = (-49, 4, 49 * 58 - 4 * 70)          # left of the line from the shoulder top to the armpit
-    other_arm_side = (49, 4, -49 * 142 - 4 * 70)
+    arm_side = (-1, 0, 61.5)                       # left of the armpit, so no sliver of the flank comes along
+    # The torso keeps the whole width of the hips, so its line runs steeper than the arm's.
+    torso_side = (160, 3, -160 * 60 - 3 * 74)      # right of the line from the shoulder top to the hip
+    other_torso_side = (-160, 3, 160 * 140 - 3 * 74)
     left_leg = [(-1, 0, 100), (1, 0, -48)]
     overlap = 5
     cuts = {
         "head": [(0, -1, 66)],
-        "torso": [negate(arm_side), negate(other_arm_side), (0, 1, -60), (0, -1, 232)],
-        "upperArm": [arm_side, negate(beyond("upperArm", frame("upperArm")[4] + overlap))],
+        "torso": [torso_side, other_torso_side, (0, 1, -60), (0, -1, 232)],
+        "upperArm": [negate(beyond("upperArm", frame("upperArm")[4] + overlap)), arm_side],
         "forearm": [beyond("forearm", -overlap), (-1, 0, 48), (0, -1, 262)],
         "thigh": left_leg + [(0, 1, -206), negate(beyond("thigh", frame("thigh")[4] + overlap))],
         "shin": left_leg + [beyond("shin", -overlap)],
@@ -269,7 +274,7 @@ def front():
         outline = [p for i, q in enumerate(placed) for p in line(placed[i - 1], q)]
         parts[name] = {"outline": outline, "regions": [], "lines": []}
 
-    for muscle, text, mirrored, *rest in anatomy.FRONT:
+    for muscle, text, mirrored, *rest in anatomy.FRONT + FRONT_EXTRA:
         is_block = text.startswith("R ")
         pts = points(text[2:] if is_block else text)
         name = FRONT_MUSCLES.get(muscle) or ("torso" if pts[0][1] < 100 else "shin")

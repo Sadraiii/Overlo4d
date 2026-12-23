@@ -32,6 +32,10 @@ public struct Path: Sendable, Equatable {
     public mutating func addCurve(to p: CGPoint, control1: CGPoint, control2: CGPoint) {
         d += "C\(control1.x),\(control1.y) \(control2.x),\(control2.y) \(p.x),\(p.y) "; see(p); see(control1); see(control2)
     }
+    public mutating func addPath(_ p: Path) {
+        d += p.d
+        if !p.d.isEmpty { see(p.lo); see(p.hi) }
+    }
     public mutating func closeSubpath() { d += "Z " }
     public var boundingRect: CGRect { CGRect(x: lo.x, y: lo.y, width: hi.x - lo.x, height: hi.y - lo.y) }
 }

@@ -18,9 +18,3 @@ enum MuscleRole: CaseIterable {
         }
     }
 }
-
-enum AnatomyFigure {
-    static let skin = Theme.line
-    static let untrained = Theme.line2.mix(with: Theme.ink, by: 0.07)
-    static let tissue = Theme.line.mix(with: Theme.line2, by: 0.55)
-}
