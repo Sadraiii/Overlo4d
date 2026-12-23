@@ -98,6 +98,12 @@ struct ImportSheet: View {
                     .font(Typo.body(13.5))
                     .foregroundStyle(Theme.ink2)
             }
+            if summary.workouts == 0 && !result.workouts.isEmpty {
+                Text("Nothing new to import. Everything in this file is already in your log.")
+                    .font(Typo.body(14, .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if summary.duplicates > 0 {
                 Label("\(summary.duplicates) already in your log, skipped.", systemImage: "equal.circle")
                     .font(Typo.body(13.5))
@@ -109,11 +115,14 @@ struct ImportSheet: View {
                     HStack(spacing: 4) {
                         ForEach(WeightUnit.allCases) { option in
                             let selected = unit == option
-                            Button(option.name) { unit = option }
-                                .font(Typo.body(14, .semibold))
-                                .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
+                            Button { unit = option } label: {
+                                Text(option.name)
+                                    .font(Typo.body(14, .semibold))
+                                    .foregroundStyle(selected ? Theme.ink : Theme.ink2)
+                                    .frame(maxWidth: .infinity, minHeight: 40)
+                                    .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
+                                    .contentShape(Rectangle().inset(by: -2))
+                            }
                                 .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -144,6 +153,7 @@ struct ImportSheet: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 46))
                 .foregroundStyle(Theme.good)
+                .accessibilityHidden(true)
             Text("\(summary.workouts) \(summary.workouts == 1 ? "workout" : "workouts") imported").display(28)
             Text("\(summary.sets) sets are in History, and your records and charts include them.")
                 .font(Typo.body(14))
@@ -166,11 +176,14 @@ struct ImportSheet: View {
                     Label("Import", systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(.bigPrimary)
-                Button("Choose another file") { picking = true }
-                    .font(Typo.body(14, .semibold))
-                    .foregroundStyle(Theme.ink2)
-                    .buttonStyle(.plain)
-                    .frame(minHeight: 36)
+                Button { picking = true } label: {
+                    Text("Choose another file")
+                        .font(Typo.body(14, .semibold))
+                        .foregroundStyle(Theme.ink2)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
             } else {
                 Button {
                     picking = true

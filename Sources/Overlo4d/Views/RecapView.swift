@@ -18,7 +18,11 @@ struct RecapView: View {
             if let recap = gym.recap(weekOf: weekStart) {
                 content(recap)
             } else {
-                ContentUnavailableView("No recap", systemImage: "calendar")
+                ContentUnavailableView(
+                    "No recap",
+                    systemImage: "calendar",
+                    description: Text("There are no workouts in this week.")
+                )
             }
         }
         .screenBackground()
@@ -119,7 +123,7 @@ struct RecapView: View {
                             let def = gym.exercise(record.exerciseID)
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(def?.name ?? "Exercise").display(19).lineLimit(1)
+                                    Text(def?.name ?? "Exercise").display(19).lineLimit(2)
                                     Text(record.kinds.map(\.label).joined(separator: ", "))
                                         .font(Typo.body(12.5))
                                         .foregroundStyle(Theme.ink3)
@@ -183,13 +187,18 @@ struct RecapListView: View {
     @Environment(GymStore.self) private var gym
 
     var body: some View {
-        List(Recaps.weeks(with: gym.sessionSummaries), id: \.self) { start in
+        let weeks = Recaps.weeks(with: gym.sessionSummaries)
+        return List(weeks, id: \.self) { start in
             let end = Calendar.current.date(byAdding: .day, value: 6, to: start) ?? start
+            // Older weeks show the year, so two "Week 12" rows can be told apart.
+            let thisYear = Calendar.current.isDate(end, equalTo: .now, toGranularity: .year)
+            let format: Date.FormatStyle = .dateTime.day().month(.abbreviated)
+            let range: String = "\(start.formatted(format))–\(end.formatted(thisYear ? format : format.year()))"
             NavigationLink(value: RecapRoute(weekStart: start)) {
                 HStack {
                     Text("Week \(Calendar.current.component(.weekOfYear, from: start))").display(20)
                     Spacer()
-                    Text("\(start.formatted(.dateTime.day().month(.abbreviated)))–\(end.formatted(.dateTime.day().month(.abbreviated)))")
+                    Text(range)
                         .font(Typo.body(14))
                         .foregroundStyle(Theme.ink3)
                 }
@@ -197,6 +206,15 @@ struct RecapListView: View {
             .cardRow()
         }
         .screenBackground()
+        .overlay {
+            if weeks.isEmpty {
+                ContentUnavailableView(
+                    "No recaps yet",
+                    systemImage: "calendar",
+                    description: Text("Finish a workout and its week shows up here.")
+                )
+            }
+        }
         .navigationTitle("Weekly recaps")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -224,7 +242,7 @@ struct LastWeekCard: View {
                                 Label("\(report.headline) · \(report.score)/100. Read your report", systemImage: "sparkles")
                                     .font(Typo.body(12.5, .bold))
                                     .foregroundStyle(Theme.accent)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
                                     .minimumScaleFactor(0.8)
                             }
                         }
@@ -236,14 +254,18 @@ struct LastWeekCard: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                Button("Dismiss", systemImage: "xmark") {
+                Button {
                     withAnimation(.snappy) { dismissedWeek = recap.week.start.timeIntervalSinceReferenceDate }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Theme.ink3)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
-                .labelStyle(.iconOnly)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Theme.ink3)
-                .frame(width: 30, height: 30)
                 .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss last week")
+                .padding([.top, .trailing], -8)
             }
             .card(padding: 14)
         }

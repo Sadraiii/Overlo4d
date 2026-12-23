@@ -265,6 +265,11 @@ struct RootView: View {
             case .report:
                 NavigationStack {
                     RecapView(weekStart: Calendar.current.date(byAdding: .day, value: -1, to: gym.weekStart(.now)) ?? .now)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close", systemImage: "xmark") { ui.sheet = nil }
+                            }
+                        }
                 }
             }
         }
@@ -327,6 +332,7 @@ struct RootView: View {
         case .failed(let message): note = LinkNote(text: message, failed: true)
         }
         Motion.animate(Motion.arrive) { linkNote = note }
+        AccessibilityNotification.Announcement(note.text).post()
         Task {
             try? await Task.sleep(for: .seconds(2.6))
             if linkNote?.id == note.id { Motion.animate { linkNote = nil } }
@@ -428,7 +434,6 @@ struct LinkNoteView: View {
             .glassEffect(.regular, in: .capsule)
             .padding(.top, 6)
             .padding(.horizontal, 20)
-            .accessibilityAddTraits(.isStaticText)
     }
 }
 
@@ -448,6 +453,7 @@ struct WorkoutAccessory: View {
                 HStack(spacing: 12) {
                     indicator
                         .frame(width: 22, height: 22)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(workout.name)
                             .font(Typo.title(15))
@@ -464,8 +470,12 @@ struct WorkoutAccessory: View {
                     time(workout)
                         .font(Typo.display(placement == .inline ? 19 : 22))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .contentTransition(.numericText())
                 }
+                // The accessory has a fixed height, so very large text would be cut off.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .padding(.horizontal)
                 .contentShape(.rect)
                 .animation(Motion.standard, value: rest.isRunning)

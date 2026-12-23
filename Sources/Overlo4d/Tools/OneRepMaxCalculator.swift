@@ -1,6 +1,7 @@
 import SwiftUI
 import Overlo4dCore
 import Overlo4dKit
+import UIKit
 
 /// Estimated one-rep max from a set, and the weight to use at each percentage of it.
 struct OneRepMaxSheet: View {
@@ -94,6 +95,12 @@ struct OneRepMaxSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
             }
         }

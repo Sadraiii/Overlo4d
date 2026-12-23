@@ -35,13 +35,17 @@ struct HomeTab: View {
                                 .foregroundStyle(Theme.ink)
                         }
                         Spacer()
-                        Button("Settings", systemImage: "gearshape") { ui.showingSettings = true }
-                            .labelStyle(.iconOnly)
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(Theme.ink)
-                            .frame(width: 42, height: 42)
-                            .background(Theme.card, in: .circle)
-                            .shadow(color: Theme.shadow, radius: 8, y: 2)
+                        Button { ui.showingSettings = true } label: {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(Theme.ink)
+                                .frame(width: 44, height: 44)
+                                .background(Theme.card, in: .circle)
+                                .shadow(color: Theme.shadow, radius: 8, y: 2)
+                                .contentShape(.circle)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Settings")
                     }
                     .padding(.top, 6)
                     .padding(.bottom, 4)
@@ -91,12 +95,15 @@ struct HomeTab: View {
                         .buttonStyle(.pressable)
                     }
 
-                    Button("Edit Home", systemImage: "slider.horizontal.3") { editingLayout = true }
-                        .font(Typo.body(14, .semibold))
-                        .foregroundStyle(Theme.ink2)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .buttonStyle(.plain)
-                        .padding(.top, 10)
+                    Button { editingLayout = true } label: {
+                        Label("Edit Home", systemImage: "slider.horizontal.3")
+                            .font(Typo.body(14, .semibold))
+                            .foregroundStyle(Theme.ink2)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 10)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -182,7 +189,7 @@ struct WeekCard: View {
                     HStack(spacing: 6) {
                         Image(systemName: "timer").accessibilityHidden(true)
                         Text(active.startedAt, style: .timer).monospacedDigit()
-                        Text("· \(active.completedSets.count) sets")
+                        Text("· \(active.completedSets.count) \(active.completedSets.count == 1 ? "set" : "sets")")
                     }
                     .font(Typo.body(14))
                     .foregroundStyle(Theme.ink2)
@@ -231,12 +238,16 @@ struct WeekCard: View {
 
             if active == nil {
                 // Straight into a blank workout, skipping the start sheet.
-                Button("Empty workout", systemImage: "square.dashed") { gym.startEmptyWorkout() }
-                    .font(Typo.body(14, .semibold))
-                    .foregroundStyle(Theme.ink2)
-                    .frame(maxWidth: .infinity, minHeight: 36)
-                    .buttonStyle(.plain)
-                    .padding(.top, -6)
+                Button { gym.startEmptyWorkout() } label: {
+                    Label("Empty workout", systemImage: "square.dashed")
+                        .font(Typo.body(14, .semibold))
+                        .foregroundStyle(Theme.ink2)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, -10)
+                .padding(.bottom, -4)
             }
         }
         .card(padding: 18, cornerRadius: 26)
@@ -273,6 +284,8 @@ struct UpNextCard: View {
                     Label("Start", systemImage: "play.fill")
                 }
                 .buttonStyle(.smallPrimary)
+                .fixedSize()
+                .accessibilityLabel("Start \(next.plan.name)")
             }
             .card(padding: 14, cornerRadius: 20)
         }
@@ -428,13 +441,15 @@ struct UpdateBanner: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            Button("Dismiss", systemImage: "xmark", action: onClose)
-                .labelStyle(.iconOnly)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Theme.ink3)
-                .frame(width: 34, height: 34)
-                .contentShape(.rect)
-                .buttonStyle(.plain)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.ink3)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
         }
         .card(padding: 12, cornerRadius: 20)
     }
@@ -481,7 +496,7 @@ struct WorkoutCard: View {
             Bib(date: workout.startedAt)
             VStack(alignment: .leading, spacing: 7) {
                 Text(workout.name).display(23).lineLimit(2)
-                Text("\(Fmt.duration(workout.duration)) · \(Fmt.volume(workout.volume)) · \(workout.completedSets.count) sets")
+                Text("\(Fmt.duration(workout.duration)) · \(Fmt.volume(workout.volume)) · \(workout.completedSets.count) \(workout.completedSets.count == 1 ? "set" : "sets")")
                     .font(Typo.body(13))
                     .foregroundStyle(Theme.ink2)
                 VStack(alignment: .leading, spacing: 3) {

@@ -249,14 +249,12 @@ private struct ClockFace: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(state.label.uppercased())
+            Text(state.label)
                 .font(Typo.body(13, .bold))
-                .tracking(1.5)
                 .foregroundStyle(state.isRest ? Theme.accent : state.finished ? Theme.good : Theme.ink2)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(state.isRest ? Theme.accentSoft : state.finished ? Theme.goodSoft : Theme.line, in: .capsule)
-                .accessibilityLabel(state.label)
             Text(clock.mode == .stopwatch ? TimerSheet.stopwatchText(state.seconds) : Fmt.seconds(Int(state.seconds.rounded(.up))))
                 .font(Typo.display(clock.mode == .stopwatch ? 96 : 120))
                 .monospacedDigit()
@@ -311,16 +309,22 @@ struct StepperRow: View {
             Text(label).font(Typo.body(15, .semibold))
             Spacer()
             HStack(spacing: 0) {
-                Button("Less", systemImage: "minus") { value = max(range.lowerBound, value - step) }
-                    .labelStyle(.iconOnly)
-                    .frame(width: 42, height: 40)
+                Button { value = max(range.lowerBound, value - step) } label: {
+                    Label("Less", systemImage: "minus")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
                 Text(text(value))
                     .font(Typo.display(22))
                     .monospacedDigit()
                     .frame(minWidth: 64)
-                Button("More", systemImage: "plus") { value = min(range.upperBound, value + step) }
-                    .labelStyle(.iconOnly)
-                    .frame(width: 42, height: 40)
+                Button { value = min(range.upperBound, value + step) } label: {
+                    Label("More", systemImage: "plus")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.fill, in: .rect(cornerRadius: 12))

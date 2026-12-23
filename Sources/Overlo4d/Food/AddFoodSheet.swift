@@ -33,7 +33,11 @@ struct AddFoodSheet: View {
     @State private var scanning = false
     @State private var lookingUp = false
     @State private var missingBarcode: String? = nil
-    @State private var lookupFailed = false
+    @State private var failedCode: String? = nil
+    @State private var lookup: Task<Void, Never>? = nil
+    /// True while the search waits for typing to pause.
+    @State private var waiting = false
+    @State private var attempt = 0
     @State private var addedCount = 0
     @State private var toast: String? = nil
     @State private var editingCustom: Food? = nil
@@ -59,15 +63,22 @@ struct AddFoodSheet: View {
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search food or brand")
-            .task(id: trimmedQuery) { await searchOnline(trimmedQuery) }
+            .task(id: "\(attempt) \(trimmedQuery)") { await searchOnline(trimmedQuery) }
             .safeAreaInset(edge: .bottom) { actions }
             .overlay(alignment: .top) { toastView }
             .overlay {
                 if lookingUp {
-                    ProgressView("Looking up barcode…")
-                        .font(Typo.body(14, .semibold))
-                        .padding(20)
-                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                    VStack(spacing: 12) {
+                        ProgressView("Looking up barcode…")
+                        Button("Cancel") {
+                            lookup?.cancel()
+                            lookingUp = false
+                        }
+                        .buttonStyle(.smallOutline)
+                    }
+                    .font(Typo.body(14, .semibold))
+                    .padding(20)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 16))
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -121,6 +132,11 @@ struct AddFoodSheet: View {
             .sheet(item: $editingCustom) { item in
                 NavigationStack {
                     CustomFoodEditor(food: item) { _ in editingCustom = nil }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancel", systemImage: "xmark") { editingCustom = nil }
+                            }
+                        }
                 }
             }
             .alert("Not found", isPresented: Binding(get: { missingBarcode != nil }, set: { if !$0 { missingBarcode = nil } })) {
@@ -131,8 +147,11 @@ struct AddFoodSheet: View {
             } message: {
                 Text("This barcode isn't in Open Food Facts yet. Add it from the label and it will be found next time you scan it.")
             }
-            .alert("Couldn't look it up", isPresented: $lookupFailed) {
-                Button("OK", role: .cancel) {}
+            .alert("Couldn't look it up", isPresented: Binding(get: { failedCode != nil }, set: { if !$0 { failedCode = nil } })) {
+                Button("Try again") {
+                    if let code = failedCode { lookUp(code) }
+                }
+                Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Check your connection and try again, or search by name.")
             }
@@ -204,7 +223,7 @@ struct AddFoodSheet: View {
             }
         }
         if food.hasRecipeKey {
-            onlineSection("Recipes · Spoonacular", recipes, empty: "No recipes found.") {
+            onlineSection("Recipes · Spoonacular", recipes, empty: trimmedQuery.count >= 3 ? "No recipes found." : "Type a little more to search recipes.") {
                 ForEach(recipes.items.prefix(6)) { recipe in
                     RecipeRow(recipe: recipe)
                         .contentShape(.rect)
@@ -228,13 +247,17 @@ struct AddFoodSheet: View {
         _ title: String, _ results: OnlineResults<Item>, empty: String, @ViewBuilder rows: () -> Rows
     ) -> some View {
         Section {
-            if results.loading && results.items.isEmpty {
+            if (results.loading || waiting) && results.items.isEmpty {
                 HStack { Spacer(); ProgressView(); Spacer() }.cardRow()
             } else if let error = results.error, results.items.isEmpty {
-                Text(error.message)
-                    .font(Typo.body(14))
-                    .foregroundStyle(Theme.ink3)
-                    .cardRow()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(error.message)
+                        .font(Typo.body(14))
+                        .foregroundStyle(Theme.ink3)
+                    Button("Try again") { attempt += 1 }
+                        .buttonStyle(.smallOutline)
+                }
+                .cardRow()
             } else if results.items.isEmpty {
                 Text(trimmedQuery.count >= 2 ? empty : "Type a little more to search online.")
                     .font(Typo.body(14))
@@ -288,6 +311,8 @@ struct AddFoodSheet: View {
             }
             .buttonStyle(.smallOutline)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(Theme.paper.opacity(0.95))
@@ -316,12 +341,17 @@ struct AddFoodSheet: View {
         packaged = OnlineResults()
         everyday = OnlineResults()
         recipes = OnlineResults()
-        guard text.count >= 2 else { return }
+        waiting = text.count >= 2
+        guard waiting else { return }
         // Wait for typing to pause; the task is cancelled when the text changes.
         try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
         let searchRecipes = food.hasRecipeKey
         let danish = food.danishProducts
+        everyday.loading = true
+        packaged.loading = true
+        recipes.loading = searchRecipes && text.count >= 3
+        waiting = false
         let tasks = [
             Task { everyday = await OnlineResults.load { try await FoodAPI.searchUSDA(text) } loading: { everyday.loading = true } },
             Task { packaged = await OnlineResults.load { try await FoodAPI.search(text, danish: danish) } loading: { packaged.loading = true } },
@@ -340,6 +370,7 @@ struct AddFoodSheet: View {
     private func confirm(_ message: String) {
         addedCount += 1
         withAnimation(.snappy) { toast = message }
+        AccessibilityNotification.Announcement(message).post()
         Task {
             try? await Task.sleep(for: .seconds(2))
             if toast == message { withAnimation(.snappy) { toast = nil } }
@@ -354,15 +385,20 @@ struct AddFoodSheet: View {
             return
         }
         lookingUp = true
-        Task {
-            defer { lookingUp = false }
+        lookup?.cancel()
+        lookup = Task {
             do {
-                path.append(.amount(try await FoodAPI.product(barcode: code)))
+                let found = try await FoodAPI.product(barcode: code)
+                guard !Task.isCancelled else { return }
+                path.append(.amount(found))
             } catch FoodAPI.Failure.notFound {
+                guard !Task.isCancelled else { return }
                 missingBarcode = code
             } catch {
-                lookupFailed = true
+                guard !Task.isCancelled else { return }
+                failedCode = code
             }
+            lookingUp = false
         }
     }
 }
@@ -413,6 +449,8 @@ struct SavedMealRow: View {
                     .foregroundStyle(Theme.accent)
                     .frame(width: 32, height: 32)
                     .background(Theme.accentSoft, in: .circle)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Add \(meal.name)")
@@ -449,12 +487,14 @@ struct FoodResultRow: View {
                     .foregroundStyle(Theme.accent)
                     .frame(width: 32, height: 32)
                     .background(Theme.accentSoft, in: .circle)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Add \(food.servingLabel ?? "100 g") of \(food.name)")
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(food.name), \(detail)")
+        .accessibilityLabel([food.name, detail, FoodRating(food)?.label].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAction(named: "Add \(food.servingLabel ?? "100 g")", onQuickAdd)
     }
 
@@ -570,9 +610,11 @@ struct FoodAmountView: View {
                     HStack(spacing: 6) {
                         ForEach(unit == .servings ? [0.5, 1, 1.5, 2] : [50.0, 100, 150, 200], id: \.self) { preset in
                             Button(unit == .servings ? preset.formatted() : "\(Int(preset)) g") { amount = preset }
-                                .buttonStyle(OOButtonStyle(kind: amount == preset ? .primary : .outline, shape: .pill, height: 34, fullWidth: true))
+                                .buttonStyle(OOButtonStyle(kind: amount == preset ? .primary : .outline, shape: .pill, height: 44, fullWidth: true))
                         }
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -603,6 +645,7 @@ struct FoodAmountView: View {
         }
         .screenBackground()
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: meal)
     }
@@ -692,6 +735,7 @@ struct QuickAddView: View {
         }
         .screenBackground()
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
         .navigationTitle("Quick add")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -738,6 +782,7 @@ struct CustomFoodEditor: View {
     @State private var servingGrams: Double?
     @State private var servingLabel: String
     @State private var barcode: String
+    @State private var confirmingDelete = false
     private let isNew: Bool
 
     init(food: Food? = nil, barcode: String? = nil, onSave: @escaping (Food) -> Void) {
@@ -788,6 +833,12 @@ struct CustomFoodEditor: View {
                 LabeledNumber(label: "Salt", unit: "g", value: $salt)
             } header: {
                 Text("Per 100 g").eyebrow(11)
+            } footer: {
+                if trimmedName.isEmpty || energy == nil {
+                    Text("To save, add a name and the energy or macros.")
+                        .font(Typo.body(12.5))
+                        .foregroundStyle(Theme.ink3)
+                }
             }
             .cardRow()
 
@@ -805,17 +856,22 @@ struct CustomFoodEditor: View {
 
             if !isNew {
                 Section {
-                    Button("Delete food", role: .destructive) {
-                        store.deleteCustom(id)
-                        dismiss()
-                    }
-                    .font(Typo.body(16, .semibold))
+                    Button("Delete food", role: .destructive) { confirmingDelete = true }
+                        .font(Typo.body(16, .semibold))
+                        .confirmationDialog("Delete this food?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                            Button("Delete food", role: .destructive) {
+                                store.deleteCustom(id)
+                                dismiss()
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        }
                 }
                 .cardRow()
             }
         }
         .screenBackground()
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
         .navigationTitle(isNew ? "New food" : "Edit food")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

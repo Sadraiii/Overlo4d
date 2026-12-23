@@ -228,6 +228,9 @@ struct WeeklySetsCard: View {
                     .frame(height: 8)
                     .clipShape(.capsule)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Muscle.label(row.key))
+                .accessibilityValue("\(Self.format(row.value)) sets")
             }
             HStack(spacing: 14) {
                 legend(Theme.ink3, "Under 10")
@@ -288,6 +291,7 @@ struct CoachFeedbackPanel: View {
                     Button("Refresh", systemImage: "arrow.clockwise") { ask() }
                         .font(Typo.body(13, .semibold))
                         .foregroundStyle(Theme.accent)
+                        .contentShape(Rectangle().inset(by: -14))
                 }
             } else {
                 Button(askTitle, systemImage: "sparkles") { ask() }
@@ -505,6 +509,7 @@ struct CoachKeyPrompt: View {
 struct CoachSettingsSection: View {
     @Environment(CoachStore.self) private var coach
     @AppStorage(CoachGoal.storageKey) private var goal = CoachGoal.muscle.rawValue
+    @State private var confirmingRemove = false
 
     var body: some View {
         @Bindable var coach = coach
@@ -516,8 +521,14 @@ struct CoachSettingsSection: View {
                     HStack {
                         Label("API key saved", systemImage: "key.fill").font(Typo.body(15, .semibold))
                         Spacer()
-                        Button("Remove", role: .destructive) { coach.removeKey() }
+                        Button("Remove", role: .destructive) { confirmingRemove = true }
                             .font(Typo.body(14, .semibold))
+                            .contentShape(Rectangle().inset(by: -12))
+                            .confirmationDialog("Remove the API key?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+                                Button("Remove key", role: .destructive) { coach.removeKey() }
+                            } message: {
+                                Text("You'll need to paste a key again to use AI feedback.")
+                            }
                     }
                     .padding(14)
                     Rectangle().fill(Theme.line).frame(height: 1)

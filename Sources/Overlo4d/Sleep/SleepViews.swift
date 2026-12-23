@@ -141,15 +141,26 @@ struct SleepView: View {
                         Label("Sleeping since \(started.formatted(date: .omitted, time: .shortened))", systemImage: "moon.zzz.fill")
                             .font(Typo.body(15, .semibold))
                         NightButton()
-                        Button("Cancel, I'm not asleep") { withAnimation(.snappy) { sleep.cancelNight() } }
-                            .font(Typo.body(13, .semibold))
-                            .foregroundStyle(Theme.ink3)
+                        Button {
+                            withAnimation(.snappy) { sleep.cancelNight() }
+                        } label: {
+                            Text("Cancel, I'm not asleep")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(.rect)
+                        }
+                        .font(Typo.body(13, .semibold))
+                        .foregroundStyle(Theme.ink3)
                     }
                     .card(padding: 14, cornerRadius: 20)
                 }
 
                 if let latest = nights.first {
                     LastNightCard(night: latest, report: report) { sheet = .checkIn(latest) }
+                } else if sleep.isLoading {
+                    ProgressView("Reading sleep from Apple Health…")
+                        .font(Typo.body(13.5))
+                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .card(padding: 16)
                 } else {
                     EmptySleepCard { sheet = .log(nil) }
                 }
@@ -622,6 +633,8 @@ struct SleepChart: View {
                     )
                     .foregroundStyle(night.asleep >= goalHours * 3600 - 15 * 60 ? Theme.accent : Theme.accent.opacity(0.4))
                     .cornerRadius(3)
+                    .accessibilityLabel(night.day.formatted(.dateTime.weekday(.wide).day().month()))
+                    .accessibilityValue("\(Fmt.sleep(night.asleep)) asleep")
                 }
                 RuleMark(y: .value("Goal", goalHours))
                     .foregroundStyle(Theme.ink3)

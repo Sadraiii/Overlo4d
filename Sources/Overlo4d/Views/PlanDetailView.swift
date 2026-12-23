@@ -49,7 +49,7 @@ struct PlanDetailView: View {
                 .buttonStyle(.bigPrimary)
                 .disabled(gym.activeWorkout != nil)
 
-                if sessions.count >= 2 {
+                if sessions.count >= 2 && sessions.contains(where: { $0.volume > 0 }) {
                     VolumeTrend(sessions: Array(sessions.prefix(10).reversed()))
                 }
 
@@ -75,10 +75,15 @@ struct PlanDetailView: View {
                         .buttonStyle(.pressable)
                     }
                 } else {
-                    Text("No sessions yet")
-                        .display(20)
-                        .foregroundStyle(Theme.ink2)
-                        .frame(maxWidth: .infinity)
+                    VStack(spacing: 5) {
+                        Text("No sessions yet").display(20)
+                        Text("Finish this plan once and your progress shows here.")
+                            .font(Typo.body(14))
+                            .multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(Theme.ink2)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 20)
                     .padding(.vertical, 28)
                     .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.line2, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                 }
@@ -95,7 +100,7 @@ struct PlanDetailView: View {
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: date), to: Calendar.current.startOfDay(for: .now)).day ?? 0
         switch days {
         case 0: return "Today"
-        case 1: return "1 day"
+        case 1: return "Yesterday"
         default: return "\(days) days"
         }
     }
@@ -148,7 +153,7 @@ struct ExerciseComparison: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 ExerciseBadge(exercise: def, size: 30)
-                Text(def?.name ?? "Deleted exercise").display(20).lineLimit(1)
+                Text(def?.name ?? "Deleted exercise").display(20).lineLimit(2)
             }
 
             if last.isEmpty {

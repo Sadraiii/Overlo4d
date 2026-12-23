@@ -22,9 +22,15 @@ struct PhotosCard: View {
             HStack {
                 Text("Progress photos").eyebrow()
                 Spacer()
-                Button("Add", systemImage: "camera", action: onAdd)
-                    .font(Typo.body(13, .semibold))
-                    .labelStyle(.titleAndIcon)
+                Button(action: onAdd) {
+                    Label("Add", systemImage: "camera")
+                        .labelStyle(.titleAndIcon)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .font(Typo.body(13, .semibold))
+                .padding(.vertical, -12)
+                .accessibilityLabel("Add progress photos")
             }
 
             if days.isEmpty {
@@ -47,6 +53,7 @@ struct PhotosCard: View {
                                 }
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Photos from \(BodyFormat.day(day))")
                         }
                     }
                 }
@@ -138,6 +145,7 @@ private struct PoseSlot: View {
     @State private var item: PhotosPickerItem?
     @State private var showingCamera = false
     @State private var failed = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         let current = store.log.photo(on: day, pose: pose)
@@ -162,20 +170,29 @@ private struct PoseSlot: View {
                     Label("Saved", systemImage: "checkmark.circle.fill")
                         .font(Typo.body(13, .semibold))
                         .foregroundStyle(Theme.good)
-                    Button("Delete", systemImage: "trash", role: .destructive) { store.deletePhoto(current.id) }
-                        .font(Typo.body(13, .semibold))
-                } else {
-                    HStack(spacing: 8) {
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button("Camera", systemImage: "camera") { showingCamera = true }
-                                .buttonStyle(.bordered)
-                        }
-                        PhotosPicker(selection: $item, matching: .images) {
-                            Label("Library", systemImage: "photo")
-                        }
-                        .buttonStyle(.bordered)
+                    Button(role: .destructive) {
+                        confirmingDelete = true
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
                     }
                     .font(Typo.body(13, .semibold))
+                    .accessibilityLabel("Delete \(pose.name) photo")
+                    .confirmationDialog("Delete this photo?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { store.deletePhoto(current.id) }
+                    }
+                } else if item != nil {
+                    ProgressView("Saving…")
+                        .font(Typo.body(13))
+                } else {
+                    // Stacked when the two don't fit side by side (small phone, large text).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { sourceButtons }
+                        VStack(alignment: .leading, spacing: 8) { sourceButtons }
+                    }
+                    .font(Typo.body(13, .semibold))
+                    .controlSize(.large)
                 }
                 if failed {
                     Text("Couldn't save that photo.").font(Typo.body(12)).foregroundStyle(Theme.danger)
@@ -202,6 +219,19 @@ private struct PoseSlot: View {
             )
             .ignoresSafeArea()
         }
+    }
+
+    @ViewBuilder private var sourceButtons: some View {
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            Button("Camera", systemImage: "camera") { showingCamera = true }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Take \(pose.name) photo")
+        }
+        PhotosPicker(selection: $item, matching: .images) {
+            Label("Library", systemImage: "photo")
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel("Choose \(pose.name) photo from library")
     }
 }
 
@@ -260,12 +290,19 @@ struct PhotoDayView: View {
                             if let image = store.image(photo) {
                                 ShareLink(item: Image(uiImage: image), preview: SharePreview("\(photo.pose.name), \(BodyFormat.day(day))", image: Image(uiImage: image))) {
                                     Image(systemName: "square.and.arrow.up")
-                                        .accessibilityLabel("Share")
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(.rect)
+                                        .accessibilityLabel("Share \(photo.pose.name) photo")
                                 }
                             }
-                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = photo }
-                                .labelStyle(.iconOnly)
-                                .padding(.leading, 12)
+                            Button(role: .destructive) {
+                                deleting = photo
+                            } label: {
+                                Image(systemName: "trash")
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(.rect)
+                            }
+                            .accessibilityLabel("Delete \(photo.pose.name) photo")
                         }
                         .font(.system(size: 16, weight: .semibold))
                         if let image = store.image(photo) {
@@ -274,6 +311,10 @@ struct PhotoDayView: View {
                                 .scaledToFit()
                                 .clipShape(.rect(cornerRadius: 16))
                                 .accessibilityLabel("\(photo.pose.name) photo")
+                        } else {
+                            Text("This photo's file isn't on this phone. Backups don't include photos.")
+                                .font(Typo.body(13))
+                                .foregroundStyle(Theme.ink3)
                         }
                     }
                 }

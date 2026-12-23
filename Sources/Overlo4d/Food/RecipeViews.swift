@@ -63,6 +63,7 @@ struct RecipesView: View {
     @State private var toast: String?
     /// Counts searches, so a slow earlier one can't replace a newer one's results.
     @State private var searchNumber = 0
+    @State private var searched: String?
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
@@ -82,7 +83,7 @@ struct RecipesView: View {
                                 Button(filter.label) {
                                     if on { filters.remove(filter) } else { filters.insert(filter) }
                                 }
-                                .buttonStyle(OOButtonStyle(kind: on ? .primary : .outline, shape: .pill, height: 34))
+                                .buttonStyle(OOButtonStyle(kind: on ? .primary : .outline, shape: .pill, height: 44))
                                 .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         }
@@ -96,9 +97,14 @@ struct RecipesView: View {
                     if results.loading && results.items.isEmpty {
                         HStack { Spacer(); ProgressView(); Spacer() }.cardRow()
                     } else if let error = results.error, results.items.isEmpty {
-                        Text(error.message).font(Typo.body(14)).foregroundStyle(Theme.ink3).cardRow()
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(error.message).font(Typo.body(14)).foregroundStyle(Theme.ink3)
+                            Button("Try again") { Task { await search() } }
+                                .buttonStyle(.smallOutline)
+                        }
+                        .cardRow()
                     } else if results.items.isEmpty {
-                        Text(trimmedQuery.isEmpty ? "Search for a dish or an ingredient, like chicken or oats." : "No recipes found. Try fewer filters.")
+                        Text(emptyText)
                             .font(Typo.body(14))
                             .foregroundStyle(Theme.ink3)
                             .cardRow()
@@ -129,6 +135,7 @@ struct RecipesView: View {
                 food.log(full.food, grams: grams, meal: meal, day: day)
                 let message = "Added to \(meal.label.lowercased())"
                 withAnimation(.snappy) { toast = message }
+                AccessibilityNotification.Announcement(message).post()
                 Task {
                     try? await Task.sleep(for: .seconds(2))
                     if toast == message { withAnimation(.snappy) { toast = nil } }
@@ -149,9 +156,16 @@ struct RecipesView: View {
         }
     }
 
+    private var emptyText: String {
+        if trimmedQuery.isEmpty { return "Search for a dish or an ingredient, like chicken or oats." }
+        if searched != trimmedQuery { return "Tap Search on the keyboard to find recipes." }
+        return "No recipes found. Try fewer filters."
+    }
+
     private func search() async {
         let text = trimmedQuery
         guard !text.isEmpty else { return }
+        searched = text
         let filters = self.filters
         searchNumber += 1
         let number = searchNumber
@@ -240,7 +254,16 @@ struct RecipeDetailView: View {
                 if loadingDetails && recipe.ingredients.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if let detailError, recipe.ingredients.isEmpty {
-                    Text(detailError.message).font(Typo.body(14)).foregroundStyle(Theme.ink3)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Couldn't load ingredients. \(detailError.message)")
+                            .font(Typo.body(14))
+                            .foregroundStyle(Theme.ink3)
+                        Button("Try again") {
+                            self.detailError = nil
+                            Task { await loadDetails() }
+                        }
+                        .buttonStyle(.smallOutline)
+                    }
                 }
 
                 if !recipe.ingredients.isEmpty {

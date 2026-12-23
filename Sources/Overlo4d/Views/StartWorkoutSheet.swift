@@ -39,6 +39,8 @@ struct StartWorkoutSheet: View {
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
                             .card(padding: 0, cornerRadius: 18)
+                            .submitLabel(.done)
+                            .accessibilityLabel("Workout name")
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -61,8 +63,8 @@ struct StartWorkoutSheet: View {
                                     symbol: "list.bullet",
                                     title: plan.name,
                                     detail: plan.id == suggestedPlan
-                                        ? "Suggested · \(plan.exercises.count) exercises"
-                                        : "\(plan.exercises.count) exercises · \(plan.exercises.reduce(0) { $0 + $1.sets.count }) sets"
+                                        ? "Suggested · \(Self.count(plan.exercises.count, "exercise"))"
+                                        : Self.size(of: plan)
                                 )
                             }
                         }
@@ -72,21 +74,15 @@ struct StartWorkoutSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Rest timer").eyebrow(11.5)
                         HStack(spacing: 8) {
-                            ForEach(Self.restOptions, id: \.self) { seconds in
-                                let selected = (restSeconds ?? gym.defaultRestSeconds) == seconds
-                                Button(Fmt.rest(seconds)) { restSeconds = seconds }
-                                    .font(Typo.body(14, .semibold))
-                                    .foregroundStyle(selected ? Theme.paper : Theme.ink)
-                                    .frame(maxWidth: .infinity, minHeight: 42)
-                                    .background(selected ? Theme.ink : .clear, in: .capsule)
-                                    .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line2, lineWidth: 1))
-                                    .buttonStyle(.plain)
+                            ForEach(restChoices, id: \.self) { seconds in
+                                restButton(seconds)
                             }
                         }
                     }
                 }
                 .padding(16)
             }
+            .scrollDismissesKeyboard(.interactively)
             .screenBackground()
             .navigationTitle("Start workout")
             .navigationBarTitleDisplayMode(.inline)
@@ -114,6 +110,39 @@ struct StartWorkoutSheet: View {
         }
     }
 
+    /// The usual rests, plus the default from Settings so one is always selected.
+    private var restChoices: [Int] {
+        Set(Self.restOptions + [gym.defaultRestSeconds]).sorted()
+    }
+
+    private func restButton(_ seconds: Int) -> some View {
+        let selected = (restSeconds ?? gym.defaultRestSeconds) == seconds
+        return Button {
+            restSeconds = seconds
+        } label: {
+            Text(Fmt.rest(seconds))
+                .font(Typo.body(14, .semibold))
+                .foregroundStyle(selected ? Theme.paper : Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(selected ? Theme.ink : .clear, in: .capsule)
+                .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line2, lineWidth: 1))
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private static func count(_ number: Int, _ word: String) -> String {
+        "\(number) \(word)\(number == 1 ? "" : "s")"
+    }
+
+    private static func size(of plan: Plan) -> String {
+        let sets = plan.exercises.reduce(0) { $0 + $1.sets.count }
+        return "\(count(plan.exercises.count, "exercise")) · \(count(sets, "set"))"
+    }
+
     private var suggestedName: String {
         switch choice {
         case .empty: gym.defaultWorkoutName()
@@ -132,9 +161,10 @@ struct StartWorkoutSheet: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(selected ? Theme.accentInk : Theme.ink)
                     .frame(width: 42, height: 42)
-                    .background(selected ? Theme.accent : Theme.line, in: .rect(cornerRadius: 13))
+                    .background(selected ? Theme.accent : Theme.fill, in: .rect(cornerRadius: 13))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Typo.body(16, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(title).font(Typo.body(16, .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
                     if let detail {
                         Text(detail).font(Typo.body(13)).foregroundStyle(Theme.ink3).lineLimit(1)
                     }
@@ -143,12 +173,14 @@ struct StartWorkoutSheet: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22))
                     .foregroundStyle(selected ? Theme.accent : Theme.line2)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 11)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func start() {
@@ -198,9 +230,13 @@ struct SettingsSheet: View {
                                         Text(option.label)
                                             .font(Typo.body(12, .semibold))
                                             .foregroundStyle(Theme.ink2)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.6)
                                     }
+                                    .contentShape(.rect)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityAddTraits(accent == option.rawValue ? .isSelected : [])
                             }
                         }
                     }
@@ -210,17 +246,25 @@ struct SettingsSheet: View {
                         HStack(spacing: 4) {
                             ForEach(AppearanceMode.allCases) { mode in
                                 let selected = appearance == mode.rawValue
-                                Button(mode.label) { appearance = mode.rawValue }
-                                    .font(Typo.body(14, .semibold))
-                                    .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                                    .frame(maxWidth: .infinity, minHeight: 40)
-                                    .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
-                                    .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
-                                    .buttonStyle(.plain)
+                                Button {
+                                    appearance = mode.rawValue
+                                } label: {
+                                    Text(mode.label)
+                                        .font(Typo.body(14, .semibold))
+                                        .foregroundStyle(selected ? Theme.ink : Theme.ink2)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.6)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
+                                        .shadow(color: selected ? Theme.shadow : .clear, radius: 2, y: 1)
+                                        .contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                         .padding(4)
-                        .background(Theme.line, in: .rect(cornerRadius: 15))
+                        .background(Theme.fill, in: .rect(cornerRadius: 15))
                     }
 
                     UnitsSettingsSection()

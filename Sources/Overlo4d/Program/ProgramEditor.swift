@@ -10,6 +10,11 @@ struct ProgramEditor: View {
     @State var program: StrengthProgram
     /// The day an accessory is being added to.
     @State private var addingTo: Int?
+    @State private var discarding = false
+
+    private var hasChanges: Bool {
+        store.program(program.id).map { $0 != program } ?? false
+    }
 
     var body: some View {
         NavigationStack {
@@ -34,6 +39,7 @@ struct ProgramEditor: View {
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .frame(width: 80)
+                                    .accessibilityLabel("\(program.lifts[index].exercise) training max, \(Fmt.unit)")
                                 Text(Fmt.unit).foregroundStyle(Theme.ink3)
                             }
                         }
@@ -67,11 +73,17 @@ struct ProgramEditor: View {
                 }
             }
             .screenBackground()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Edit program")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") {
+                        if hasChanges { discarding = true } else { dismiss() }
+                    }
+                    .confirmationDialog("Discard changes?", isPresented: $discarding, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) { dismiss() }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") {
@@ -91,6 +103,7 @@ struct ProgramEditor: View {
                 }
             }
         }
+        .interactiveDismissDisabled(hasChanges)
     }
 }
 
@@ -100,7 +113,7 @@ private struct AccessoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(accessory.exercise).font(Typo.body(15))
-            HStack(spacing: 16) {
+            VStack(spacing: 6) {
                 Stepper("\(accessory.sets) sets", value: $accessory.sets, in: 1...10)
                 Stepper("\(accessory.reps) reps", value: $accessory.reps, in: 1...50)
             }

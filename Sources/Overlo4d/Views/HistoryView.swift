@@ -83,7 +83,7 @@ struct HistoryView: View {
                     ContentUnavailableView(
                         "No workouts yet",
                         systemImage: "calendar",
-                        description: Text("Finished workouts show up here.")
+                        description: Text("Finished workouts show up here. Tap + to add one you did before.")
                     )
                 }
             }
@@ -188,13 +188,17 @@ struct UndoBar: View {
                 .foregroundStyle(Theme.bandInk)
                 .lineLimit(1)
             Spacer(minLength: 8)
-            Button("Undo", action: onUndo)
-                .font(Typo.body(14.5, .bold))
-                .foregroundStyle(Theme.bandInk)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 34)
-                .background(Theme.bandInk.opacity(0.16), in: .capsule)
-                .buttonStyle(.plain)
+            Button(action: onUndo) {
+                Text("Undo")
+                    .font(Typo.body(14.5, .bold))
+                    .foregroundStyle(Theme.bandInk)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 34)
+                    .background(Theme.bandInk.opacity(0.16), in: .capsule)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
         .padding(.leading, 16)
         .padding(.trailing, 10)

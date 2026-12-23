@@ -253,7 +253,7 @@ private struct TopFoodsCard: View {
                     }
                     Text(entry.food.name)
                         .font(Typo.body(14.5))
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Spacer()
                     Text(Fmt.kcal(entry.nutrients.kcal))
                         .font(Typo.body(13.5, .semibold))

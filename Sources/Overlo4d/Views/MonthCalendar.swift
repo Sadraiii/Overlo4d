@@ -22,16 +22,14 @@ struct MonthCalendar: View {
 
         VStack(spacing: 12) {
             HStack {
-                Button("Previous month", systemImage: "chevron.left") { shift(-1) }
-                    .labelStyle(.iconOnly)
-                    .frame(width: 36, height: 36)
+                Button { shift(-1) } label: { arrow("chevron.left") }
+                    .accessibilityLabel("Previous month")
                 Spacer()
                 Text(month.formatted(.dateTime.month(.wide).year())).display(20)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Next month", systemImage: "chevron.right") { shift(1) }
-                    .labelStyle(.iconOnly)
-                    .frame(width: 36, height: 36)
+                Button { shift(1) } label: { arrow("chevron.right") }
+                    .accessibilityLabel("Next month")
                     .disabled(isCurrent)
             }
             .foregroundStyle(Theme.ink)
@@ -72,11 +70,12 @@ struct MonthCalendar: View {
             }
 
             let other = gym.healthWorkouts.filter { interval?.contains($0.start) ?? false }.count
+                + gym.cardio.filter { interval?.contains($0.start) ?? false }.count
             let days = trained.union(watchDays).count
             Text([
                 "\(workouts.count) \(workouts.count == 1 ? "workout" : "workouts")",
                 other > 0 ? "\(other) other" : nil,
-                "\(days) days",
+                "\(days) \(days == 1 ? "day" : "days")",
                 Fmt.volume(workouts.reduce(0) { $0 + $1.volume }),
             ].compactMap { $0 }.joined(separator: " · "))
                 .font(Typo.body(12.5, .semibold))
@@ -85,6 +84,12 @@ struct MonthCalendar: View {
         }
         .card(padding: 14, cornerRadius: 18)
         .sensoryFeedback(.selection, trigger: month)
+    }
+
+    private func arrow(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .frame(width: 44, height: 44)
+            .contentShape(.rect)
     }
 
     private func shift(_ months: Int) {

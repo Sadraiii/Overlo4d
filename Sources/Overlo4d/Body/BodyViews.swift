@@ -203,9 +203,15 @@ struct MeasurementsCard: View {
             HStack {
                 Text("Measurements").eyebrow()
                 Spacer()
-                Button("Log", systemImage: "plus", action: onLog)
-                    .font(Typo.body(13, .semibold))
-                    .labelStyle(.titleAndIcon)
+                Button(action: onLog) {
+                    Label("Log", systemImage: "plus")
+                        .labelStyle(.titleAndIcon)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .font(Typo.body(13, .semibold))
+                .padding(.vertical, -12)
+                .accessibilityLabel("Log measurements")
             }
 
             if shown.isEmpty {
@@ -330,9 +336,12 @@ struct MeasureDetailView: View {
                                 LineMark(x: .value("Day", point.day.date(), unit: .day), y: .value(measure.unit, point.value))
                                     .foregroundStyle(Theme.accent)
                                     .interpolationMethod(.monotone)
+                                    .accessibilityHidden(true)
                                 PointMark(x: .value("Day", point.day.date(), unit: .day), y: .value(measure.unit, point.value))
                                     .foregroundStyle(Theme.accent)
                                     .symbolSize(22)
+                                    .accessibilityLabel(BodyFormat.day(point.day))
+                                    .accessibilityValue(BodyFormat.value(point.value, measure.unit))
                             }
                         }
                         .chartYScale(domain: .automatic(includesZero: false))
@@ -446,6 +455,7 @@ struct LogBodySheet: View {
                 }
             }
             .screenBackground()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(existing == nil ? "Log measurements" : "Measurements")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -483,6 +493,7 @@ struct LogBodySheet: View {
             Spacer()
             NumberField(value: value, placeholder: last.map(BodyFormat.number) ?? "–", decimal: true)
                 .frame(width: 96)
+                .accessibilityLabel("\(title), \(unit)")
             Text(unit).font(Typo.body(13, .semibold)).foregroundStyle(Theme.ink3).frame(width: 26, alignment: .leading)
         }
     }

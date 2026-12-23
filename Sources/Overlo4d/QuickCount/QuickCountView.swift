@@ -20,10 +20,22 @@ struct QuickCountView: View {
                 WeekRepsCard()
 
                 SectionHead("Exercises") {
-                    Button("Add") {
+                    Button {
                         newExerciseName = ""
                         showingAddExercise = true
+                    } label: {
+                        Text("Add")
+                            .contentShape(Rectangle().inset(by: -14))
                     }
+                    .accessibilityLabel("Add exercise")
+                }
+
+                if model.exercises.isEmpty {
+                    Text("No exercises yet. Add one to start counting.")
+                        .font(Typo.body(14))
+                        .foregroundStyle(Theme.ink3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card(padding: 14, cornerRadius: 20)
                 }
 
                 ForEach(model.exercises) { exercise in
@@ -101,6 +113,7 @@ struct TodayCard: View {
                     Label("Goal \(model.dailyGoal)", systemImage: "target")
                         .font(Typo.body(14, .semibold))
                         .foregroundStyle(Theme.accent)
+                        .contentShape(Rectangle().inset(by: -14))
                 }
             }
             HStack(alignment: .lastTextBaseline, spacing: 8) {

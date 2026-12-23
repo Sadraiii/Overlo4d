@@ -37,6 +37,7 @@ struct ProgressTabView: View {
                                 let count = gym.sessions(for: exercise.id).count
                                 if count > 0 {
                                     Text("\(count)×").font(Typo.display(18)).foregroundStyle(Theme.ink3)
+                                        .accessibilityLabel("\(count) \(count == 1 ? "session" : "sessions")")
                                 }
                             }
                         }
@@ -75,13 +76,16 @@ struct Segmented<Value: Hashable & Identifiable & RawRepresentable<String> & Cas
         HStack(spacing: 4) {
             ForEach(Value.allCases) { value in
                 let selected = selection == value
-                Button(value.rawValue) {
+                Button {
                     withAnimation(.snappy) { selection = value }
+                } label: {
+                    Text(value.rawValue)
+                        .font(Typo.body(14, .semibold))
+                        .foregroundStyle(selected ? Theme.ink : Theme.ink2)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
+                        .contentShape(.rect)
                 }
-                .font(Typo.body(14, .semibold))
-                .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
                 .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -163,6 +167,14 @@ struct ProgressOverview: View {
                 Tile(value: "\(weeks.last?.workouts ?? 0)", label: "This week")
             }
 
+            if gym.workouts.isEmpty {
+                Text("Finish a workout and your trends, charts and records show up here.")
+                    .font(Typo.body(15))
+                    .foregroundStyle(Theme.ink2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card()
+            }
+
             TrendsSection()
 
             SectionHead("Activity")
@@ -207,7 +219,12 @@ struct ProgressOverview: View {
                             Text("\(Calendar.current.component(.weekOfYear, from: week.week))")
                                 .font(Typo.body(10.5, isNow ? .bold : .semibold))
                                 .foregroundStyle(isNow ? Theme.accent : Theme.ink3)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Week \(Calendar.current.component(.weekOfYear, from: week.week))")
+                        .accessibilityValue("\(week.workouts) \(week.workouts == 1 ? "workout" : "workouts")")
                     }
                 }
             }
@@ -223,6 +240,8 @@ struct ProgressOverview: View {
                     BarMark(x: .value("Week", week.week, unit: .weekOfYear), y: .value("Volume", Units.weight.fromKg(week.volume)))
                         .foregroundStyle(Theme.accent)
                         .clipShape(.rect(cornerRadius: 5))
+                        .accessibilityLabel("Week of \(week.week.formatted(.dateTime.day().month(.wide)))")
+                        .accessibilityValue(Fmt.volume(week.volume))
                 }
                 .chartXAxis {
                     AxisMarks(values: .stride(by: .weekOfYear, count: 2)) {
@@ -258,7 +277,7 @@ struct ProgressOverview: View {
                         if index > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(record.exercise?.name ?? "Exercise").display(20).lineLimit(1)
+                                Text(record.exercise?.name ?? "Exercise").display(20).lineLimit(2)
                                 Text("\(record.kinds.map(\.label).joined(separator: ", ")) · \(record.date.formatted(.dateTime.day().month()))")
                                     .font(Typo.body(12.5))
                                     .foregroundStyle(Theme.ink3)
@@ -270,6 +289,7 @@ struct ProgressOverview: View {
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 14)
+                        .accessibilityElement(children: .combine)
                     }
                 }
                 .card(padding: 0, cornerRadius: 18)

@@ -86,7 +86,7 @@ struct CardioLogSheet: View {
                                         Text(option.label)
                                             .font(Typo.body(11.5, .semibold))
                                             .lineLimit(1)
-                                            .minimumScaleFactor(0.8)
+                                            .minimumScaleFactor(0.6)
                                     }
                                     .foregroundStyle(selected ? Theme.accentInk : Theme.ink)
                                     .frame(maxWidth: .infinity, minHeight: 62)
@@ -104,11 +104,13 @@ struct CardioLogSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Time").eyebrow(11.5)
                             TimeField(seconds: $seconds, placeholder: "30:00")
+                                .accessibilityLabel("Time")
                         }
                         if activity.hasDistance {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Distance (km)").eyebrow(11.5)
                                 NumberField(value: $kilometres, placeholder: "5", decimal: true)
+                                    .accessibilityLabel("Distance in kilometres")
                             }
                         }
                     }
@@ -131,14 +133,21 @@ struct CardioLogSheet: View {
                         HStack(spacing: 4) {
                             ForEach(CardioEffort.allCases) { option in
                                 let selected = effort == option
-                                Button(option.label) { effort = option }
-                                    .font(Typo.body(14, .semibold))
-                                    .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                                    .frame(maxWidth: .infinity, minHeight: 40)
-                                    .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
-                                    .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                Button {
+                                    effort = option
+                                } label: {
+                                    Text(option.label)
+                                        .font(Typo.body(14, .semibold))
+                                        .foregroundStyle(selected ? Theme.ink : Theme.ink2)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
+                                        .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
+                                        .contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                         .padding(4)
@@ -158,6 +167,7 @@ struct CardioLogSheet: View {
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 110)
+                                .accessibilityLabel("Calories, estimated if empty")
                             Text("kcal").foregroundStyle(Theme.ink3)
                         }
                         .font(Typo.body(15))
@@ -170,6 +180,7 @@ struct CardioLogSheet: View {
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 90)
+                                .accessibilityLabel("Average heart rate, optional")
                             Text("bpm").foregroundStyle(Theme.ink3)
                         }
                         .font(Typo.body(15))
@@ -204,7 +215,6 @@ struct CardioLogSheet: View {
                 }
                 .buttonStyle(.bigPrimary)
                 .disabled((seconds ?? 0) <= 0)
-                .opacity((seconds ?? 0) <= 0 ? 0.5 : 1)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 6)

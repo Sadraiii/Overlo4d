@@ -148,6 +148,7 @@ struct CoachChatView: View {
     @Environment(ProgramStore.self) private var programs
     @State private var draft = ""
     @State private var applyError: String?
+    @State private var confirmingClear = false
     @FocusState private var typing: Bool
 
     private let suggestions = [
@@ -201,8 +202,13 @@ struct CoachChatView: View {
         .toolbar {
             if !coach.chat.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New chat", systemImage: "square.and.pencil") { coach.clearChat() }
+                    Button("New chat", systemImage: "square.and.pencil") { confirmingClear = true }
                         .disabled(coach.isChatting)
+                        .confirmationDialog("Start a new chat?", isPresented: $confirmingClear, titleVisibility: .visible) {
+                            Button("Delete this chat", role: .destructive) { coach.clearChat() }
+                        } message: {
+                            Text("The current conversation is deleted.")
+                        }
                 }
             }
         }
@@ -244,6 +250,7 @@ struct CoachChatView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(Theme.accent, in: .rect(cornerRadius: 18))
+                    .accessibilityLabel("You: \(text)")
             }
         case .coach(_, let text):
             Text(LocalizedStringKey(text))
@@ -307,6 +314,7 @@ struct CoachChatView: View {
             TextField("Ask the coach…", text: $draft, axis: .vertical)
                 .lineLimit(1...5)
                 .focused($typing)
+                .disabled(!coach.hasKey)
                 .font(Typo.body(15))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -317,7 +325,7 @@ struct CoachChatView: View {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Theme.accentInk)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .background(Theme.accent, in: .circle)
             }
             .buttonStyle(.plain)

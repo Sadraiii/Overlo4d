@@ -5,6 +5,7 @@ import SwiftUI
 struct ExercisePicker: View {
     @Environment(GymStore.self) private var gym
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Pick one exercise and close at once (used to replace an exercise).
     var single = false
     let onAdd: ([ExerciseDef]) -> Void
@@ -12,6 +13,11 @@ struct ExercisePicker: View {
     @State private var search = ""
     @State private var selected: [UUID] = []
     @State private var showingCreate = false
+
+    private var addTitle: String {
+        if single { return "Replace" }
+        return selected.count == 1 ? "Add 1 exercise" : "Add \(selected.count) exercises"
+    }
 
     var body: some View {
         NavigationStack {
@@ -35,15 +41,17 @@ struct ExercisePicker: View {
                                 .foregroundStyle(Theme.accentInk)
                                 .frame(width: 26, height: 26)
                                 .background(Theme.accent, in: .circle)
-                                .transition(.scale.combined(with: .opacity))
+                                .transition(.pop(reduceMotion: reduceMotion))
+                                .accessibilityHidden(true)
                         }
                     }
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected.contains(exercise.id) ? .isSelected : [])
                 .listRowBackground(selected.contains(exercise.id) ? Theme.accentSoft : Theme.card)
             }
-            .animation(.snappy, value: selected)
+            .animation(reduceMotion ? Motion.reduced : Motion.standard, value: selected)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
             .navigationTitle(single ? "Replace with" : "Add exercises")
             .navigationBarTitleDisplayMode(.inline)
@@ -57,13 +65,13 @@ struct ExercisePicker: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if !selected.isEmpty {
-                    Button("Add \(selected.count)") {
+                    Button(addTitle) {
                         onAdd(selected.compactMap(gym.exercise))
                         dismiss()
                     }
                     .buttonStyle(.bigPrimary)
                     .padding(16)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.rise(reduceMotion: reduceMotion))
                 }
             }
             .sheet(isPresented: $showingCreate) {
@@ -127,7 +135,19 @@ struct ExerciseList<Row: View>: View {
         .screenBackground()
         .overlay {
             if filtered.isEmpty {
-                if search.isEmpty {
+                if group != nil || equipment != nil {
+                    ContentUnavailableView {
+                        Label("No matches", systemImage: "line.3.horizontal.decrease")
+                    } description: {
+                        Text("No exercise fits these filters.")
+                    } actions: {
+                        Button("Clear filters") {
+                            group = nil
+                            equipment = nil
+                        }
+                        .buttonStyle(.smallOutline)
+                    }
+                } else if search.isEmpty {
                     ContentUnavailableView("No exercises", systemImage: "line.3.horizontal.decrease")
                 } else {
                     ContentUnavailableView.search(text: search)

@@ -299,7 +299,6 @@ struct ExportSheet: View {
         Button(format == .log ? "Share" : "Export", systemImage: "square.and.arrow.up") {}
             .buttonStyle(.bigPrimary)
             .disabled(true)
-            .opacity(0.5)
     }
 
     private func build() {
@@ -338,6 +337,7 @@ struct ExportSettingsSection: View {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Export workouts").font(Typo.body(15, .semibold))
                         Text("Spreadsheet, training log or backup")
@@ -362,6 +362,7 @@ struct ExportSettingsSection: View {
                     Image(systemName: "square.and.arrow.down")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Import workouts").font(Typo.body(15, .semibold))
                         Text("From Strong, Hevy or a CSV export")

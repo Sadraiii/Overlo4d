@@ -24,9 +24,13 @@ struct FastingCard: View {
                     HStack(spacing: 4) {
                         Text(FastingLog.label(hours: log.planHours))
                         Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                            .accessibilityHidden(true)
                     }
                     .font(Typo.body(13, .semibold))
+                    .contentShape(Rectangle().inset(by: -14))
                 }
+                .accessibilityLabel("Fasting plan")
+                .accessibilityValue(FastingLog.label(hours: log.planHours))
             }
 
             if let start = log.current {
@@ -97,7 +101,7 @@ struct FastingCard: View {
                     }
                     .font(Typo.body(12.5, .semibold))
                     .foregroundStyle(Theme.ink2)
-                    .contentShape(.rect)
+                    .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
             }
@@ -155,10 +159,16 @@ struct FastingHistorySheet: View {
                 .cardRow()
 
                 Section {
+                    if log.history.isEmpty {
+                        Text("No finished fasts yet.")
+                            .font(Typo.body(14))
+                            .foregroundStyle(Theme.ink3)
+                    }
                     ForEach(log.history) { fast in
                         HStack {
                             Image(systemName: fast.reachedGoal ? "checkmark.circle.fill" : "circle.dashed")
                                 .foregroundStyle(fast.reachedGoal ? Theme.good : Theme.ink3)
+                                .accessibilityLabel(fast.reachedGoal ? "Goal reached" : "Goal not reached")
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(fast.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
                                     .font(Typo.body(15, .medium))
@@ -171,6 +181,7 @@ struct FastingHistorySheet: View {
                                 .font(Typo.display(20))
                                 .monospacedDigit()
                         }
+                        .accessibilityElement(children: .combine)
                         .swipeActions {
                             Button("Delete", systemImage: "trash", role: .destructive) { food.deleteFast(fast.id) }
                         }

@@ -15,17 +15,20 @@ struct UnitsSettingsSection: View {
             HStack(spacing: 4) {
                 ForEach(WeightUnit.allCases) { option in
                     let selected = unit == option.rawValue
-                    Button("\(option.name) (\(option.label))") {
+                    Button {
                         guard unit != option.rawValue else { return }
                         unit = option.rawValue
                         // A custom jump of 2.5 kg makes no sense in pounds: back to "by equipment".
                         step = 0
                         WidgetCenter.shared.reloadAllTimelines()
+                    } label: {
+                        Text("\(option.name) (\(option.label))")
+                            .font(Typo.body(14, .semibold))
+                            .foregroundStyle(selected ? Theme.ink : Theme.ink2)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
+                            .contentShape(Rectangle().inset(by: -2))
                     }
-                    .font(Typo.body(14, .semibold))
-                    .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
                     .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -86,15 +89,18 @@ struct ReminderSettingsSection: View {
                     HStack(spacing: 6) {
                         ForEach(weekdays, id: \.day) { weekday in
                             let selected = days.contains(weekday.day)
-                            Button(weekday.name) {
+                            Button {
                                 var next = days
                                 if selected { next.remove(weekday.day) } else { next.insert(weekday.day) }
                                 daysRaw = WorkoutReminders.encode(next)
+                            } label: {
+                                Text(weekday.name)
+                                    .font(Typo.body(14, .bold))
+                                    .foregroundStyle(selected ? Theme.accentInk : Theme.ink2)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .background(selected ? Theme.accent : Theme.fill, in: .circle)
+                                    .contentShape(.rect)
                             }
-                            .font(Typo.body(14, .bold))
-                            .foregroundStyle(selected ? Theme.accentInk : Theme.ink2)
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .background(selected ? Theme.accent : Theme.fill, in: .circle)
                             .buttonStyle(.plain)
                             .accessibilityLabel(Calendar.current.weekdaySymbols[weekday.day - 1])
                             .accessibilityAddTraits(selected ? .isSelected : [])

@@ -91,6 +91,8 @@ struct FoodCard: View {
                     }
                     .font(Typo.body(12, .medium))
                     .foregroundStyle(Theme.ink2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").accessibilityHidden(true)
@@ -165,6 +167,8 @@ struct FoodDiaryView: View {
                             .font(Typo.body(15, .semibold))
                         Spacer()
                         Text("Fibre, sugar, salt and more")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .font(Typo.body(12.5))
                             .foregroundStyle(Theme.ink3)
                         Image(systemName: "chevron.right").accessibilityHidden(true)
@@ -243,21 +247,33 @@ private struct DayPicker: View {
 
     var body: some View {
         HStack {
-            Button("Previous day", systemImage: "chevron.left") { day = day.adding(days: -1) }
-                .labelStyle(.iconOnly)
-                .frame(width: 44, height: 44)
+            Button {
+                day = day.adding(days: -1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Previous day")
             Spacer()
             Button {
                 day = DayKey(.now)
             } label: {
                 Text(Fmt.day(day)).display(26)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityHint("Jumps back to today")
             Spacer()
-            Button("Next day", systemImage: "chevron.right") { day = day.adding(days: 1) }
-                .labelStyle(.iconOnly)
-                .frame(width: 44, height: 44)
+            Button {
+                day = day.adding(days: 1)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Next day")
                 .disabled(day >= DayKey(.now))
         }
         .font(.system(size: 17, weight: .semibold))
@@ -423,7 +439,7 @@ struct WaterCard: View {
                         Image(systemName: filled ? "drop.fill" : (index == glasses ? "plus" : "drop"))
                             .font(.system(size: filled ? 20 : 17, weight: .semibold))
                             .foregroundStyle(filled ? Color.blue : Theme.ink3)
-                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .background(filled ? Color.blue.opacity(0.12) : Theme.paper, in: .rect(cornerRadius: 10))
                     }
                     .buttonStyle(.plain)
@@ -494,11 +510,14 @@ struct MealSection: View {
                         .foregroundStyle(Theme.accentInk)
                         .frame(width: 34, height: 34)
                         .background(Theme.accent, in: .circle)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 } primaryAction: {
                     onAdd()
                 }
                 .padding(.leading, 6)
                 .accessibilityLabel("Add to \(meal.label)")
+                .accessibilityHint("Touch and hold for more options")
                 .alert("Save as meal", isPresented: $naming) {
                     TextField("Name, e.g. Usual breakfast", text: $mealName)
                     Button("Save") { _ = food.saveMeal(named: mealName, from: meal, on: day) }
@@ -536,7 +555,8 @@ struct EntryRow: View {
                 Text(entry.food.name)
                     .font(Typo.body(15, .medium))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
                 Text(Self.amount(entry))
                     .font(Typo.body(12.5))
                     .foregroundStyle(Theme.ink3)
@@ -635,6 +655,7 @@ struct WeightCard: View {
                 Button("Log weight", systemImage: "plus", action: onLog)
                     .font(Typo.body(13, .semibold))
                     .labelStyle(.titleAndIcon)
+                    .contentShape(Rectangle().inset(by: -14))
             }
 
             if let last = points.last {
@@ -687,6 +708,7 @@ struct WeightCard: View {
                 } else if food.profile?.goal != .maintain {
                     Button("Set a goal weight", action: onSetGoal)
                         .font(Typo.body(13, .semibold))
+                        .contentShape(Rectangle().inset(by: -14))
                 }
             } else {
                 Text("Log your weight, or connect Apple Health, to see your progress towards your goal.")
@@ -723,24 +745,34 @@ struct LogWeightSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .lastTextBaseline, spacing: 8) {
-                    NumberField(value: $kg, placeholder: "0", decimal: true)
-                        .frame(width: 140)
-                    Text("kg").eyebrow(13)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .lastTextBaseline, spacing: 8) {
+                        NumberField(value: $kg, placeholder: "0", decimal: true)
+                            .frame(width: 140)
+                            .accessibilityLabel("Weight in kilograms")
+                        Text("kg").eyebrow(13)
+                    }
+                    if let kg, kg < 25 || kg > 350 {
+                        Text("Enter a weight between 25 and 350 kg.")
+                            .font(Typo.body(13))
+                            .foregroundStyle(Theme.danger)
+                    }
+                    Text(health.isConnected ? "Saved here and to Apple Health." : "Connect Apple Health in Settings to use weights from a smart scale.")
+                        .font(Typo.body(13))
+                        .foregroundStyle(Theme.ink3)
+                    Button("Save") {
+                        if let kg, kg >= 25, kg <= 350 { food.logWeight(kg, on: food.today) }
+                        dismiss()
+                    }
+                    .buttonStyle(.bigPrimary)
+                    .disabled((kg ?? 0) < 25 || (kg ?? 0) > 350)
                 }
-                Text(health.isConnected ? "Saved here and to Apple Health." : "Connect Apple Health in Settings to use weights from a smart scale.")
-                    .font(Typo.body(13))
-                    .foregroundStyle(Theme.ink3)
-                Button("Save") {
-                    if let kg, kg >= 25, kg <= 350 { food.logWeight(kg, on: food.today) }
-                    dismiss()
-                }
-                .buttonStyle(.bigPrimary)
-                .disabled((kg ?? 0) < 25 || (kg ?? 0) > 350)
-                Spacer()
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(16)
+            .scrollDismissesKeyboard(.interactively)
+            .keyboardDoneButton()
             .screenBackground()
             .navigationTitle("Log weight")
             .navigationBarTitleDisplayMode(.inline)
@@ -751,6 +783,20 @@ struct LogWeightSheet: View {
             }
             .onAppear { kg = food.weights.last?.kg }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+    }
+}
+
+extension View {
+    /// A "Done" button above the keyboard; number pads have no return key.
+    func keyboardDoneButton() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
     }
 }

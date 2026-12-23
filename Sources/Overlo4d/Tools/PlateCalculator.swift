@@ -1,6 +1,7 @@
 import SwiftUI
 import Overlo4dCore
 import Overlo4dKit
+import UIKit
 
 /// Which plates to load on each side of the bar for a target weight.
 struct PlateCalculatorSheet: View {
@@ -45,12 +46,17 @@ struct PlateCalculatorSheet: View {
                         HStack(spacing: 8) {
                             ForEach(bars, id: \.self) { weight in
                                 let selected = bar == weight
-                                Button("\(Fmt.weight(weight)) \(unit.label)") { bar = weight }
-                                    .font(Typo.body(14, .semibold))
-                                    .foregroundStyle(selected ? Theme.paper : Theme.ink)
-                                    .frame(maxWidth: .infinity, minHeight: 40)
-                                    .background(selected ? Theme.ink : .clear, in: .capsule)
-                                    .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line2, lineWidth: 1))
+                                Button { bar = weight } label: {
+                                    Text("\(Fmt.weight(weight)) \(unit.label)")
+                                        .font(Typo.body(14, .semibold))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
+                                        .foregroundStyle(selected ? Theme.paper : Theme.ink)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .background(selected ? Theme.ink : .clear, in: .capsule)
+                                        .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line2, lineWidth: 1))
+                                        .contentShape(.rect)
+                                }
                                     .buttonStyle(.plain)
                                     .accessibilityAddTraits(selected ? .isSelected : [])
                             }
@@ -102,6 +108,13 @@ struct PlateCalculatorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    KeyboardStepperBar()
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
             }
         }

@@ -30,6 +30,7 @@ struct CheckInFields: View {
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? .clear : Theme.line, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .sensoryFeedback(.selection, trigger: selected)
                     }
                 }
@@ -45,17 +46,18 @@ struct CheckInFields: View {
                             toggle(tag, selected: selected, isAuto: isAuto)
                         } label: {
                             HStack(spacing: 5) {
-                                if isAuto { Image(systemName: "sparkles").font(.system(size: 11, weight: .bold)) }
+                                if isAuto { Image(systemName: "sparkles").font(.system(size: 11, weight: .bold)).accessibilityHidden(true) }
                                 Text(tag)
                             }
+                            .font(Typo.body(13.5, .semibold))
+                            .foregroundStyle(selected ? Theme.accentInk : Theme.ink2)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .background(selected ? Theme.accent : Theme.card, in: .capsule)
+                            .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line, lineWidth: 1))
                         }
-                        .font(Typo.body(13.5, .semibold))
-                        .foregroundStyle(selected ? Theme.accentInk : Theme.ink2)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .background(selected ? Theme.accent : Theme.card, in: .capsule)
-                        .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line, lineWidth: 1))
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
                 Text("Tags let the app work out what helps you sleep. Ones with \(Image(systemName: "sparkles")) are filled in from your workouts and food diary, and \"\(SleepStore.windDownTag)\" is added when you tick off the whole wind-down routine.")
@@ -236,6 +238,8 @@ struct NightSheet: View {
                 }
             }
             .onAppear { checkIn = sleep.checkIn(for: night.day) }
+            // Only Done saves, so a swipe mustn't throw away what was tapped.
+            .interactiveDismissDisabled(checkIn != sleep.checkIn(for: night.day))
         }
         .presentationDetents([.large])
     }
@@ -332,25 +336,39 @@ struct SleepSettingsSheet: View {
                                 HStack {
                                     Text(step.title).font(Typo.body(15))
                                     Spacer()
-                                    Button("Remove", systemImage: "minus.circle.fill") { sleep.deleteStep(step) }
-                                        .labelStyle(.iconOnly)
-                                        .foregroundStyle(Theme.danger)
-                                        .buttonStyle(.plain)
+                                    Button {
+                                        sleep.deleteStep(step)
+                                    } label: {
+                                        Image(systemName: "minus.circle.fill")
+                                            .frame(width: 44, height: 44)
+                                            .contentShape(.rect)
+                                    }
+                                    .foregroundStyle(Theme.danger)
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Remove \(step.title)")
                                 }
-                                .padding(14)
+                                .padding(.leading, 14)
+                                .padding(.trailing, 4)
+                                .padding(.vertical, 2)
                                 Rectangle().fill(Theme.line).frame(height: 1)
                             }
                             HStack {
                                 TextField("Add a step", text: $newStep)
                                     .font(Typo.body(15))
                                     .onSubmit(addStep)
-                                Button("Add", systemImage: "plus.circle.fill", action: addStep)
-                                    .labelStyle(.iconOnly)
-                                    .foregroundStyle(Theme.accent)
-                                    .buttonStyle(.plain)
-                                    .disabled(newStep.trimmingCharacters(in: .whitespaces).isEmpty)
+                                Button(action: addStep) {
+                                    Image(systemName: "plus.circle.fill")
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(.rect)
+                                }
+                                .foregroundStyle(Theme.accent)
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Add step")
+                                .disabled(newStep.trimmingCharacters(in: .whitespaces).isEmpty)
                             }
-                            .padding(14)
+                            .padding(.leading, 14)
+                            .padding(.trailing, 4)
+                            .padding(.vertical, 2)
                         }
                         .card(padding: 0, cornerRadius: 18)
                     }
@@ -373,6 +391,7 @@ struct SleepSettingsSheet: View {
                 .padding(16)
             }
             .screenBackground()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Sleep settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

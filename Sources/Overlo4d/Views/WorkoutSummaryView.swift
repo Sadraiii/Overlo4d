@@ -87,6 +87,7 @@ struct WorkoutSummaryView: View {
                                         .foregroundStyle(Theme.accentInk)
                                         .frame(width: 36, height: 36)
                                         .background(Theme.accent, in: .circle)
+                                        .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("\(milestone.kind.title): \(milestone.reached.map(milestone.kind.format) ?? "")")
                                             .font(Typo.body(15, .semibold))
@@ -119,7 +120,7 @@ struct WorkoutSummaryView: View {
                                 if index > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
                                 HStack(alignment: .firstTextBaseline) {
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(record.exercise?.name ?? "Exercise").display(20).lineLimit(1)
+                                        Text(record.exercise?.name ?? "Exercise").display(20).lineLimit(2)
                                         Text(record.kinds.map(\.label).joined(separator: ", "))
                                             .font(Typo.body(12.5))
                                             .foregroundStyle(Theme.hot)
@@ -131,6 +132,7 @@ struct WorkoutSummaryView: View {
                                 }
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
+                                .accessibilityElement(children: .combine)
                             }
                         }
                         .card(padding: 0, cornerRadius: 18)

@@ -181,6 +181,11 @@ struct FoodGoalsSheet: View {
                         .font(Typo.body(16))
                     if usesCustom {
                         LabeledNumber(label: "Calories", unit: "kcal", value: $customKcal, placeholder: "\(Int(draft.dailyKcal))")
+                        if let customKcal, customKcal < 800 {
+                            Text("Enter at least 800 kcal, or the calculated goal is used.")
+                                .font(Typo.body(12.5))
+                                .foregroundStyle(Theme.danger)
+                        }
                     }
                     Toggle("Add exercise calories", isOn: $countsExercise)
                         .font(Typo.body(16))
@@ -212,6 +217,8 @@ struct FoodGoalsSheet: View {
                                 .foregroundStyle(Theme.good)
                             Spacer()
                             Button("Remove", role: .destructive) { store.setKey("", account: FoodKeys.spoonacularAccount) }
+                                .buttonStyle(.borderless)
+                                .contentShape(Rectangle().inset(by: -12))
                         }
                         .font(Typo.body(15))
                     } else {
@@ -234,6 +241,7 @@ struct FoodGoalsSheet: View {
             }
             .screenBackground()
             .scrollDismissesKeyboard(.interactively)
+            .keyboardDoneButton()
             .navigationTitle("Food goals")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -328,8 +336,11 @@ private struct KeyField: View {
                 if isSet {
                     Button("Remove", role: .destructive) { onSave("") }
                         .font(Typo.body(14))
+                        .buttonStyle(.borderless)
+                        .contentShape(Rectangle().inset(by: -12))
                 } else {
                     Link("Get one", destination: link).font(Typo.body(14, .semibold))
+                        .contentShape(Rectangle().inset(by: -12))
                 }
             }
             if !isSet {

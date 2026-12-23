@@ -107,6 +107,8 @@ struct RecoveryView: View {
                             legend(Theme.hot.mix(with: Theme.card, by: 0.5), "Recovering")
                             legend(Theme.good.mix(with: Theme.card, by: 0.35), "Ready")
                         }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     }
                     .card()
 

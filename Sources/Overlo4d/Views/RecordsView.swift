@@ -39,11 +39,23 @@ struct RecordsView: View {
                 }
 
                 if entries.isEmpty {
-                    ContentUnavailableView(
-                        "No records yet",
-                        systemImage: "trophy",
-                        description: Text("Finish a workout and your bests show up here.")
-                    )
+                    Group {
+                        if !search.isEmpty {
+                            ContentUnavailableView.search(text: search)
+                        } else if let muscle {
+                            ContentUnavailableView(
+                                "No \(muscle.label.lowercased()) records",
+                                systemImage: "trophy",
+                                description: Text("Tap All to see your other records.")
+                            )
+                        } else {
+                            ContentUnavailableView(
+                                "No records yet",
+                                systemImage: "trophy",
+                                description: Text("Finish a workout and your bests show up here.")
+                            )
+                        }
+                    }
                     .padding(.top, 40)
                 }
 
@@ -53,7 +65,7 @@ struct RecordsView: View {
                             HStack(spacing: 12) {
                                 ExerciseBadge(exercise: entry.exercise, size: 38)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(entry.exercise.name).display(20).lineLimit(1)
+                                    Text(entry.exercise.name).display(20).lineLimit(2)
                                     Text("Last record \(entry.latest.formatted(.dateTime.day().month().year()))")
                                         .font(Typo.body(12.5))
                                         .foregroundStyle(Theme.ink3)
@@ -94,14 +106,20 @@ struct RecordsView: View {
     }
 
     private func chip(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(title) { withAnimation(.snappy) { action() } }
-            .font(Typo.body(13, .semibold))
-            .foregroundStyle(isOn ? Theme.paper : Theme.ink2)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 34)
-            .background(isOn ? Theme.ink : .clear, in: .capsule)
-            .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line2, lineWidth: 1))
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isOn ? .isSelected : [])
+        Button {
+            withAnimation(.snappy) { action() }
+        } label: {
+            Text(title)
+                .font(Typo.body(13, .semibold))
+                .foregroundStyle(isOn ? Theme.paper : Theme.ink2)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 34)
+                .background(isOn ? Theme.ink : .clear, in: .capsule)
+                .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line2, lineWidth: 1))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

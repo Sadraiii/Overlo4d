@@ -31,10 +31,17 @@ struct DeloadCard: View {
                 .font(Typo.body(13.5))
                 .foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("End deload now") { withAnimation(.snappy) { gym.endDeload() } }
-                .font(Typo.body(13.5, .bold))
-                .foregroundStyle(Theme.ink2)
-                .buttonStyle(.plain)
+            Button {
+                withAnimation(.snappy) { gym.endDeload() }
+            } label: {
+                Text("End deload now")
+                    .font(Typo.body(13.5, .bold))
+                    .foregroundStyle(Theme.ink2)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 14, cornerRadius: 20)

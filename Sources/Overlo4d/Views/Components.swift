@@ -74,6 +74,8 @@ struct OOButtonStyle: ButtonStyle {
             .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: 1))
             // A "done" button is often disabled on purpose (Saved, Copied) and stays fully visible.
             .opacity(isEnabled || kind == .done ? 1 : 0.45)
+            // Short buttons still take touches over 44 pt.
+            .contentShape(.interaction, Rectangle().inset(by: min(0, (height - 44) / 2)))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(Motion.tap, value: configuration.isPressed)
             .animation(Motion.standard, value: isEnabled)
@@ -340,7 +342,10 @@ struct FilterMenu<Value: Hashable & Identifiable>: View {
             .background(isOn ? Theme.ink : Theme.card, in: .capsule)
             .shadow(color: isOn ? .clear : Theme.shadow, radius: 6, y: 2)
             .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line2, lineWidth: 1))
+            .contentShape(.interaction, Rectangle().inset(by: -5))
         }
+        .accessibilityLabel(title)
+        .accessibilityValue(selection.map(label) ?? "All")
     }
 }
 

@@ -25,6 +25,7 @@ struct CoachConnectorSettingsSection: View {
     @State private var address = ""
     @State private var connecting = false
     @State private var copied = false
+    @State private var confirmingDisconnect = false
 
     private var toolbox: CoachToolbox {
         CoachToolbox(gym: gym, sleep: sleep, food: food, body: bodyStore, programs: programs)
@@ -40,8 +41,14 @@ struct CoachConnectorSettingsSection: View {
                             .font(Typo.body(15, .semibold))
                             .lineLimit(1)
                         Spacer()
-                        Button("Disconnect", role: .destructive) { cloud.disconnect() }
+                        Button("Disconnect", role: .destructive) { confirmingDisconnect = true }
                             .font(Typo.body(14, .semibold))
+                            .contentShape(Rectangle().inset(by: -12))
+                            .confirmationDialog("Disconnect the coach server?", isPresented: $confirmingDisconnect, titleVisibility: .visible) {
+                                Button("Disconnect", role: .destructive) { cloud.disconnect() }
+                            } message: {
+                                Text("Copy the connector address first if you want to connect again.")
+                            }
                     }
                     .padding(14)
                     Rectangle().fill(Theme.line).frame(height: 1)
@@ -219,6 +226,7 @@ struct CoachInboxSection: View {
                 Button("Dismiss") { cloud.dismiss(item) }
                     .font(Typo.body(14, .semibold))
                     .foregroundStyle(Theme.ink2)
+                    .contentShape(Rectangle().inset(by: -10))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

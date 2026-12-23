@@ -8,6 +8,8 @@ struct BarcodeScannerSheet: View {
     let onScan: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var typed = ""
     @State private var scanned = false
     /// Changes once the camera question is answered, so `canScan` is read again.
@@ -21,7 +23,9 @@ struct BarcodeScannerSheet: View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
-                if canScan {
+                if access == .notDetermined {
+                    EmptyView()
+                } else if canScan {
                     BarcodeScannerView { code in
                         guard !scanned else { return }
                         scanned = true
@@ -35,12 +39,20 @@ struct BarcodeScannerSheet: View {
                 } else if cameraAnswered || AVCaptureDevice.authorizationStatus(for: .video) != .notDetermined {
                     VStack(spacing: 10) {
                         Image(systemName: "camera.fill").font(.system(size: 32))
-                        Text("Camera not available")
+                        Text(access == .denied ? "Camera access is off" : "Camera not available")
                             .font(Typo.body(16, .semibold))
-                        Text("Allow camera access in Settings › Overlo4d, or type the number under the barcode.")
+                        Text(access == .denied
+                             ? "Allow camera access for Overlo4d in Settings, or type the number under the barcode."
+                             : "Type the number under the barcode instead.")
                             .font(Typo.body(14))
                             .multilineTextAlignment(.center)
                             .opacity(0.7)
+                        if access == .denied {
+                            Button("Open Settings") {
+                                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            }
+                            .buttonStyle(.smallPrimary)
+                        }
                     }
                     .foregroundStyle(.white)
                     .padding(32)
@@ -67,6 +79,12 @@ struct BarcodeScannerSheet: View {
                 }
                 .padding(16)
                 .background(.ultraThinMaterial)
+            }
+            .keyboardDoneButton()
+            .task {
+                guard access == .notDetermined else { return }
+                _ = await AVCaptureDevice.requestAccess(for: .video)
+                access = AVCaptureDevice.authorizationStatus(for: .video)
             }
             .navigationTitle("Scan barcode")
             .navigationBarTitleDisplayMode(.inline)

@@ -30,7 +30,7 @@ extension MilestoneKind {
         let number = { (v: Double) in v.formatted(.number.precision(.fractionLength(0...1))) }
         return switch self {
         case .workouts, .records, .sets: value.rounded(.down).formatted(.number.precision(.fractionLength(0)))
-        case .volume: value >= 1000 ? "\(number(value / 1000)) t" : "\(Int(value)) kg"
+        case .volume: Units.weight != .kg ? Fmt.volume(value) : value >= 1000 ? "\(number(value / 1000)) t" : "\(Int(value)) kg"
         case .hours: "\(number(value)) h"
         case .streak: "\(Int(value)) wk"
         }
@@ -168,6 +168,8 @@ struct ConsistencyCard: View {
                 }
                 .accessibilityHidden(true)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
         }
         .card(padding: 14, cornerRadius: 20)
     }

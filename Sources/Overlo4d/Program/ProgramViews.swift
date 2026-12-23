@@ -11,7 +11,13 @@ struct ProgramsSection: View {
     var body: some View {
         VStack(spacing: 10) {
             SectionHead("Programs") {
-                Button("New", systemImage: "plus", action: onNew)
+                Button(action: onNew) {
+                    Label("New", systemImage: "plus")
+                        .padding(14)
+                        .contentShape(.rect)
+                        .padding(-14)
+                }
+                .accessibilityLabel("New program")
             }
             if store.programs.isEmpty {
                 Button(action: onNew) {
@@ -81,6 +87,7 @@ struct ProgramCard: View {
                     }
                     .buttonStyle(.smallPrimary)
                     .disabled(gym.activeWorkout != nil)
+                    .accessibilityLabel("Start \(program.days[next.day].name)")
                 }
             }
         }
@@ -169,7 +176,7 @@ struct ProgramDetailView: View {
                                 } label: {
                                     Text("\(index + 1)")
                                         .font(Typo.body(15, .semibold))
-                                        .frame(width: 40, height: 40)
+                                        .frame(width: 44, height: 44)
                                         .foregroundStyle(index == shown ? Theme.accentInk : (done ? Theme.good : Theme.ink))
                                         .background(index == shown ? Theme.accent : (done ? Theme.goodSoft : Theme.card), in: .circle)
                                         .overlay(Circle().strokeBorder(program.weeks[index].isDeload ? Theme.line2 : .clear, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
@@ -189,6 +196,12 @@ struct ProgramDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(plan.phase).font(Typo.body(16, .semibold))
                         Text(plan.note).font(Typo.body(14)).foregroundStyle(Theme.ink2)
+                    }
+
+                    if gym.activeWorkout != nil {
+                        Text("Finish your current workout to start a day.")
+                            .font(Typo.body(13))
+                            .foregroundStyle(Theme.ink3)
                     }
 
                     ForEach(program.days.indices, id: \.self) { day in
@@ -353,13 +366,14 @@ struct NewProgramSheet: View {
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 80)
+                                .accessibilityLabel("\(lift) one-rep max, \(Fmt.unit)")
                             Text(Fmt.unit).foregroundStyle(Theme.ink3)
                         }
                     }
                 } header: {
                     Text("One-rep maxes")
                 } footer: {
-                    Text("Filled in from your log where possible. Leave a lift empty to skip it\(kind == .coach ? ", or let the coach estimate it" : ""). Weights use 90 % of these.")
+                    Text("Filled in from your log where possible. Leave a lift empty to skip it\(kind == .coach ? ", or let the coach estimate it" : "; enter at least one"). Weights use 90 % of these.")
                 }
                 .cardRow()
 
@@ -372,6 +386,14 @@ struct NewProgramSheet: View {
                     }
                     .cardRow()
                 case .coach:
+                    if !coach.hasKey {
+                        Section {
+                            CoachKeyPrompt()
+                                .buttonStyle(.borderless)
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                    }
                     Section {
                         Stepper("\(coachWeeks) weeks", value: $coachWeeks, in: 4...16)
                         Stepper("\(days) days a week", value: $days, in: 2...6)
@@ -391,6 +413,7 @@ struct NewProgramSheet: View {
                 }
             }
             .screenBackground()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("New program")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

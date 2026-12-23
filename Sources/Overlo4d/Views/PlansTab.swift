@@ -84,6 +84,8 @@ struct PlansTab: View {
                 Button("Delete", role: .destructive) {
                     if let deletingPlan { gym.deletePlan(deletingPlan) }
                 }
+            } message: {
+                Text("Workouts you logged from it stay in History.")
             }
         }
     }
@@ -142,7 +144,7 @@ struct PlanCard: View {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.ink3)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
                         .accessibilityLabel("More for \(plan.name)")
                 }
@@ -172,6 +174,12 @@ struct PlanEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var plan: Plan
     @State private var showingPicker = false
+    @State private var discarding = false
+
+    private var hasChanges: Bool {
+        if let saved = gym.plans.first(where: { $0.id == plan.id }) { return saved != plan }
+        return !plan.name.isEmpty || !plan.exercises.isEmpty
+    }
 
     var body: some View {
         NavigationStack {
@@ -205,6 +213,10 @@ struct PlanEditor: View {
 
                 Section {
                     AddExerciseButton { showingPicker = true }
+                } footer: {
+                    if plan.exercises.isEmpty {
+                        Text("Add an exercise to save this plan.")
+                    }
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
@@ -216,7 +228,12 @@ struct PlanEditor: View {
             .navigationDestination(for: ExerciseDef.self) { ExerciseDetailView(exercise: $0) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") {
+                        if hasChanges { discarding = true } else { dismiss() }
+                    }
+                    .confirmationDialog("Discard changes?", isPresented: $discarding, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) { dismiss() }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") {
@@ -239,5 +256,6 @@ struct PlanEditor: View {
                 }
             }
         }
+        .interactiveDismissDisabled(hasChanges)
     }
 }

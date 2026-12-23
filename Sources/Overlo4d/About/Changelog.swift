@@ -20,6 +20,13 @@ struct ChangelogEntry: Identifiable {
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.23", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
+            "Easier to tap: small buttons, tabs, chips and arrows across the app now have larger touch areas.",
+            "Nothing is lost by accident: the app asks before discarding plan or program edits, clearing the coach chat, removing keys, or deleting foods and photos.",
+            "Search and barcode errors have Try again and Cancel, and a denied camera links to Settings.",
+            "Clearer empty screens in History, Progress, Records, Recaps and the exercise picker.",
+            "Better VoiceOver labels on charts and buttons, and long names wrap instead of being cut off.",
+        ]),
         ChangelogEntry(version: "0.22", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
             "Exercise animations: most movements redone, with better positions, benches and machines.",
             "Burpees, cycling, rowing, walking and running now show the whole motion.",

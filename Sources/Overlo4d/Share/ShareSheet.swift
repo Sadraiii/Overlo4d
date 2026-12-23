@@ -150,6 +150,7 @@ struct ShareSheet: View {
                     .scaledToFit()
                     .clipShape(.rect(cornerRadius: format == .story ? 16 : 0))
                     .padding(format == .sticker ? 22 : 0)
+                    .accessibilityLabel("Preview of the image to share")
             } else {
                 ProgressView()
             }
@@ -246,6 +247,7 @@ struct ShareSheet: View {
                             .frame(minHeight: 36)
                             .background(shown ? Theme.ink : .clear, in: .capsule)
                             .overlay(Capsule().strokeBorder(shown ? .clear : Theme.line2, lineWidth: 1))
+                            .contentShape(Rectangle().inset(by: -4))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(part.label)

@@ -20,6 +20,9 @@ struct TrendsSection: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .lastTextBaseline) {
                 Text("Trends").display(25)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 RangePicker(selection: Binding(get: { range }, set: { rangeRaw = $0.rawValue }))
             }
@@ -51,14 +54,18 @@ private struct RangePicker: View {
         HStack(spacing: 2) {
             ForEach(TrendRange.allCases) { range in
                 let selected = selection == range
-                Button(range.label) {
+                Button {
                     withAnimation(.snappy) { selection = range }
+                } label: {
+                    Text(range.label)
+                        .font(Typo.body(12.5, .semibold))
+                        .foregroundStyle(selected ? Theme.ink : Theme.ink2)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .frame(minWidth: 44, minHeight: 38)
+                        .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 9))
+                        .contentShape(.rect)
                 }
-                .font(Typo.body(12.5, .semibold))
-                .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 32)
-                .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 9))
                 .buttonStyle(.plain)
                 .accessibilityLabel(range.phrase)
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -84,7 +91,7 @@ private struct PeriodCard: View {
                 Text(title).display(16)
                 Spacer()
                 if comparison.hasEarlier {
-                    Text("vs the same time before").font(Typo.body(12.5)).foregroundStyle(Theme.ink3)
+                    Text("vs the period before").font(Typo.body(12.5)).foregroundStyle(Theme.ink3)
                 }
             }
             if now.workouts == 0 {
@@ -163,11 +170,11 @@ private struct StrengthTrendsCard: View {
                 Text(gym.name(of: lift.exerciseID))
                     .font(Typo.body(14.5, .semibold))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Text("\(Fmt.weight(Units.weight.fromKg(lift.first).rounded())) → \(Fmt.weight(Units.weight.fromKg(lift.last).rounded())) \(Fmt.unit) · \(lift.points.count) sessions")
                     .font(Typo.body(12.5))
                     .foregroundStyle(Theme.ink3)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             Spacer(minLength: 4)
             Sparkline(points: lift.points)
@@ -273,6 +280,8 @@ private struct MonthsCard: View {
                 BarMark(x: .value("Month", month.month, unit: .month), y: .value("Workouts", month.workouts))
                     .foregroundStyle(Theme.accent)
                     .clipShape(.rect(cornerRadius: 5))
+                    .accessibilityLabel(month.month.formatted(.dateTime.month(.wide).year()))
+                    .accessibilityValue("\(month.workouts) \(month.workouts == 1 ? "workout" : "workouts")")
             }
             .chartXAxis {
                 AxisMarks(values: .stride(by: .month, count: months.count > 6 ? 2 : 1)) {

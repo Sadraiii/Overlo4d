@@ -28,6 +28,8 @@ struct BackupSettingsSection: View {
                         } label: {
                             Image(systemName: "ellipsis.circle").font(.system(size: 18))
                                 .accessibilityLabel("Backup options")
+                                .frame(width: 44, height: 44)
+                                .contentShape(.rect)
                         }
                     }
                     divider
