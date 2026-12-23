@@ -28,14 +28,14 @@ public enum USDAFoods {
     }
 
     static func food(_ item: [String: Any]) -> Food? {
-        guard let id = OpenFoodFacts.number(item["fdcId"]).map({ Int($0) }),
+        guard let id = OpenFoodFacts.number(item["fdcId"]).flatMap(OpenFoodFacts.whole),
               let description = item["description"] as? String,
               let nutrients = item["foodNutrients"] as? [[String: Any]]
         else { return nil }
 
         var values: [Int: (value: Double, unit: String)] = [:]
         for nutrient in nutrients {
-            guard let nutrientID = OpenFoodFacts.number(nutrient["nutrientId"]).map({ Int($0) }),
+            guard let nutrientID = OpenFoodFacts.number(nutrient["nutrientId"]).flatMap(OpenFoodFacts.whole),
                   let value = OpenFoodFacts.number(nutrient["value"])
             else { continue }
             values[nutrientID] = (value, (nutrient["unitName"] as? String ?? "").uppercased())
@@ -188,7 +188,7 @@ public enum Spoonacular {
     }
 
     static func recipe(_ item: [String: Any]) -> Recipe? {
-        guard let id = OpenFoodFacts.number(item["id"]).map({ Int($0) }),
+        guard let id = OpenFoodFacts.number(item["id"]).flatMap(OpenFoodFacts.whole),
               let title = item["title"] as? String,
               let nutrition = item["nutrition"] as? [String: Any],
               let nutrients = nutrition["nutrients"] as? [[String: Any]]
@@ -215,8 +215,8 @@ public enum Spoonacular {
             id: id,
             title: title.trimmingCharacters(in: .whitespaces),
             imageURL: (item["image"] as? String).flatMap(URL.init(string:)),
-            servings: OpenFoodFacts.number(item["servings"]).map { max(Int($0), 1) } ?? 1,
-            minutes: OpenFoodFacts.number(item["readyInMinutes"]).map { Int($0) },
+            servings: OpenFoodFacts.number(item["servings"]).flatMap(OpenFoodFacts.whole).map { max($0, 1) } ?? 1,
+            minutes: OpenFoodFacts.number(item["readyInMinutes"]).flatMap(OpenFoodFacts.whole),
             sourceURL: (item["sourceUrl"] as? String).flatMap(URL.init(string:)),
             perServing: Nutrients(
                 kcal: kcal.rounded(),

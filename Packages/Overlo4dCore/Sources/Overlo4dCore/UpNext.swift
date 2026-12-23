@@ -26,13 +26,16 @@ public enum UpNext {
     }
 
     /// - Parameter recovery: recovery progress 0–1 per muscle; muscles not listed count as rested.
-    public static func pick(candidates: [Candidate], recovery: [String: Double], now: Date) -> Pick? {
+    /// - Parameter calendar: days since a plan was done are calendar days, so last night's plan is "yesterday".
+    public static func pick(candidates: [Candidate], recovery: [String: Double], now: Date, calendar: Calendar = .current) -> Pick? {
         var best: (pick: Pick, score: Double)?
         for candidate in candidates {
             let muscles = Array(Set(candidate.muscles)).sorted()
             let levels = muscles.map { min(1, max(0, recovery[$0] ?? 1)) }
             let readiness = levels.isEmpty ? 1 : levels.reduce(0, +) / Double(levels.count)
-            let days = candidate.lastDone.map { max(0, Int(now.timeIntervalSince($0) / 86_400)) }
+            let days = candidate.lastDone.map { last in
+                max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: last), to: calendar.startOfDay(for: now)).day ?? 0)
+            }
             // A plan never done waits as long as one left for two weeks.
             let waited = Double(min(days ?? 14, 14)) / 14
             let score = readiness * 0.55 + waited * 0.45

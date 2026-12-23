@@ -154,6 +154,11 @@ public enum WorkoutImport {
         number(text).flatMap { $0 > 0 ? $0 : nil }
     }
 
+    /// A whole number of reps or seconds; nil when too big to be real (Int would trap).
+    static func count(_ value: Double) -> Int? {
+        value < 1e9 ? Int(value.rounded()) : nil
+    }
+
     static func date(_ text: String, formats: [String], timeZone: TimeZone) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -234,10 +239,10 @@ public enum WorkoutImport {
         let set = ImportedSet(
             type: type,
             weight: positive(columns.value("weight", in: row)).map(unit.toKg),
-            reps: positive(columns.value("reps", in: row)).map { Int($0.rounded()) },
+            reps: positive(columns.value("reps", in: row)).flatMap(count),
             assistance: nil,
             meters: meters,
-            seconds: positive(columns.value("seconds", in: row)).map { Int($0.rounded()) },
+            seconds: positive(columns.value("seconds", in: row)).flatMap(count),
             rpe: positive(columns.value("rpe", in: row))
         )
         guard set.weight != nil || set.reps != nil || set.meters != nil || set.seconds != nil else { return nil }
@@ -270,10 +275,10 @@ public enum WorkoutImport {
         let set = ImportedSet(
             type: type,
             weight: weight,
-            reps: positive(columns.value("reps", in: row)).map { Int($0.rounded()) },
+            reps: positive(columns.value("reps", in: row)).flatMap(count),
             assistance: nil,
             meters: meters,
-            seconds: positive(columns.value("durationseconds", in: row)).map { Int($0.rounded()) },
+            seconds: positive(columns.value("durationseconds", in: row)).flatMap(count),
             rpe: positive(columns.value("rpe", in: row))
         )
         guard set.weight != nil || set.reps != nil || set.meters != nil || set.seconds != nil else { return nil }
@@ -298,10 +303,10 @@ public enum WorkoutImport {
         let set = ImportedSet(
             type: type,
             weight: positive(columns.value("weightkg", in: row)),
-            reps: positive(columns.value("reps", in: row)).map { Int($0.rounded()) },
+            reps: positive(columns.value("reps", in: row)).flatMap(count),
             assistance: positive(columns.value("assistancekg", in: row)),
             meters: positive(columns.value("distancem", in: row)),
-            seconds: positive(columns.value("times", in: row)).map { Int($0.rounded()) },
+            seconds: positive(columns.value("times", in: row)).flatMap(count),
             rpe: nil
         )
         guard set.weight != nil || set.reps != nil || set.meters != nil || set.seconds != nil || set.assistance != nil else { return nil }

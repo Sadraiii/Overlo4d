@@ -49,16 +49,16 @@ public enum AppLink: Equatable, Sendable {
         switch host {
         case "reps":
             guard let add = value("add", "count") else { return .reps }
-            guard let count = number(add).map({ Int($0.rounded()) }), (1...1000).contains(count) else { return nil }
+            guard let count = number(add).flatMap(whole), (1...1000).contains(count) else { return nil }
             let exercise = value("exercise", "name")
             return .addReps(count: count, exercise: (exercise ?? "").isEmpty ? nil : exercise)
         case "water":
             if let ml = value("ml").flatMap(number) {
-                let glasses = Int((ml / Double(Water.glassMl)).rounded())
-                return (1...20).contains(glasses) ? .water(glasses: glasses) : nil
+                guard let glasses = whole(ml / Double(Water.glassMl)), (1...20).contains(glasses) else { return nil }
+                return .water(glasses: glasses)
             }
             guard let text = value("glasses", "add", "count") else { return .water(glasses: 1) }
-            guard let glasses = number(text).map({ Int($0.rounded()) }), (1...20).contains(glasses) else { return nil }
+            guard let glasses = number(text).flatMap(whole), (1...20).contains(glasses) else { return nil }
             return .water(glasses: glasses)
         case "weight":
             let kg = value("kg").flatMap(number) ?? value("lb", "lbs").flatMap(number).map { $0 * 0.45359237 }
@@ -66,7 +66,7 @@ public enum AppLink: Equatable, Sendable {
             return .weight(kg: (kg * 10).rounded() / 10)
         case "rest":
             guard let text = value("seconds", "s") else { return .rest(seconds: nil) }
-            guard let seconds = number(text).map({ Int($0.rounded()) }) else { return nil }
+            guard let seconds = number(text).flatMap(whole) else { return nil }
             return .rest(seconds: min(max(seconds, restRange.lowerBound), restRange.upperBound))
         case "food": return .food
         case "train": return .train
@@ -88,6 +88,11 @@ public enum AppLink: Equatable, Sendable {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
         guard let value = Double(cleaned), value.isFinite else { return nil }
         return value
+    }
+
+    /// The nearest whole number, or nil when it is too big to be a real count (Int would trap).
+    static func whole(_ value: Double) -> Int? {
+        abs(value) < 1e9 ? Int(value.rounded()) : nil
     }
 
     private static func link(_ host: String, _ items: [URLQueryItem] = []) -> URL? {

@@ -53,7 +53,7 @@ public enum JSONValue: Codable, Sendable, Equatable, Hashable {
     }
 
     public var int: Int? {
-        if case .number(let value) = self, value.isFinite { Int(value.rounded()) } else { nil }
+        if case .number(let value) = self, abs(value) < 1e15 { Int(value.rounded()) } else { nil }
     }
 
     public var array: [JSONValue]? {

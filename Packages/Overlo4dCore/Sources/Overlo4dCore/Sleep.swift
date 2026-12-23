@@ -131,8 +131,11 @@ public enum SleepAnalysis {
 
     /// The day a night belongs to: the date you wake up on.
     public static func day(for start: Date, calendar: Calendar = .current) -> Date {
-        let shifted = start.addingTimeInterval(TimeInterval(24 - dayBoundaryHour) * 3600)
-        return calendar.startOfDay(for: shifted)
+        // By the clock, not by adding hours: where clocks change at midnight, 6 hours after 18:00 isn't midnight.
+        let today = calendar.startOfDay(for: start)
+        guard calendar.component(.hour, from: start) >= dayBoundaryHour,
+              let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) else { return today }
+        return calendar.startOfDay(for: tomorrow)
     }
 
     /// Groups Health samples into nights, newest first. Overlapping samples from several sources

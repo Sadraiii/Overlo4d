@@ -93,12 +93,19 @@ public enum OpenFoodFacts {
     }
 
     /// Open Food Facts sends numbers as numbers or as strings, depending on the product.
+    /// An id or count from a response, cut to a whole number; nil when too big for Int.
+    static func whole(_ value: Double) -> Int? {
+        abs(value) < 1e15 ? Int(value) : nil
+    }
+
     static func number(_ value: Any?) -> Double? {
-        switch value {
+        // "nan" and "inf" parse as numbers but can't be saved to JSON, so they count as missing.
+        let number: Double? = switch value {
         case let number as NSNumber: number.doubleValue
         case let string as String: Double(string.replacingOccurrences(of: ",", with: "."))
         default: nil
         }
+        return number.flatMap { $0.isFinite ? $0 : nil }
     }
 }
 
