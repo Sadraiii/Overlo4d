@@ -149,7 +149,7 @@ private struct MacroSplitCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(slices) { slice in
                         HStack(spacing: 8) {
-                            Circle().fill(slice.macro.color).frame(width: 8, height: 8)
+                            Circle().fill(slice.macro.color).frame(width: 8, height: 8).accessibilityHidden(true)
                             Text(slice.macro.label).font(Typo.body(14, .medium))
                             Spacer()
                             Text("\(slice.share)%")

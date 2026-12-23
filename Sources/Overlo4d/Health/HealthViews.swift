@@ -32,6 +32,7 @@ struct HealthCard: View {
                     .foregroundStyle(Theme.danger)
                     .frame(width: 42, height: 42)
                     .background(Theme.fill, in: .rect(cornerRadius: 13))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Apple Health").font(Typo.body(15, .semibold))
                     Text("Steps, energy and body weight")

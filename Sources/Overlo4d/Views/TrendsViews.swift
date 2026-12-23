@@ -176,6 +176,8 @@ private struct StrengthTrendsCard: View {
             Text(percent == 0 ? "same" : percent > 0 ? "+\(percent)%" : "−\(-percent)%")
                 .font(Typo.body(13, .bold))
                 .foregroundStyle(percent > 0 ? Theme.good : percent < 0 ? Theme.hot : Theme.ink3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(width: 52, alignment: .trailing)
         }
         .padding(.vertical, 8)

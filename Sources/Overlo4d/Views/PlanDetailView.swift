@@ -162,6 +162,7 @@ struct ExerciseComparison: View {
                     Text("Change").frame(width: 84, alignment: .trailing)
                 }
                 .eyebrow(10)
+                .accessibilityHidden(true)
 
                 ForEach(Array(last.enumerated()), id: \.element.id) { index, set in
                     let previous = before.indices.contains(index) ? before[index] : nil
@@ -170,8 +171,12 @@ struct ExerciseComparison: View {
                         Text("\(index + 1)")
                             .font(Typo.display(16))
                             .foregroundStyle(Theme.ink3)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                             .frame(width: 28, alignment: .leading)
+                            .accessibilityLabel("Set \(index + 1)")
                         Text(previous.map { Fmt.set($0, kind: kind) } ?? "–")
+                            .accessibilityLabel("Before: \(previous.map { Fmt.set($0, kind: kind) } ?? "none")")
                             .font(Typo.body(13))
                             .foregroundStyle(Theme.ink3)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -182,8 +187,11 @@ struct ExerciseComparison: View {
                         Text(change.text)
                             .font(Typo.body(12.5, .semibold))
                             .foregroundStyle(change.color)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                             .frame(width: 84, alignment: .trailing)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }

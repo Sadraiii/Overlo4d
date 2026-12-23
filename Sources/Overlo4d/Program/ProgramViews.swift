@@ -21,6 +21,7 @@ struct ProgramsSection: View {
                             .foregroundStyle(Theme.accent)
                             .frame(width: 42, height: 42)
                             .background(Theme.accentSoft, in: .rect(cornerRadius: 13))
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Get stronger with a program").font(Typo.body(15, .semibold)).foregroundStyle(Theme.ink)
                             Text("Juggernaut 16 weeks, a 4–8 week block, or one the coach writes for you.")
@@ -61,6 +62,9 @@ struct ProgramCard: View {
                     .eyebrow(11)
                     .lineLimit(1)
                 Text(program.name).display(27).lineLimit(2)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Opens the program")
+                    .accessibilityAction { onOpen() }
             }
             ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                 .tint(Theme.accent)
@@ -171,6 +175,9 @@ struct ProgramDetailView: View {
                                         .overlay(Circle().strokeBorder(program.weeks[index].isDeload ? Theme.line2 : .clear, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Week \(index + 1)")
+                                .accessibilityValue([done ? "Done" : "", program.weeks[index].isDeload ? "Deload" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+                                .accessibilityAddTraits(index == shown ? .isSelected : [])
                                 .id(index)
                             }
                         }
@@ -204,6 +211,7 @@ struct ProgramDetailView: View {
                         ForEach(program.rules, id: \.self) { rule in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accent)
+                                    .accessibilityHidden(true)
                                 Text(rule).font(Typo.body(14)).foregroundStyle(Theme.ink2)
                             }
                         }
@@ -470,6 +478,7 @@ struct CoachProgramRow: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Write me a strength program").font(Typo.body(15, .semibold))
                     Text("4–16 weeks with phases, deloads and weights filled in. It shows up in Plans.")
@@ -478,7 +487,7 @@ struct CoachProgramRow: View {
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
+                Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
             }
             .foregroundStyle(Theme.ink)
             .card(padding: 14, cornerRadius: 20)

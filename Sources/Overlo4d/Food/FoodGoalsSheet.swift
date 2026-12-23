@@ -159,11 +159,13 @@ struct FoodGoalsSheet: View {
                                 Spacer()
                                 if profile.macros == preset.split {
                                     Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.accent)
+                                        .accessibilityHidden(true)
                                 }
                             }
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(profile.macros == preset.split ? .isSelected : [])
                     }
                 } header: {
                     Text("Macros").eyebrow(11)

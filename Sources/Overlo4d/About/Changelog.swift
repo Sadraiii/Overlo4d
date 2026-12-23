@@ -290,7 +290,7 @@ struct AboutSection: View {
                     HStack {
                         Text("Changelog").font(Typo.body(15, .semibold))
                         Spacer()
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.ink3)
                     }

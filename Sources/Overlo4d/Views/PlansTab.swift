@@ -106,6 +106,9 @@ struct PlanCard: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(plan.name).display(27).lineLimit(2)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityHint("Opens the plan")
+                        .accessibilityAction { onOpen() }
                     Text(defs.map(\.name).joined(separator: " · "))
                         .font(Typo.body(14))
                         .foregroundStyle(Theme.ink2)
@@ -141,6 +144,7 @@ struct PlanCard: View {
                         .foregroundStyle(Theme.ink3)
                         .frame(width: 36, height: 36)
                         .contentShape(.rect)
+                        .accessibilityLabel("More for \(plan.name)")
                 }
                 Button {
                     gym.startWorkout(from: plan)

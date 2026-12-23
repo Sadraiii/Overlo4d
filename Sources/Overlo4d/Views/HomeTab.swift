@@ -180,7 +180,7 @@ struct WeekCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(active.name).display(32).lineLimit(2)
                     HStack(spacing: 6) {
-                        Image(systemName: "timer")
+                        Image(systemName: "timer").accessibilityHidden(true)
                         Text(active.startedAt, style: .timer).monospacedDigit()
                         Text("· \(active.completedSets.count) sets")
                     }
@@ -218,6 +218,7 @@ struct WeekCard: View {
                     }
                 }
                 .foregroundStyle(Theme.ink)
+                .accessibilityElement(children: .combine)
             }
 
             WeekStrip(days: snapshot.trainedDays(), todayIndex: ActivitySnapshot.weekdayIndex(), size: 34)
@@ -384,7 +385,7 @@ struct RepsCard: View {
                         .padding(.top, 2)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.right").accessibilityHidden(true)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink3)
             }
@@ -393,6 +394,9 @@ struct RepsCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
+        .accessibilityLabel("Reps today")
+        .accessibilityValue("\(model.repsToday) of \(model.dailyGoal)")
+        .accessibilityHint("Opens the rep counter")
     }
 }
 
@@ -450,10 +454,12 @@ struct ToolButton: View {
                     .foregroundStyle(Theme.accent)
                     .frame(width: 38, height: 38)
                     .background(Theme.accentSoft, in: .circle)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(Typo.body(12.5, .semibold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)

@@ -22,6 +22,7 @@ struct SleepCard: View {
                         .foregroundStyle(Theme.accent)
                         .frame(width: 42, height: 42)
                         .background(Theme.accentSoft, in: .rect(cornerRadius: 13))
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Sleep").eyebrow(11)
                         Text(headline(last)).font(Typo.body(15, .semibold)).foregroundStyle(Theme.ink)
@@ -34,7 +35,7 @@ struct SleepCard: View {
                     if let last {
                         ScoreRing(score: sleep.score(last, report: report), size: 42)
                     }
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.ink3)
                 }
@@ -100,8 +101,12 @@ struct ScoreRing: View {
                 .font(Typo.display(size * 0.42))
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, size / 9)
         }
         .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Sleep score \(score) out of 100")
     }
 
@@ -314,11 +319,11 @@ struct LastNightCard: View {
                             .foregroundStyle(Theme.ink2)
                             .lineLimit(1)
                     } else {
-                        Image(systemName: "face.smiling").foregroundStyle(Theme.accent)
+                        Image(systemName: "face.smiling").foregroundStyle(Theme.accent).accessibilityHidden(true)
                         Text("How did you sleep?").font(Typo.body(15, .semibold))
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
+                    Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
                 }
                 .foregroundStyle(Theme.ink)
                 .contentShape(.rect)
@@ -428,8 +433,11 @@ struct StageStat: View {
                 Text(stage.label).eyebrow(10)
             }
             Text(Fmt.sleep(seconds)).font(Typo.display(19)).monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -444,6 +452,7 @@ struct QualityDots: View {
                     .frame(width: 8, height: 8)
             }
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Felt \(quality) out of 5")
     }
 }
@@ -521,6 +530,7 @@ struct ReadinessRow: View {
                 .foregroundStyle(readiness.tint)
                 .frame(width: 36, height: 36)
                 .background(readiness.tint.opacity(0.14), in: .rect(cornerRadius: 11))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Training today").eyebrow(10.5)
                 Text(readiness.short).font(Typo.body(15, .semibold))
@@ -564,6 +574,7 @@ struct TonightCard: View {
                             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 20))
                                 .foregroundStyle(done ? Theme.good : Theme.line2)
+                                .accessibilityHidden(true)
                             Text(step.title)
                                 .font(Typo.body(14.5, .medium))
                                 .foregroundStyle(done ? Theme.ink3 : Theme.ink)
@@ -575,6 +586,7 @@ struct TonightCard: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityValue(done ? "Done" : "Not done")
                     .sensoryFeedback(.selection, trigger: done)
                 }
             }
@@ -588,6 +600,7 @@ struct TonightCard: View {
             Text(SleepStore.clock(minutes)).font(Typo.display(24)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -683,6 +696,7 @@ struct SleepFlagRow: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(flag.severity == 2 ? Theme.hot : Theme.ink2)
                 .frame(width: 22, height: 22)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(flag.title(goal: sleep.goal)).font(Typo.body(15, .semibold)).foregroundStyle(Theme.ink)
                 Text(flag.detail(bedtime: SleepStore.clock(sleep.bedtimeMinutes))).font(Typo.body(13)).foregroundStyle(Theme.ink2)
@@ -712,6 +726,7 @@ struct TagEffectsCard: View {
                         Image(systemName: better ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
                             .font(.system(size: 20))
                             .foregroundStyle(better ? Theme.good : Theme.hot)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(effect.tag).font(Typo.body(15, .semibold))
                             Text(Self.text(effect))
@@ -722,7 +737,9 @@ struct TagEffectsCard: View {
                         Text("\(better ? "+" : "−")\(Int(abs(effect.scoreChange).rounded()))")
                             .font(Typo.display(22))
                             .foregroundStyle(better ? Theme.good : Theme.hot)
+                            .accessibilityLabel("\(better ? "plus" : "minus") \(Int(abs(effect.scoreChange).rounded())) points")
                     }
+                    .accessibilityElement(children: .combine)
                 }
                 Text("Score points compared with nights without the tag.")
                     .font(Typo.body(12))
@@ -759,7 +776,10 @@ struct NightRow: View {
                 .font(Typo.body(13, .bold))
                 .monospacedDigit()
                 .foregroundStyle(ScoreRing.color(score))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(width: 34, height: 26)
+                .accessibilityLabel("Score \(score)")
                 .background(ScoreRing.color(score).opacity(0.14), in: .capsule)
         }
         .foregroundStyle(Theme.ink)

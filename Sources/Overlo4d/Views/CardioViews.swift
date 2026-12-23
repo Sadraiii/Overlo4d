@@ -82,6 +82,7 @@ struct CardioLogSheet: View {
                                         Image(systemName: option.symbol)
                                             .font(.system(size: 19, weight: .semibold))
                                             .frame(height: 24)
+                                            .accessibilityHidden(true)
                                         Text(option.label)
                                             .font(Typo.body(11.5, .semibold))
                                             .lineLimit(1)
@@ -94,6 +95,7 @@ struct CardioLogSheet: View {
                                     .contentShape(.rect)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                     }
@@ -136,6 +138,7 @@ struct CardioLogSheet: View {
                                     .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
                                     .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                         .padding(4)
@@ -250,6 +253,7 @@ struct CardioCard: View {
             Image(systemName: session.activity.symbol)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
         }
         .card(padding: 12, cornerRadius: 20)
     }
@@ -334,6 +338,7 @@ struct CardioDetailView: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             } label: {
                 Image(systemName: "ellipsis")
+                    .accessibilityLabel("More")
             }
         }
         .sheet(isPresented: $editing) { CardioLogSheet(editing: session) }

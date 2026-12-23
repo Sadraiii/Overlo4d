@@ -84,6 +84,7 @@ struct Segmented<Value: Hashable & Identifiable & RawRepresentable<String> & Cas
                 .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
                 .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(4)
@@ -146,9 +147,10 @@ struct ProgressOverview: View {
                         .frame(width: 34, height: 34)
                         .foregroundStyle(Theme.accent)
                         .background(Theme.accentSoft, in: .rect(cornerRadius: 10))
+                        .accessibilityHidden(true)
                     Text("Weekly recaps").font(Typo.body(15, .semibold))
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
+                    Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
                 }
                 .foregroundStyle(Theme.ink)
                 .card(padding: 10, cornerRadius: 18)

@@ -59,7 +59,7 @@ struct RecordsView: View {
                                         .foregroundStyle(Theme.ink3)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
+                                Image(systemName: "chevron.right").accessibilityHidden(true)
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Theme.ink3)
                             }
@@ -102,5 +102,6 @@ struct RecordsView: View {
             .background(isOn ? Theme.ink : .clear, in: .capsule)
             .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line2, lineWidth: 1))
             .buttonStyle(.plain)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

@@ -201,6 +201,7 @@ struct CoachInboxSection: View {
             HStack(spacing: 8) {
                 Image(systemName: item.kind == .program ? "calendar.badge.plus" : "list.bullet.clipboard")
                     .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
                 Text(item.title).font(Typo.body(15, .semibold))
                 Spacer(minLength: 0)
                 if let date = item.date {

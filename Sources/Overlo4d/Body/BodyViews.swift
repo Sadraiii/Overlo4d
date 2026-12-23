@@ -24,6 +24,7 @@ struct BodyCard: View {
                     .foregroundStyle(Theme.accent)
                     .frame(width: 42, height: 42)
                     .background(Theme.accentSoft, in: .rect(cornerRadius: 13))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Body").eyebrow(11)
                     Text(latest.map { "\($0.measure.name) \(BodyFormat.value($0.value, $0.measure.unit))" } ?? "Measurements and photos")
@@ -41,8 +42,9 @@ struct BodyCard: View {
                         .scaledToFill()
                         .frame(width: 36, height: 46)
                         .clipShape(.rect(cornerRadius: 8))
+                        .accessibilityHidden(true)
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.right").accessibilityHidden(true)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink3)
             }
@@ -257,6 +259,7 @@ struct MeasureTile: View {
         .padding(10)
         .background(Theme.fill, in: .rect(cornerRadius: 12))
         .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -273,6 +276,7 @@ struct BodyEntryRow: View {
                     Text(BodyFormat.day(entry.day)).font(Typo.body(14, .semibold)).foregroundStyle(Theme.ink)
                     if entry.fromHealth {
                         Image(systemName: "heart.fill").font(.system(size: 10)).foregroundStyle(Theme.hot)
+                            .accessibilityLabel("From Apple Health")
                     }
                 }
                 Text(values.joined(separator: " · "))
@@ -285,7 +289,7 @@ struct BodyEntryRow: View {
             }
             Spacer(minLength: 0)
             if !entry.fromHealth {
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
+                Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
             }
         }
         .padding(10)
@@ -528,9 +532,11 @@ struct ChooseMeasuresView: View {
                             Spacer()
                             if store.tracked.contains(measure) {
                                 Image(systemName: "checkmark").foregroundStyle(Theme.accent).fontWeight(.semibold)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }
+                    .accessibilityAddTraits(store.tracked.contains(measure) ? .isSelected : [])
                 }
             } footer: {
                 Text("Measurements you've logged before stay in your history either way.")

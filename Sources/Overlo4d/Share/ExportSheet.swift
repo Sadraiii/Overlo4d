@@ -141,6 +141,7 @@ struct ExportSheet: View {
                                 .foregroundStyle(format == option ? Theme.accentInk : Theme.ink)
                                 .frame(width: 40, height: 40)
                                 .background(format == option ? Theme.accent : Theme.line, in: .circle)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(option.title).font(Typo.body(15, .semibold))
                                 Text(option.detail)
@@ -152,12 +153,14 @@ struct ExportSheet: View {
                             Image(systemName: format == option ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 20))
                                 .foregroundStyle(format == option ? Theme.accent : Theme.line2)
+                                .accessibilityHidden(true)
                         }
                         .foregroundStyle(Theme.ink)
                         .padding(14)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(format == option ? .isSelected : [])
                 }
             }
             .card(padding: 0, cornerRadius: 18)
@@ -342,7 +345,7 @@ struct ExportSettingsSection: View {
                             .foregroundStyle(Theme.ink3)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.ink3)
                 }
@@ -366,7 +369,7 @@ struct ExportSettingsSection: View {
                             .foregroundStyle(Theme.ink3)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.ink3)
                 }

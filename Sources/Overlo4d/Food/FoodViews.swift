@@ -93,7 +93,7 @@ struct FoodCard: View {
                     .foregroundStyle(Theme.ink2)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.right").accessibilityHidden(true)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink3)
             }
@@ -102,9 +102,20 @@ struct FoodCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
+        .accessibilityLabel("Food today")
+        .accessibilityValue(Self.spokenSummary(summary))
         .onChange(of: health.today.activeEnergy, initial: true) { _, kcal in
             food.recordExercise(kcal, on: food.today)
         }
+    }
+
+    /// "850 kcal left. Carbs 120 of 250 g, …" for VoiceOver.
+    static func spokenSummary(_ summary: DaySummary) -> String {
+        let kcal = "\(Int(abs(summary.remaining).rounded())) \(summary.remaining < 0 ? "kcal over" : "kcal left")"
+        let macros = Macro.allCases.map {
+            "\($0.label) \(Int($0.value(summary.eaten).rounded())) of \(Int($0.value(summary.goal))) g"
+        }
+        return ([kcal] + macros).joined(separator: ". ")
     }
 }
 
@@ -153,7 +164,7 @@ struct FoodDiaryView: View {
                         Text("Fibre, sugar, salt and more")
                             .font(Typo.body(12.5))
                             .foregroundStyle(Theme.ink3)
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.ink3)
                     }
@@ -232,6 +243,7 @@ private struct DayPicker: View {
                 Text(Fmt.day(day)).display(26)
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Jumps back to today")
             Spacer()
             Button("Next day", systemImage: "chevron.right") { day = day.adding(days: 1) }
                 .labelStyle(.iconOnly)
@@ -255,6 +267,7 @@ private struct GoalPrompt: View {
                     .foregroundStyle(Theme.accent)
                     .frame(width: 42, height: 42)
                     .background(Theme.accentSoft, in: .rect(cornerRadius: 13))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Set your calorie goal").font(Typo.body(15, .semibold))
                     Text("Using 2,000 kcal until you do")
@@ -262,7 +275,7 @@ private struct GoalPrompt: View {
                         .foregroundStyle(Theme.ink3)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.right").accessibilityHidden(true)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.ink3)
             }
@@ -292,10 +305,16 @@ struct FoodSummaryCard: View {
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .foregroundStyle(over ? Theme.danger : Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                         Text(over ? "kcal over" : "kcal left").eyebrow(11)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                     }
+                    .padding(.horizontal, 14)
                 }
                 .frame(width: 150, height: 150)
+                .accessibilityElement(children: .combine)
                 Spacer()
                 SideStat(value: showsExercise ? summary.exercise : 0, label: "Burned", dimmed: !showsExercise)
             }
@@ -325,9 +344,16 @@ struct FoodSummaryCard: View {
                     .font(Typo.display(26))
                     .monospacedDigit()
                     .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                 Text(label).eyebrow(10.5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             .frame(width: 70)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue(dimmed ? "Not counted" : "\(Int(value.rounded())) kcal")
         }
     }
 }
@@ -355,6 +381,9 @@ struct MacroBar: View {
                 .foregroundStyle(Theme.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(macro.label)
+        .accessibilityValue("\(Int(eaten.rounded())) of \(Int(goal)) grams")
     }
 }
 

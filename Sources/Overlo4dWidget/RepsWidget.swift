@@ -116,6 +116,8 @@ struct RepsWidgetView: View {
                 .foregroundStyle(Theme.ink3)
         }
         .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(entry.total) of \(entry.goal) reps")
     }
 
     /// Tally marks in full colour; a plain bar when the system tints the widget, where marks blur together.
@@ -196,6 +198,7 @@ struct RepsWidgetView: View {
                 .monospacedDigit()
                 .foregroundStyle(row.reps > 0 ? Theme.ink : Theme.ink3)
         }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Lock screen

@@ -254,6 +254,7 @@ private struct ClockFace: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(state.isRest ? Theme.accentSoft : state.finished ? Theme.goodSoft : Theme.line, in: .capsule)
+                .accessibilityLabel(state.label)
             Text(clock.mode == .stopwatch ? TimerSheet.stopwatchText(state.seconds) : Fmt.seconds(Int(state.seconds.rounded(.up))))
                 .font(Typo.display(clock.mode == .stopwatch ? 96 : 120))
                 .monospacedDigit()
@@ -269,6 +270,7 @@ private struct ClockFace: View {
                         }
                 }
                 .frame(height: 8)
+                .accessibilityHidden(true)
             }
             if !state.detail.isEmpty {
                 Text(state.detail).font(Typo.body(14, .semibold)).foregroundStyle(Theme.ink2)
@@ -321,6 +323,16 @@ struct StepperRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(text(value))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: value = min(range.upperBound, value + step)
+            case .decrement: value = max(range.lowerBound, value - step)
+            @unknown default: break
+            }
+        }
         .sensoryFeedback(.selection, trigger: value)
     }
 }

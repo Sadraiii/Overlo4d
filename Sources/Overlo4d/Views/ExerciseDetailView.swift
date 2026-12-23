@@ -211,6 +211,7 @@ struct ExerciseDetailView: View {
                                         }
                                         if gym.records[set.id] != nil {
                                             Image(systemName: "trophy.fill").font(.system(size: 11)).foregroundStyle(Theme.hot)
+                                                .accessibilityLabel("Record")
                                         }
                                     }
                                 }
@@ -261,7 +262,10 @@ private struct RepMaxCard: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text("\(entry.reps)RM")
                                 .font(Typo.body(14, .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
                                 .frame(width: 48, alignment: .leading)
+                                .accessibilityLabel("\(entry.reps) rep max")
                             Text(entry.date.formatted(.dateTime.day().month().year(.twoDigits)))
                                 .font(Typo.body(12.5))
                                 .foregroundStyle(Theme.ink3)
@@ -271,6 +275,7 @@ private struct RepMaxCard: View {
                                 .monospacedDigit()
                         }
                         .padding(.vertical, 8)
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }

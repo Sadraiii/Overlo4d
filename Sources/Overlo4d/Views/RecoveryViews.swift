@@ -67,7 +67,7 @@ struct RecoveryCard: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.ink3)
                 }
@@ -142,7 +142,7 @@ struct RecoveryView: View {
 
     private func legend(_ color: Color, _ text: String) -> some View {
         HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 9, height: 9)
+            Circle().fill(color).frame(width: 9, height: 9).accessibilityHidden(true)
             Text(text).font(Typo.body(12.5, .medium)).foregroundStyle(Theme.ink2)
         }
     }
@@ -177,5 +177,6 @@ struct RecoveryView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected == muscle ? .isSelected : [])
     }
 }

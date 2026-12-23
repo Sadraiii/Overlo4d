@@ -22,7 +22,7 @@ struct RecipeRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.right").accessibilityHidden(true)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.ink3)
         }
@@ -45,7 +45,7 @@ struct RecipeImage: View {
             } else {
                 ZStack {
                     Theme.line
-                    Image(systemName: "fork.knife").foregroundStyle(Theme.ink3)
+                    Image(systemName: "fork.knife").foregroundStyle(Theme.ink3).accessibilityHidden(true)
                 }
             }
         }
@@ -81,6 +81,7 @@ struct RecipesView: View {
                                     if on { filters.remove(filter) } else { filters.insert(filter) }
                                 }
                                 .buttonStyle(OOButtonStyle(kind: on ? .primary : .outline, shape: .pill, height: 34))
+                                .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         }
                         .padding(.horizontal, 2)

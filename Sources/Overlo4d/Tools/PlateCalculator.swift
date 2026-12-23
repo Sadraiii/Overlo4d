@@ -52,6 +52,7 @@ struct PlateCalculatorSheet: View {
                                     .background(selected ? Theme.ink : .clear, in: .capsule)
                                     .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line2, lineWidth: 1))
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                     }
@@ -59,6 +60,7 @@ struct PlateCalculatorSheet: View {
                     Barbell(plates: load.plates, unit: unit)
                         .frame(height: 150)
                         .card(padding: 16, cornerRadius: 20)
+                        .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Each side").eyebrow(11.5)
@@ -71,12 +73,15 @@ struct PlateCalculatorSheet: View {
                                     HStack {
                                         Circle().fill(Self.color(group.plate, unit: unit)).frame(width: 14, height: 14)
                                             .overlay(Circle().strokeBorder(.black.opacity(0.2), lineWidth: 1))
+                                            .accessibilityHidden(true)
                                         Text("\(Fmt.weight(group.plate)) \(unit.label)").font(Typo.body(15, .semibold))
                                         Spacer()
                                         Text("× \(group.count)").font(Typo.display(22))
+                                            .accessibilityLabel("\(group.count) \(group.count == 1 ? "plate" : "plates")")
                                     }
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 10)
+                                    .accessibilityElement(children: .combine)
                                 }
                             }
                             .card(padding: 0, cornerRadius: 18)

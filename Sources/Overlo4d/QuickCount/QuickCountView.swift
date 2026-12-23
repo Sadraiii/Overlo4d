@@ -125,6 +125,9 @@ struct TodayCard: View {
                         .monospacedDigit()
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Reps today")
+            .accessibilityValue("\(model.repsToday) of \(model.dailyGoal), \(progress >= 1 ? "goal reached" : "\(Int(progress * 100))%")")
             TallyMarks(marks: Int(min(progress, 1) * 20), groups: 4, done: progress >= 1)
                 .padding(.vertical, 6)
         }
@@ -164,6 +167,9 @@ struct WeekRepsCard: View {
                             .font(Typo.body(10.5, isToday ? .bold : .semibold))
                             .foregroundStyle(isToday ? Theme.accent : Theme.ink3)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide)))
+                    .accessibilityValue("\(day.reps) reps")
                 }
             }
         }
@@ -184,6 +190,7 @@ struct RepCounterCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(exercise.name).display(23)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("All time \(model.totalReps(for: exercise).formatted())")
                     .font(Typo.body(13))
@@ -198,6 +205,9 @@ struct RepCounterCard: View {
                 Spacer()
                 Text("Reps").eyebrow(12)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Today")
+            .accessibilityValue("\(today) reps")
             TallyMarks(marks: min(today / 10, 20), groups: 4)
                 .padding(.vertical, 8)
             HStack(spacing: 8) {
@@ -206,8 +216,10 @@ struct RepCounterCard: View {
                     .buttonStyle(OOButtonStyle(kind: .outline, height: 46))
                 Button("+10") { add(10) }
                     .buttonStyle(OOButtonStyle(kind: .ink, height: 46, fullWidth: true))
+                    .accessibilityLabel("Add 10 reps")
                 Button("+20") { add(20) }
                     .buttonStyle(OOButtonStyle(kind: .ink, height: 46, fullWidth: true))
+                    .accessibilityLabel("Add 20 reps")
                 Button("Other", action: onCustom)
                     .buttonStyle(OOButtonStyle(kind: .outline, height: 46))
             }

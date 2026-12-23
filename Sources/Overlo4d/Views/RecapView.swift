@@ -78,6 +78,7 @@ struct RecapView: View {
                 if recap.totals.activities > 0 {
                     HStack(spacing: 12) {
                         Image(systemName: "applewatch").font(.system(size: 18, weight: .semibold))
+                            .accessibilityHidden(true)
                         Text("\(recap.totals.activities) other \(recap.totals.activities == 1 ? "workout" : "workouts")")
                             .font(Typo.body(15, .semibold))
                         Spacer()
@@ -127,6 +128,7 @@ struct RecapView: View {
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
+                            .accessibilityElement(children: .combine)
                         }
                     }
                     .card(padding: 0, cornerRadius: 18)
@@ -165,6 +167,11 @@ struct RecapTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .card(padding: 0, cornerRadius: 18)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(abs(change) >= 1
+            ? "\(value), \(change > 0 ? "up" : "down") \(format(abs(change))) on the week before"
+            : value)
     }
 }
 

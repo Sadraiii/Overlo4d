@@ -182,6 +182,7 @@ struct UndoBar: View {
             Image(systemName: "trash")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.bandInk.opacity(0.7))
+                .accessibilityHidden(true)
             Text(text)
                 .font(Typo.body(14.5, .semibold))
                 .foregroundStyle(Theme.bandInk)
@@ -315,7 +316,10 @@ struct WorkoutDetailView: View {
                             Text(set.type == .normal ? "\(exercise.sets.prefix(index + 1).filter { $0.type != .warmup }.count)" : set.type.badge)
                                 .font(Typo.display(18))
                                 .foregroundStyle(Theme.ink3)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
                                 .frame(width: 26)
+                                .accessibilityLabel(set.type == .normal ? "Set \(exercise.sets.prefix(index + 1).filter { $0.type != .warmup }.count)" : set.type.label)
                             Text(Fmt.set(set, kind: def?.kind ?? .weightReps))
                                 .font(Typo.display(22))
                                 .monospacedDigit()
@@ -332,6 +336,7 @@ struct WorkoutDetailView: View {
                                     .lineLimit(1)
                             }
                         }
+                        .accessibilityElement(children: .combine)
                     }
                 }
                 .cardRow()
@@ -351,6 +356,7 @@ struct WorkoutDetailView: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             } label: {
                 Image(systemName: "ellipsis")
+                    .accessibilityLabel("More")
             }
         }
         .sheet(item: $editing) { EditWorkoutView(workout: $0) }

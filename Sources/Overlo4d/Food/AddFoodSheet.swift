@@ -84,8 +84,11 @@ struct AddFoodSheet: View {
                         HStack(spacing: 4) {
                             Text(meal.label).display(22)
                             Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
+                                .accessibilityHidden(true)
                         }
                         .foregroundStyle(Theme.ink)
+                        .accessibilityLabel("Meal")
+                        .accessibilityValue(meal.label)
                     }
                 }
             }
@@ -206,6 +209,9 @@ struct AddFoodSheet: View {
                     RecipeRow(recipe: recipe)
                         .contentShape(.rect)
                         .onTapGesture { path.append(.recipe(recipe)) }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { path.append(.recipe(recipe)) }
                         .cardRow()
                 }
             }
@@ -252,6 +258,9 @@ struct AddFoodSheet: View {
         }
         .contentShape(.rect)
         .onTapGesture { path.append(.amount(item)) }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Choose an amount")
+        .accessibilityAction { path.append(.amount(item)) }
         .cardRow()
     }
 
@@ -444,6 +453,9 @@ struct FoodResultRow: View {
             .buttonStyle(.borderless)
             .accessibilityLabel("Add \(food.servingLabel ?? "100 g") of \(food.name)")
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(food.name), \(detail)")
+        .accessibilityAction(named: "Add \(food.servingLabel ?? "100 g")", onQuickAdd)
     }
 
     private var detail: String {

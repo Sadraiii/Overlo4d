@@ -89,10 +89,11 @@ struct FastingCard: View {
                     HStack(spacing: 6) {
                         Image(systemName: last.reachedGoal ? "checkmark.circle.fill" : "circle.dashed")
                             .foregroundStyle(last.reachedGoal ? Theme.good : Theme.ink3)
+                            .accessibilityLabel(last.reachedGoal ? "Goal reached" : "Goal not reached")
                         Text("Last fast \(Fmt.hours(last.hours))")
                         if log.streak > 1 { Text("· \(log.streak) in a row") }
                         Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 11, weight: .semibold))
                     }
                     .font(Typo.body(12.5, .semibold))
                     .foregroundStyle(Theme.ink2)

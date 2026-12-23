@@ -27,6 +27,7 @@ struct BackupSettingsSection: View {
                             Button("Stop backing up", systemImage: "xmark", role: .destructive) { backup.forgetFolder() }
                         } label: {
                             Image(systemName: "ellipsis.circle").font(.system(size: 18))
+                                .accessibilityLabel("Backup options")
                         }
                     }
                     divider
@@ -172,7 +173,7 @@ struct BackupSettingsSection: View {
     }
 
     private var chevron: some View {
-        Image(systemName: "chevron.right")
+        Image(systemName: "chevron.right").accessibilityHidden(true)
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(Theme.ink3)
     }
@@ -183,6 +184,7 @@ struct BackupSettingsSection: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.accent)
                 .frame(width: 20)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.body(15, .semibold))
                 if let detail {

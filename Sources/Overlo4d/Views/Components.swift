@@ -102,6 +102,7 @@ struct SectionHead<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .lastTextBaseline) {
             Text(title).display(25)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             trailing
                 .font(Typo.body(14, .semibold))
@@ -134,6 +135,7 @@ struct StatBlock: View {
                 .contentTransition(.numericText())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -167,6 +169,9 @@ struct Tile: View {
         .background(Theme.card, in: .rect(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.line.opacity(0.7), lineWidth: 1))
         .shadow(color: Theme.shadow, radius: 10, y: 3)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
     }
 }
 
@@ -212,6 +217,8 @@ struct StreakBadge: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(Theme.hot.opacity(0.16), in: .capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(weeks) week streak")
     }
 }
 
@@ -324,6 +331,7 @@ struct FilterMenu<Value: Hashable & Identifiable>: View {
             HStack(spacing: 5) {
                 Text(selection.map(label) ?? title)
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                    .accessibilityHidden(true)
             }
             .font(Typo.body(13.5, .semibold))
             .foregroundStyle(isOn ? Theme.paper : Theme.ink)
@@ -344,5 +352,6 @@ struct SlotBar: View {
         RoundedRectangle(cornerRadius: 3)
             .fill(color)
             .frame(width: 5, height: 44)
+            .accessibilityHidden(true)
     }
 }

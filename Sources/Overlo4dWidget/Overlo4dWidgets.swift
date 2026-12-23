@@ -40,6 +40,7 @@ struct WidgetHeader: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(Theme.accent)
                 .widgetAccentable()
+                .accessibilityHidden(true)
             Text(title)
                 .font(Typo.body(13, .semibold))
                 .foregroundStyle(Theme.ink2)
@@ -88,6 +89,7 @@ struct Meter: View {
                 }
             }
             .frame(height: height)
+            .accessibilityHidden(true)
     }
 }
 
@@ -109,6 +111,7 @@ struct WidgetRing: View {
                 .widgetAccentable()
         }
         .padding(lineWidth / 2)
+        .accessibilityHidden(true)
     }
 }
 
@@ -150,6 +153,19 @@ struct WeekDots: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("This week")
+        .accessibilityValue(spokenDays)
+    }
+
+    /// "Trained Monday and Wednesday", or "No workouts yet".
+    private var spokenDays: String {
+        let calendar = Calendar.current
+        let names = calendar.standaloneWeekdaySymbols
+        let shift = calendar.firstWeekday - 1
+        let ordered = Array(names[shift...] + names[..<shift])
+        let trained = (0..<7).filter { days.indices.contains($0) && days[$0] }.map { ordered[$0] }
+        return trained.isEmpty ? "No workouts yet" : "Trained " + trained.formatted(.list(type: .and))
     }
 }
 
@@ -174,6 +190,7 @@ struct BigNumber: View {
             }
         }
         .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }
 

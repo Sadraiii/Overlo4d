@@ -22,6 +22,7 @@ struct HealthWorkoutCard: View {
             Image(systemName: workout.symbol)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
         }
         .card(padding: 12, cornerRadius: 20)
     }

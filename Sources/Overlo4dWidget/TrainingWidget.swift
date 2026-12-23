@@ -113,7 +113,7 @@ struct TrainingWidgetView: View {
             BigNumber(value: "\(entry.workoutsThisWeek)", unit: countUnit, size: hasBackground ? 50 : 60)
             HStack(spacing: 4) {
                 if entry.streak > 0 {
-                    Image(systemName: "flame.fill").foregroundStyle(Theme.hot)
+                    Image(systemName: "flame.fill").foregroundStyle(Theme.hot).accessibilityHidden(true)
                     Text("\(entry.streak) week streak")
                 } else {
                     Text(entry.trainedToday ? "Trained today" : "Start a streak")
@@ -189,6 +189,7 @@ struct TrainingWidgetView: View {
                     .lineLimit(1)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func details(of last: ActivitySnapshot.LastWorkout, compact: Bool) -> String {
@@ -289,5 +290,8 @@ struct WeekBars: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Workouts per week, last \(counts.count) weeks")
+        .accessibilityValue(counts.map { "\($0)" }.joined(separator: ", "))
     }
 }

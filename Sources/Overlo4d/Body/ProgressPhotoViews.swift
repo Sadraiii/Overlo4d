@@ -87,6 +87,7 @@ struct PhotoThumb: View {
         }
         .clipShape(.rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line, lineWidth: 1))
+        .accessibilityHidden(true)
     }
 }
 
@@ -259,6 +260,7 @@ struct PhotoDayView: View {
                             if let image = store.image(photo) {
                                 ShareLink(item: Image(uiImage: image), preview: SharePreview("\(photo.pose.name), \(BodyFormat.day(day))", image: Image(uiImage: image))) {
                                     Image(systemName: "square.and.arrow.up")
+                                        .accessibilityLabel("Share")
                                 }
                             }
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = photo }
@@ -271,6 +273,7 @@ struct PhotoDayView: View {
                                 .resizable()
                                 .scaledToFit()
                                 .clipShape(.rect(cornerRadius: 16))
+                                .accessibilityLabel("\(photo.pose.name) photo")
                         }
                     }
                 }
@@ -403,6 +406,7 @@ struct CompareView: View {
                         .foregroundStyle(Theme.ink)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink3)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -448,6 +452,8 @@ private struct SideBySide: View {
                 .clipShape(.rect(cornerRadius: 14))
             Text(label).font(Typo.body(12, .semibold)).foregroundStyle(Theme.ink2)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(photo.pose.name) photo, \(label)")
     }
 }
 
@@ -496,6 +502,16 @@ private struct SliderCompare: View {
                 }
             }
             .clipShape(.rect(cornerRadius: 14))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Before and after slider")
+            .accessibilityValue("\(Int((split * 100).rounded())) percent before")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: split = min(split + 0.1, 1)
+                case .decrement: split = max(split - 0.1, 0)
+                @unknown default: break
+                }
+            }
             .sensoryFeedback(.selection, trigger: split == 0 || split == 1)
     }
 

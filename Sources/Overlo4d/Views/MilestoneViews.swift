@@ -64,6 +64,7 @@ struct MilestoneTile: View {
                     .foregroundStyle(earned ? Theme.accentInk : Theme.ink3)
                     .frame(width: 32, height: 32)
                     .background(earned ? Theme.accent : Theme.fill, in: .circle)
+                    .accessibilityHidden(true)
                 Spacer(minLength: 0)
                 LevelPips(level: milestone.level, max: milestone.maxLevel)
             }
@@ -109,6 +110,7 @@ struct LevelPips: View {
                     .frame(width: 5, height: 5)
             }
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Level \(level) of \(max)")
     }
 }
@@ -164,6 +166,7 @@ struct ConsistencyCard: View {
                     }
                     Text("More").font(Typo.body(11)).foregroundStyle(Theme.ink3)
                 }
+                .accessibilityHidden(true)
             }
         }
         .card(padding: 14, cornerRadius: 20)

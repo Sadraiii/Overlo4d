@@ -175,8 +175,11 @@ struct CoachReportCard: View {
                     Text("\(report.score)")
                         .font(Typo.display(24))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
                 .frame(width: 62, height: 62)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Score \(report.score) out of 100")
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Coach report").eyebrow(11)
@@ -208,6 +211,7 @@ struct CoachReportCard: View {
                         Image(systemName: symbol)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(color)
+                            .accessibilityHidden(true)
                         Text(line)
                             .font(Typo.body(14))
                             .foregroundStyle(Theme.ink)

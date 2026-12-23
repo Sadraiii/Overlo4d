@@ -62,6 +62,8 @@ struct OneRepMaxSheet: View {
                                     HStack {
                                         Text("\(row.percent)%")
                                             .font(Typo.body(15, .semibold))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.6)
                                             .frame(width: 56, alignment: .leading)
                                         Text("~\(row.reps) \(row.reps == 1 ? "rep" : "reps")")
                                             .font(Typo.body(13))
@@ -73,6 +75,7 @@ struct OneRepMaxSheet: View {
                                     }
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 9)
+                                    .accessibilityElement(children: .combine)
                                 }
                             }
                             .card(padding: 0, cornerRadius: 18)

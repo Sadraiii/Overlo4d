@@ -27,6 +27,7 @@ struct MonthCalendar: View {
                     .frame(width: 36, height: 36)
                 Spacer()
                 Text(month.formatted(.dateTime.month(.wide).year())).display(20)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Next month", systemImage: "chevron.right") { shift(1) }
                     .labelStyle(.iconOnly)
@@ -39,6 +40,7 @@ struct MonthCalendar: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                 ForEach(WeekStrip.weekdaySymbols.indices, id: \.self) { index in
                     Text(WeekStrip.weekdaySymbols[index]).eyebrow(10)
+                        .accessibilityHidden(true)
                 }
                 ForEach(0..<leading, id: \.self) { _ in
                     Color.clear.frame(height: 34)
@@ -60,6 +62,12 @@ struct MonthCalendar: View {
                                     .strokeBorder(Theme.line2, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                             }
                         }
+                        .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                        .accessibilityValue(
+                            [isToday ? "Today" : "", didTrain ? "Trained" : watchOnly ? "Other workout" : ""]
+                                .filter { !$0.isEmpty }
+                                .joined(separator: ", ")
+                        )
                 }
             }
 

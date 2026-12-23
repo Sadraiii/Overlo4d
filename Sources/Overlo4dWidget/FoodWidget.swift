@@ -89,6 +89,7 @@ struct FoodWidgetView: View {
             .padding(.horizontal, lineWidth + 4)
         }
         .frame(width: size, height: size)
+        .accessibilityElement(children: .combine)
     }
 
     private var small: some View {
@@ -153,6 +154,7 @@ struct FoodWidgetView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.ink3)
                 .frame(width: 16)
+                .accessibilityHidden(true)
             Text(name)
                 .font(Typo.body(13, .medium))
                 .foregroundStyle(Theme.ink2)
@@ -162,6 +164,7 @@ struct FoodWidgetView: View {
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var extras: some View {
@@ -186,6 +189,9 @@ struct FoodWidgetView: View {
             }
             Meter(progress: goal > 0 ? eaten / goal : 0, color: color, height: 5)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityValue("\(Int(eaten.rounded())) of \(Int(goal)) grams")
     }
 
     /// "Fasting 9h 20m" or "Fast done" while a fast runs.
@@ -246,5 +252,8 @@ struct WaterGlasses: View {
                 .foregroundStyle(Theme.ink2)
                 .padding(.leading, 3)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Water")
+        .accessibilityValue("\(count) of \(goal) glasses")
     }
 }

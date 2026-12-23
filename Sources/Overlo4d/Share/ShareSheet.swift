@@ -180,6 +180,8 @@ struct ShareSheet: View {
                             .background(Theme.line, in: .circle)
                             .overlay(SelectionRing(selected: paletteID == "photo"))
                     }
+                    .accessibilityLabel("Photo background")
+                    .accessibilityAddTraits(paletteID == "photo" ? .isSelected : [])
                     ForEach(palettes) { option in
                         Button {
                             paletteID = option.id
@@ -192,6 +194,8 @@ struct ShareSheet: View {
                                 .overlay(SelectionRing(selected: paletteID == option.id))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(option.id.capitalized)
+                        .accessibilityAddTraits(paletteID == option.id ? .isSelected : [])
                     }
                 }
                 .padding(6)
@@ -216,6 +220,8 @@ struct ShareSheet: View {
                                 .overlay(SelectionRing(selected: sticker == option))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(option.rawValue.capitalized)
+                        .accessibilityAddTraits(sticker == option ? .isSelected : [])
                     }
                 }
                 .padding(6)
@@ -242,6 +248,8 @@ struct ShareSheet: View {
                             .overlay(Capsule().strokeBorder(shown ? .clear : Theme.line2, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(part.label)
+                    .accessibilityAddTraits(shown ? .isSelected : [])
                 }
             }
         }

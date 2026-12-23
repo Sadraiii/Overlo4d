@@ -73,6 +73,20 @@ public struct WeekStrip: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("This week")
+        .accessibilityValue(accessibilitySummary)
+    }
+
+    /// "Trained Monday and Wednesday" (full weekday names), or "No workouts yet".
+    private var accessibilitySummary: String {
+        let calendar = Calendar.current
+        let names = calendar.standaloneWeekdaySymbols
+        let shift = calendar.firstWeekday - 1
+        let ordered = Array(names[shift...] + names[..<shift])
+        let trained = days.indices.filter { days[$0] }.map { ordered[$0] }
+        guard !trained.isEmpty else { return "No workouts yet" }
+        return "Trained " + trained.formatted(.list(type: .and))
     }
 }
 
@@ -116,6 +130,7 @@ public struct TallyMarks: View {
             }
         }
         .frame(height: height)
+        .accessibilityHidden(true)
     }
 }
 
@@ -151,6 +166,8 @@ public struct Bib: View {
         .frame(width: width)
         .padding(.vertical, size == .small ? 5 : 8)
         .background(Theme.fill, in: .rect(cornerRadius: size == .small ? 9 : 14))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
     }
 }
 

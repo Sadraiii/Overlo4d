@@ -28,6 +28,7 @@ struct UnitsSettingsSection: View {
                     .background(selected ? Theme.card : .clear, in: .rect(cornerRadius: 11))
                     .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             .padding(4)

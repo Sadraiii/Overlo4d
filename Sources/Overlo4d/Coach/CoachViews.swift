@@ -32,6 +32,7 @@ struct CoachCard: View {
                     .foregroundStyle(serious > 0 ? Theme.hot : Theme.accent)
                     .frame(width: 42, height: 42)
                     .background(serious > 0 ? Theme.hot.opacity(0.16) : Theme.accentSoft, in: .rect(cornerRadius: 13))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Coach").eyebrow(11)
                     Text(headline).font(Typo.body(15, .semibold)).foregroundStyle(Theme.ink)
@@ -43,7 +44,7 @@ struct CoachCard: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.right").accessibilityHidden(true)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink3)
             }
@@ -112,6 +113,7 @@ struct CoachView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "bubble.left.and.text.bubble.right.fill")
                             .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Ask the coach").font(Typo.body(15, .semibold))
                             Text("Questions about your training, sleep or food, and changes to your plans")
@@ -120,7 +122,7 @@ struct CoachView: View {
                                 .lineLimit(2)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
+                        Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
                     }
                     .foregroundStyle(Theme.ink)
                     .card(padding: 14, cornerRadius: 20)
@@ -137,6 +139,7 @@ struct CoachView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "sparkles")
                                 .foregroundStyle(Theme.accent)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Feedback on last workout").font(Typo.body(15, .semibold))
                                 Text("\(last.name) · \(last.startedAt.formatted(.dateTime.weekday(.wide).day().month()))")
@@ -145,7 +148,7 @@ struct CoachView: View {
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
+                            Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
                         }
                         .foregroundStyle(Theme.ink)
                         .card(padding: 14, cornerRadius: 20)
