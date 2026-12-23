@@ -119,8 +119,7 @@ struct HomeTab: View {
             .navigationDestination(isPresented: $ui.showingReps) { QuickCountView() }
             .navigationDestination(isPresented: $ui.showingFood) { FoodDiaryView() }
             .navigationDestination(for: RecapRoute.self) { RecapView(weekStart: $0.weekStart) }
-            .navigationDestination(for: CoachRoute.self) { _ in CoachView() }
-            .navigationDestination(for: CoachChatRoute.self) { _ in CoachChatView() }
+            .navigationDestination(for: TrainingLoadRoute.self) { _ in TrainingLoadView() }
             .navigationDestination(for: SleepRoute.self) { _ in SleepView() }
             .navigationDestination(for: BodyRoute.self) { _ in BodyView() }
             .navigationDestination(for: RecoveryRoute.self) { _ in RecoveryView() }
@@ -143,7 +142,7 @@ struct HomeTab: View {
         case "upNext": UpNextCard()
         case "recovery": RecoveryCard()
         case "lastWeek": LastWeekCard()
-        case "coach": CoachCard()
+        case "coach": TrainingLoadCard()
         case "body": BodyCard()
         default: EmptyView()
         }
@@ -317,7 +316,7 @@ struct HomeLayoutSheet: View {
         "upNext": ("Up next", "play.fill"),
         "recovery": ("Recovery", "figure.cooldown"),
         "lastWeek": ("Last week", "calendar"),
-        "coach": ("Coach", "sparkles"),
+        "coach": ("Training load", "gauge.with.needle"),
         "body": ("Body", "ruler"),
     ]
 

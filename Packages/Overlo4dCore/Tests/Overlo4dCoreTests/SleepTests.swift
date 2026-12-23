@@ -187,44 +187,4 @@ private func night(_ day: String, bed: String = "23:00", hours: Double, tags: [S
         #expect(effect.durationChange == -2.5 * 3600)
         #expect(effect.nights == 4)
     }
-
-    @Test func digestForTheCoach() {
-        let nights = [
-            night("2026-10-21", bed: "23:40", hours: 6.5, tags: ["Late workout"], quality: 3),
-            night("2026-10-20", bed: "23:00", hours: 8),
-        ]
-        let lines = SleepDigest.lines(nights, goal: eightHours, now: date("2026-10-21T09:00:00"), calendar: utc)
-        #expect(lines.count == 3)
-        #expect(lines[0].hasPrefix("Goal 8 h 00 m asleep. Last 7 nights: average 7 h 15 m, 1.5 h short"))
-        #expect(lines[1].hasPrefix("Wed, Oct 21: in bed 23:40 to 06:20, asleep 6 h 30 m, score "))
-        #expect(lines[1].hasSuffix("felt 3/5, tags: Late workout"))
-        #expect(SleepDigest.lines([], goal: eightHours).isEmpty)
-    }
-
-    @Test func coachSleepRequestUsesTheSleepPromptAndSchema() throws {
-        let data = try CoachAPI.body(model: .haiku, prompt: "x", sleep: true)
-        let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect((body["system"] as? String)?.contains("sleep coach") == true)
-        let config = try #require(body["output_config"] as? [String: Any])
-        let format = try #require(config["format"] as? [String: Any])
-        let schema = try #require(format["schema"] as? [String: Any])
-        let properties = try #require(schema["properties"] as? [String: Any])
-        let next = try #require(properties["next_session"] as? [String: Any])
-        #expect(next["description"] as? String == "The plan for tonight, in one or two sentences.")
-        // The training request is unchanged.
-        let training = try #require(try JSONSerialization.jsonObject(with: CoachAPI.body(model: .haiku, prompt: "x")) as? [String: Any])
-        #expect((training["system"] as? String)?.contains("sleep coach") == false)
-    }
-
-    @Test func coachPromptIncludesSleep() {
-        let text = CoachAPI.prompt(
-            focus: .sleep, goal: "", workouts: [], load: [], weekly: [],
-            sleep: ["Goal 8 h asleep.", "Tue, Oct 21: asleep 6 h"],
-            now: date("2026-10-21T08:00:00"), calendar: utc
-        )
-        #expect(text.hasPrefix("Review my sleep over the last two weeks"))
-        #expect(text.contains("Sleep, newest first:\n- Goal 8 h asleep.\n- Tue, Oct 21: asleep 6 h"))
-        let without = CoachAPI.prompt(focus: .overall, goal: "", workouts: [], load: [], weekly: [], now: date("2026-10-21T08:00:00"), calendar: utc)
-        #expect(!without.contains("Sleep"))
-    }
 }

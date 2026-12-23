@@ -115,7 +115,7 @@ struct ScoreRing: View {
     }
 }
 
-/// Last night, the plan for tonight, the last two weeks, what affects sleep and the AI sleep coach.
+/// Last night, the plan for tonight, the last two weeks, and what affects sleep.
 struct SleepView: View {
     @Environment(SleepStore.self) private var sleep
     @Environment(HealthManager.self) private var health
@@ -207,9 +207,6 @@ struct SleepView: View {
                     SectionHead("Sleep and your workouts")
                     TrainingLinkCard(link: sleep.trainingLink(nights: nights), goal: sleep.goal)
                 }
-
-                SectionHead("AI sleep coach")
-                CoachFeedbackPanel(scope: .sleep, askTitle: "Help me sleep better")
 
                 if !nights.isEmpty {
                     SectionHead("Nights")
@@ -811,8 +808,8 @@ struct TrainingLinkCard: View {
         VStack(alignment: .leading, spacing: 12) {
             if let link {
                 HStack(spacing: 8) {
-                    Tile(value: SleepDigest.percent(link.afterRested), label: "After good nights", tint: link.afterRested >= 0 ? Theme.good : Theme.ink)
-                    Tile(value: SleepDigest.percent(link.afterShort), label: "After short nights", tint: link.afterShort < 0 ? Theme.hot : Theme.ink)
+                    Tile(value: SleepTrainingLink.percent(link.afterRested), label: "After good nights", tint: link.afterRested >= 0 ? Theme.good : Theme.ink)
+                    Tile(value: SleepTrainingLink.percent(link.afterShort), label: "After short nights", tint: link.afterShort < 0 ? Theme.hot : Theme.ink)
                 }
                 Text(Self.summary(link))
                     .font(Typo.body(13.5))

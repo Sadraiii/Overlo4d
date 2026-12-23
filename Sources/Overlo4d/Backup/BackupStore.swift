@@ -50,7 +50,7 @@ final class BackupStore {
     }
 
     /// Data files kept in Documents.
-    private static let documentFiles = ["gym.json", "food.json", "sleep.json", "programs.json", "coach.json", "coach-chat.json", "body.json"]
+    private static let documentFiles = ["gym.json", "food.json", "sleep.json", "programs.json", "body.json"]
     /// Data files kept in the App Group, shared with the widgets.
     private static let sharedFiles = [SharedStorage.repsFile]
     private static let settingsFile = "settings.json"
@@ -58,7 +58,6 @@ final class BackupStore {
     /// Settings that belong to the user rather than this phone. Health access and API keys are set up again on a new phone.
     private static let settingsKeys = [
         "defaultRestSeconds", "rest.autoStart", "rest.sound", "liveActivity.enabled", "recap.dismissedWeek", "changelog.seenVersion",
-        "coach.goal", "coach.model",
         "training.weeklyGoal", "progression.enabled", "progression.step", "home.layout",
         "reminders.enabled", "reminders.days", "reminders.minutes", "reminders.nudgeDays", "reminders.weeklyReport", "deload.start", "deload.end",
         "sleep.goalHours", "sleep.wakeMinutes", "sleep.reminders", "sleep.windDownMinutes", "sleep.morningCheckIn", "sleep.caffeineCutoff",
@@ -392,5 +391,22 @@ final class BackupStore {
         }
         if let coordinatorError { throw coordinatorError }
         return try result.get()
+    }
+}
+
+/// Background time for a long task. Without an expiration handler iOS kills the app when the
+/// time runs out mid-copy; this ends the task instead.
+@MainActor
+final class BackgroundActivity {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

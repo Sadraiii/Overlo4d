@@ -167,7 +167,7 @@ struct ForecastCard: View {
 }
 
 /// The written review of a week, at the top of its recap.
-struct CoachReportCard: View {
+struct WeeklyReportCard: View {
     let report: WeeklyReport.Report
 
     var body: some View {
@@ -191,7 +191,7 @@ struct CoachReportCard: View {
                 .accessibilityLabel("Score \(report.score) out of 100")
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Coach report").eyebrow(11)
+                    Text("Weekly report").eyebrow(11)
                     Text(report.headline).font(Typo.title(21)).foregroundStyle(Theme.ink)
                     Text(report.summary)
                         .font(Typo.body(13.5))

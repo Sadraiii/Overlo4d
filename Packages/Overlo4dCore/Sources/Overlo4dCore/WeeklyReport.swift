@@ -1,7 +1,7 @@
 import Foundation
 
 /// A written review of one training week: what went well, what to watch and what to do next.
-/// Built from the numbers alone, so it works offline and without an AI key.
+/// Built from the numbers alone, so it works offline.
 public enum WeeklyReport {
     public struct Input: Sendable {
         public var totals: WeekTotals

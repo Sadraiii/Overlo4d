@@ -77,11 +77,6 @@ final class BodyStore {
         BodyLog.series(measure, in: entries)
     }
 
-    /// The last measurements for the AI coach.
-    func coachLines() -> [String] {
-        BodyLog.coachLines(entries: entries, photos: log.photos, today: today)
-    }
-
     // MARK: Photos
 
     /// Saves a photo for `day`, scaled down and with file protection on. Returns false if it couldn't be written.

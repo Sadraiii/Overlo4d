@@ -250,6 +250,7 @@ public struct HomeLayout: Codable, Sendable, Equatable {
     public var hidden: Set<String>
 
     public static let todayCards = ["food", "sleep", "activity", "reps"]
+    // "coach" is the training load card. The name is saved in people's layouts, so it stays.
     public static let trainingCards = ["upNext", "recovery", "lastWeek", "coach", "body"]
     public static let standard = HomeLayout(today: todayCards, training: trainingCards, hidden: [])
 

@@ -170,69 +170,10 @@ public enum SleepInsights {
     }
 }
 
-/// Sleep as lines of text for the coach.
-public enum SleepDigest {
-    /// A summary line, then one line per night (up to `limit`), newest first.
-    public static func lines(
-        _ nights: [SleepNight], goal: TimeInterval, link: SleepTrainingLink? = nil, limit: Int = 14,
-        now: Date = .now, calendar: Calendar = .current
-    ) -> [String] {
-        guard !nights.isEmpty else { return [] }
-        let report = SleepInsights.report(nights, goal: goal, now: now, calendar: calendar)
-        var summary = "Goal \(duration(goal)) asleep."
-        if let average = report.averageAsleep {
-            summary += " Last 7 nights: average \(duration(average)), \(String(format: "%.1f", report.debtHours)) h short of the goal in total."
-        }
-        if let bedtime = report.usualBedtime, let wake = report.usualWake {
-            summary += " Usual bedtime \(clock(SleepClock.timeOfDay(bedtimeMinutes: bedtime))), wake \(clock(SleepClock.timeOfDay(minutes: wake)))."
-        }
-        if let spread = report.bedtimeSpread {
-            summary += " Bedtime varies by about \(Int(spread.rounded())) min."
-        }
-        if let link {
-            summary += " Workout volume against usual: \(percent(link.afterRested)) after nights near the goal (\(link.restedCount) workouts), \(percent(link.afterShort)) after short nights (\(link.shortCount) workouts)."
-        }
-
-        var dayFormat = Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated)
-        dayFormat.calendar = calendar
-        dayFormat.timeZone = calendar.timeZone
-        dayFormat.locale = Locale(identifier: "en_US_POSIX")
-
-        let rows = nights.prefix(limit).map { night in
-            var text = "\(night.day.formatted(dayFormat)): in bed \(clock(night.bedtime, calendar)) to \(clock(night.wake, calendar)), asleep \(duration(night.asleep))"
-            if night.hasStages {
-                text += " (deep \(duration(night.deep ?? 0)), REM \(duration(night.rem ?? 0)))"
-            }
-            text += ", score \(SleepScore.score(night, goal: goal, usualBedtime: report.usualBedtime, calendar: calendar))"
-            if let quality = night.quality { text += ", felt \(quality)/5" }
-            if !night.tags.isEmpty { text += ", tags: \(night.tags.joined(separator: ", "))" }
-            if !night.naps.isEmpty {
-                text += ", plus \(night.naps.count == 1 ? "a nap" : "\(night.naps.count) naps") of \(duration(night.naps.reduce(0) { $0 + $1.duration }))"
-            }
-            if night.isManual { text += " [logged by hand]" }
-            return text
-        }
-        return [summary] + rows
-    }
-
-    /// "7 h 05 m"
-    public static func duration(_ seconds: TimeInterval) -> String {
-        let minutes = Int((seconds / 60).rounded())
-        return "\(minutes / 60) h \(String(format: "%02d", minutes % 60)) m"
-    }
-
+extension SleepTrainingLink {
     /// "+6%", "-9%"
     public static func percent(_ fraction: Double) -> String {
         let value = Int((fraction * 100).rounded())
         return value > 0 ? "+\(value)%" : "\(value)%"
-    }
-
-    static func clock(_ time: (hour: Int, minute: Int)) -> String {
-        String(format: "%02d:%02d", time.hour, time.minute)
-    }
-
-    static func clock(_ date: Date, _ calendar: Calendar) -> String {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return clock((parts.hour ?? 0, parts.minute ?? 0))
     }
 }

@@ -19,9 +19,6 @@ final class ProgramStore {
     }
 
     private(set) var programs: [StrengthProgram]
-    /// The coach is writing a program.
-    private(set) var isGenerating = false
-    private(set) var error: CoachError?
 
     private static let fileURL = URL.documentsDirectory.appending(path: "programs.json")
 
@@ -125,66 +122,11 @@ final class ProgramStore {
         }
         return best(sessions.filter { $0.date >= since }) ?? best(sessions)
     }
-
-    // MARK: Coach
-
-    /// Asks the coach to write a program and adds it. Returns it, or nil with `error` set.
-    func generate(_ request: ProgramRequest, gym: GymStore, coach: CoachStore) async -> StrengthProgram? {
-        guard !isGenerating else { return nil }
-        error = nil
-        guard let apiKey = coach.apiKey, !apiKey.isEmpty else {
-            error = .missingKey
-            return nil
-        }
-        let prompt = ProgramCoach.prompt(request, exercises: gym.exercises.map(\.name), log: Self.trainingLog(gym))
-        isGenerating = true
-        defer { isGenerating = false }
-        do {
-            let urlRequest = try ProgramCoach.request(apiKey: apiKey, model: coach.model, prompt: prompt)
-            let (data, response) = try await URLSession.shared.data(for: urlRequest)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let program = try ProgramCoach.parse(status: status, data: data, start: .now)
-            add(program)
-            return program
-        } catch let error as CoachError {
-            self.error = error
-        } catch is CancellationError {
-        } catch let error as URLError where error.code == .cancelled {
-        } catch {
-            self.error = .network(error.localizedDescription)
-        }
-        return nil
-    }
-
-    /// One line per exercise done in the last 8 weeks, most frequent first:
-    /// "Squat (Barbell): 7 sessions, best recent set 120 kg × 5, est. max 140 kg".
-    static func trainingLog(_ gym: GymStore) -> String {
-        let since = Calendar.current.date(byAdding: .weekOfYear, value: -8, to: .now) ?? .now
-        let recent = gym.workouts.filter { $0.startedAt >= since }
-        var counts: [UUID: Int] = [:]
-        for workout in recent {
-            for id in Set(workout.exercises.map(\.exerciseID)) { counts[id, default: 0] += 1 }
-        }
-        let lines = counts.sorted { $0.value != $1.value ? $0.value > $1.value : gym.name(of: $0.key) < gym.name(of: $1.key) }
-            .prefix(30)
-            .compactMap { id, count -> String? in
-                guard let def = gym.exercise(id) else { return nil }
-                var line = "- \(def.name): \(count) session\(count == 1 ? "" : "s")"
-                let sets = gym.sessions(for: id).filter { $0.date >= since }.flatMap(\.sets).filter { $0.type != .warmup }
-                if let best = sets.max(by: { $0.estimatedOneRepMax < $1.estimatedOneRepMax }), best.estimatedOneRepMax > 0 {
-                    line += ", best recent set \(Fmt.set(best, kind: def.kind, unit: .kg)), est. max \(Int(best.estimatedOneRepMax.rounded())) kg"
-                } else if let last = sets.first {
-                    line += ", e.g. \(Fmt.set(last, kind: def.kind, unit: .kg))"
-                }
-                return line
-            }
-        return lines.joined(separator: "\n")
-    }
 }
 
 extension GymStore {
     /// The exercise with this name, matched without case if needed. Adds a custom one when there is none,
-    /// so a program from the coach always starts.
+    /// so a program that names an unknown exercise still starts.
     func programExercise(named name: String) -> ExerciseDef {
         if let def = exercises.first(where: { $0.name == name })
             ?? exercises.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {

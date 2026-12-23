@@ -277,8 +277,6 @@ struct SettingsSheet: View {
 
                     HealthSettingsSection()
 
-                    CoachSettingsSection()
-
                     ExerciseMediaSettingsSection()
 
                     BackupSettingsSection()

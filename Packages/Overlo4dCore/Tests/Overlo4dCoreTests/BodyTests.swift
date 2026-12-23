@@ -134,22 +134,6 @@ private func date(_ text: String) -> Date {
         #expect(log.photos.count == 3)
     }
 
-    @Test func coachLinesShowRecentAndTotalChange() {
-        var log = BodyLog()
-        log.log([.waist: 92], on: day("2026-07-01"))
-        log.log([.waist: 88], on: day("2026-09-20"))
-        log.log([.waist: 86.5], on: day("2026-10-28"))
-        log.log([.chest: 100], on: day("2026-10-28"))
-        log.add(ProgressPhoto(day: day("2026-07-01"), pose: .front))
-        log.add(ProgressPhoto(day: day("2026-10-28"), pose: .front))
-        let lines = BodyLog.coachLines(entries: log.entries, photos: log.photos, today: day("2026-10-30"), calendar: utc)
-        #expect(lines == [
-            "Chest: 100 cm on 2026-10-28",
-            "Waist: 86.5 cm on 2026-10-28, -1.5 since 2026-09-20, -5.5 since the first on 2026-07-01",
-            "Progress photos: 2 days from 2026-07-01 to 2026-10-28 (you can't see them).",
-        ])
-    }
-
     @Test func daysBetween() {
         #expect(day("2026-10-01").days(to: day("2026-10-30"), calendar: utc) == 29)
         #expect(day("2026-10-30").days(to: day("2026-10-01"), calendar: utc) == -29)

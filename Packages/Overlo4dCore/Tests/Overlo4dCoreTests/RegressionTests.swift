@@ -32,12 +32,6 @@ import Testing
         #expect(sets.allSatisfy { ($0.reps ?? 0) <= 1_000_000 && ($0.seconds ?? 0) <= 1_000_000_000 })
     }
 
-    @Test func coachToolNumberTooBigForIntIsNil() {
-        #expect(JSONValue.number(1e30).int == nil)
-        #expect(JSONValue.number(-1e30).int == nil)
-        #expect(JSONValue.number(7.6).int == 8)
-    }
-
     // MARK: Food databases sending odd numbers
 
     @Test func openFoodFactsIgnoresNotANumber() throws {

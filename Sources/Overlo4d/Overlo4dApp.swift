@@ -72,13 +72,11 @@ struct Overlo4dApp: App {
     @State private var ui = AppUI()
     @State private var health = HealthManager()
     @State private var clock = IntervalClock()
-    @State private var coach = CoachStore()
     @State private var food = FoodStore()
     @State private var sleep = SleepStore()
     @State private var bodyStore = BodyStore()
     @State private var programs = ProgramStore()
     @State private var backup = BackupStore()
-    @State private var cloud = CoachCloudStore()
     @AppStorage(Accent.storageKey, store: SharedStorage.defaults) private var accent = Accent.violet.rawValue
     @AppStorage(AppearanceMode.storageKey, store: SharedStorage.defaults) private var appearance = AppearanceMode.system.rawValue
     @AppStorage(Units.key, store: SharedStorage.defaults) private var unit = WeightUnit.kg.rawValue
@@ -87,6 +85,7 @@ struct Overlo4dApp: App {
     init() {
         Typo.registerFonts()
         Self.styleNavigationBars()
+        RetiredCoachData.remove()
     }
 
     var body: some Scene {
@@ -98,17 +97,15 @@ struct Overlo4dApp: App {
                 .environment(ui)
                 .environment(health)
                 .environment(clock)
-                .environment(coach)
                 .environment(food)
                 .environment(sleep)
                 .environment(bodyStore)
                 .environment(programs)
-                .environment(cloud)
                 .tint(Theme.accent)
                 // Rebuild with the new accent colour or weight unit when it changes.
                 .id("\(accent).\(unit)")
-                .sheet(isPresented: $ui.showingSettings) { SettingsSheet().environment(health).environment(coach).environment(gym).environment(ui).environment(backup)
-                        .environment(cloud).environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
+                .sheet(isPresented: $ui.showingSettings) { SettingsSheet().environment(health).environment(gym).environment(ui).environment(backup)
+                        .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
                 .preferredColorScheme(AppearanceMode(rawValue: appearance)?.colorScheme)
                 .onAppear {
                     rest.requestPermission()
@@ -133,15 +130,12 @@ struct Overlo4dApp: App {
             if phase == .background {
                 backup.backUpIfChanged()
                 PeptideReminders.refreshFromDisk()
-                let toolbox = CoachToolbox(gym: gym, sleep: sleep, food: food, body: bodyStore, programs: programs)
-                Task { await cloud.sync(toolbox: toolbox) }
                 // Leave the widgets showing exactly what the app last showed.
                 WidgetCenter.shared.reloadAllTimelines()
             }
             // Pick up the new day (and any widget-side changes) when returning to the app.
             guard phase == .active else { return }
             reps.reload()
-            Task { await cloud.refreshInbox() }
             Task {
                 // After Health's refresh, which asks for sleep access the first time.
                 await HealthSync.refresh(gym: gym, health: health)
@@ -159,7 +153,6 @@ struct Overlo4dApp: App {
         sleep = SleepStore()
         bodyStore = BodyStore()
         programs = ProgramStore()
-        coach = CoachStore()
         reps.reload()
         food.health = health
         bodyStore.health = health

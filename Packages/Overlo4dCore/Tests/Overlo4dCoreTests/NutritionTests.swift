@@ -370,38 +370,6 @@ private let egg = Food(id: "egg", name: "Egg", per100: Nutrients(kcal: 143, carb
     }
 }
 
-@Suite struct FoodCoachTests {
-    let today = DayKey(rawValue: "2026-10-27")
-
-    @Test func noLinesWithoutFood() {
-        #expect(FoodDiary().coachLines(today: today, calendar: utc).isEmpty)
-    }
-
-    @Test func summarisesLoggedDaysNewestFirst() {
-        var diary = FoodDiary()
-        diary.profile = NutritionProfile(sex: .male, age: 30, heightCm: 180, weightKg: 80, activity: .moderate, goal: .lose, weeklyRateKg: 0.5, targetKg: 75)
-        diary.log(FoodEntry(day: today, meal: .breakfast, food: oats, grams: 100))
-        diary.log(FoodEntry(day: today.adding(days: -2, calendar: utc), meal: .dinner, food: egg, grams: 200))
-        diary.exercise[today] = 300
-        let weights = [WeightPoint(day: today, kg: 80.2)]
-
-        let lines = diary.coachLines(today: today, weights: weights, calendar: utc)
-        #expect(lines == [
-            "Goal: 2210 kcal a day, carbs 276 g, protein 111 g, fat 74 g; aiming to lose 0.5 kg a week to 75 kg.",
-            "Weight: 80.2 kg on 2026-10-27.",
-            "2026-10-27 (today, so far): 380 kcal, protein 13 g, carbs 68 g, fat 7 g, 300 kcal active energy",
-            "2026-10-25: 286 kcal, protein 25 g, carbs 1 g, fat 19 g",
-            "No food logged on the other 5 of the last 7 days.",
-        ])
-    }
-
-    @Test func promptIncludesTheFoodLog() {
-        let prompt = CoachAPI.prompt(focus: .overall, goal: "", workouts: [], load: [], weekly: [], nutrition: ["Goal: 2000 kcal a day."], now: .now)
-        #expect(prompt.contains("Food log, newest first:\n- Goal: 2000 kcal a day."))
-        #expect(!CoachAPI.prompt(focus: .overall, goal: "", workouts: [], load: [], weekly: [], now: .now).contains("Food log"))
-    }
-}
-
 @Suite struct OnlineSourceTests {
     @Test func parsesUSDASearch() throws {
         let json = #"""

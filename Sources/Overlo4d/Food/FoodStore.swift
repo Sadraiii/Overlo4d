@@ -173,11 +173,6 @@ final class FoodStore {
         return WeightProgress(start: first.kg, current: last.kg, target: target, weeklyRate: profile.weeklyRateKg)
     }
 
-    /// The last week of eating for the AI coach.
-    func coachLines() -> [String] {
-        diary.coachLines(today: today, weights: weights)
-    }
-
     // MARK: Foods and goals
 
     func saveCustom(_ food: Food) { change { $0.save(custom: food) } }

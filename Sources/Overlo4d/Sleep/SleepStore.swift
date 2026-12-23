@@ -161,12 +161,6 @@ final class SleepStore {
         SleepTraining.link(nights: nights ?? self.nights, sessions: sessions, goal: goal)
     }
 
-    /// Lines for the coach; empty when there's no sleep logged.
-    func coachLines() -> [String] {
-        let nights = nights
-        return SleepDigest.lines(nights, goal: goal, link: trainingLink(nights: nights))
-    }
-
     /// Picks up workouts and food for automatic tags and the training link.
     func updateContext(gym: GymStore, food: FoodStore) {
         let since = Calendar.current.date(byAdding: .day, value: -90, to: .now) ?? .distantPast

@@ -103,8 +103,8 @@ private func night(_ day: String, hours: Double, bed: String = "23:00") -> Sleep
         #expect(abs(link.afterRested - 1.0 / 9) < 0.0001)
         #expect(abs(link.afterShort + 1.0 / 9) < 0.0001)
         #expect(link.difference > 0.2)
-        #expect(SleepDigest.percent(link.afterRested) == "+11%")
-        #expect(SleepDigest.percent(link.afterShort) == "-11%")
+        #expect(SleepTrainingLink.percent(link.afterRested) == "+11%")
+        #expect(SleepTrainingLink.percent(link.afterShort) == "-11%")
     }
 
     @Test func noLinkWithoutEnoughWorkouts() {
@@ -124,14 +124,5 @@ private func night(_ day: String, hours: Double, bed: String = "23:00") -> Sleep
         let steady = (5...11).map { night(String(format: "2026-10-%02d", $0), hours: 7.5) }
         let calm = SleepInsights.report(steady.reversed(), goal: 7.5 * 3600, now: date("2026-10-11T10:00:00"), calendar: utc)
         #expect(!calm.flags.contains { if case .weekendShift = $0 { true } else { false } })
-    }
-
-    @Test func digestMentionsNapsAndTheTrainingLink() {
-        var withNap = night("2026-10-21", hours: 7)
-        withNap.naps = [DateInterval(start: date("2026-10-20T19:00:00"), duration: 1800)]
-        let link = SleepTrainingLink(afterRested: 0.06, afterShort: -0.09, restedCount: 5, shortCount: 4)
-        let lines = SleepDigest.lines([withNap], goal: eightHours, link: link, now: date("2026-10-21T09:00:00"), calendar: utc)
-        #expect(lines[0].contains("+6% after nights near the goal (5 workouts), -9% after short nights (4 workouts)"))
-        #expect(lines[1].contains("plus a nap of 0 h 30 m"))
     }
 }

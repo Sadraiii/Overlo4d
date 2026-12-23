@@ -300,34 +300,6 @@ public struct BodyLog: Codable, Equatable, Sendable {
     public var bestComparisonPose: PhotoPose {
         PhotoPose.allCases.max { days(with: $0).count < days(with: $1).count } ?? .front
     }
-
-    // MARK: Coach
-
-    /// Latest measurements with the change over about a month and since the first reading, as lines for the AI coach.
-    public static func coachLines(entries: [BodyEntry], photos: [ProgressPhoto], today: DayKey, calendar: Calendar = .current) -> [String] {
-        var lines: [String] = []
-        let month = today.adding(days: -30, calendar: calendar)
-        func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
-        func signed(_ value: Double) -> String { "\(value >= 0 ? "+" : "")\(number(value))" }
-
-        for measure in BodyMeasure.allCases {
-            let points = series(measure, in: entries)
-            guard let latest = points.last else { continue }
-            var line = "\(measure.name): \(number(latest.value)) \(measure.unit) on \(latest.day)"
-            let old = points.last { $0.day <= month }
-            if let old {
-                line += ", \(signed(latest.value - old.value)) since \(old.day)"
-            }
-            if let first = points.first, first.day != latest.day, first.day != old?.day {
-                line += ", \(signed(latest.value - first.value)) since the first on \(first.day)"
-            }
-            lines.append(line)
-        }
-        if let first = photos.first, let last = photos.last {
-            lines.append("Progress photos: \(Set(photos.map(\.day)).count) days from \(first.day) to \(last.day) (you can't see them).")
-        }
-        return lines
-    }
 }
 
 extension DayKey {

@@ -3,7 +3,7 @@
 Read this first. It replaces re-exploring the repo. Facts here were checked against `main` at v0.11 (build 11), 2026-11-14. If code disagrees, trust the code and fix this file.
 
 ## What it is
-A gym tracker for iPhone (iOS 26.1+, Liquid Glass), built by one person (mahmud, GitHub `Sadraiii`). It grew from a workout logger into a training + food + sleep + body app with an AI coach. Everything is stored on the phone; there is no account and no backend of its own (the optional coach server is the user's own Cloudflare Worker).
+A gym tracker for iPhone (iOS 26.1+, Liquid Glass), built by one person (mahmud, GitHub `Sadraiii`). It grew from a workout logger into a training + food + sleep + body app. Everything is stored on the phone; there is no account and no backend. **No AI features** (user decision, 2026-12-23, for the App Store): the AI coach, its Claude API calls and its Cloudflare Worker connector were removed in 0.28. Don't add AI features back unless asked.
 
 ## Naming (important)
 - Shown to the user as **Overlo4d** (4, not a). History: Tally → Overload → Overlo4d.
@@ -14,7 +14,7 @@ A gym tracker for iPhone (iOS 26.1+, Liquid Glass), built by one person (mahmud,
 - Repo: `github.com/Sadraiii/Overlo4d` (old `RepCounter` URL redirects; both clones in the cloud container are the same repo). The cloud clone folder may still be called `RepCounter`.
 
 ## Tech stack
-- Swift 6 (tools 6.0), SwiftUI, Observation (`@Observable` stores), iOS 26.1 only. No third-party Swift packages. No Swift Anthropic SDK: the Claude API is called by raw HTTP.
+- Swift 6 (tools 6.0), SwiftUI, Observation (`@Observable` stores), iOS 26.1 only. No third-party Swift packages.
 - `Package.swift` (root) defines products `Overlo4d` (app) and `Overlo4dWidget` (extension) plus target `Overlo4dKit`; dependency `Packages/Overlo4dCore` (path).
 - Built and installed with **xtool** (`xtool.yml`), not Xcode. The user runs it in WSL (Ubuntu 24.04) on a Windows PC: `xtool dev` at the repo root with the iPhone plugged in (usbipd-win passthrough, admin PowerShell). No Mac.
 - xtool consequences: no App Intents metadata → **no interactive widgets / Live Activity buttons**; App Group ID is rewritten at signing (read it from `embedded.mobileprovision`, see `SharedStorage.appGroupID`); no iCloud entitlement (backup uses a user-picked folder bookmark instead); the widget needs `-u _main` linker flag (see Package.swift).
@@ -29,7 +29,6 @@ Sources/Overlo4d/         app (SwiftUI), ~19k lines, one folder per feature (bel
 Sources/Overlo4dKit/      shared by app + widget: Theme, SharedStorage, snapshots, Live Activity attributes, SharedViews
 Sources/Overlo4dWidget/   Training/Food/Reps widgets + workout Live Activity
 Packages/Overlo4dCore/    pure-Swift logic + tests, builds and tests on Linux (7.5k lines, ~24 test files)
-cloudflare/coach-mcp/  Cloudflare Worker (JS) = remote MCP server for the Claude connector; has npm tests
 scripts/               anatomy.py (muscle figure), motion_figure.py (exercise figure parts), motion/ (pose dump, figure preview), mockups/*.html + render.js (README screenshots, GIF recorders), render-icons.sh
 docs/images/           README mockup PNGs
 .github/workflows/tests.yml   CI: `swift test` for Overlo4dCore in swift:6.1-noble
@@ -37,7 +36,7 @@ docs/images/           README mockup PNGs
 **Rule of thumb:** anything with logic goes in Overlo4dCore (testable, `public`, `Sendable`, Codable, no UIKit/SwiftUI/HealthKit); stores, views, HealthKit, Keychain, notifications go in `Sources/Overlo4d`.
 
 ## Tabs and app shell
-`Overlo4dApp.swift`: `RootView` TabView with Home, Plans, Start (opens `WorkoutFlowView`; becomes a play icon while a workout is active), History, Progress. A `WorkoutAccessory` mini-bar shows the active workout and, between sets, the rest ring and countdown (inline placement shows just the time); the tab bar minimizes on scroll. Stores are `@State` in `Overlo4dApp` and injected via environment: `GymStore`, `CoachStore`, `FoodStore`, `SleepStore`, `BodyStore`, `ProgramStore`, `BackupStore`, `CoachCloudStore`. Deep links (`onOpenURL`): `overlo4d://reps`, `overlo4d://food`, `overlo4d://train`, `overlo4d://active` (see `AppLink`). Accent colour (10 choices) and light/dark/system are user settings (`Accent`, `AppearanceMode` in Overlo4dKit/Theme.swift, also in shared defaults for widgets).
+`Overlo4dApp.swift`: `RootView` TabView with Home, Plans, Start (opens `WorkoutFlowView`; becomes a play icon while a workout is active), History, Progress. A `WorkoutAccessory` mini-bar shows the active workout and, between sets, the rest ring and countdown (inline placement shows just the time); the tab bar minimizes on scroll. Stores are `@State` in `Overlo4dApp` and injected via environment: `GymStore`, `FoodStore`, `SleepStore`, `BodyStore`, `ProgramStore`, `BackupStore`. Deep links (`onOpenURL`): `overlo4d://reps`, `overlo4d://food`, `overlo4d://train`, `overlo4d://active` (see `AppLink`). Accent colour (10 choices) and light/dark/system are user settings (`Accent`, `AppearanceMode` in Overlo4dKit/Theme.swift, also in shared defaults for widgets).
 
 ## Data and storage
 All JSON in the app's Documents folder unless noted. Every store loads at init and writes atomically; `StoreFile` (Overlo4dCore) keeps safety copies.
@@ -48,8 +47,7 @@ All JSON in the app's Documents folder unless noted. Every store loads at init a
 | `sleep.json` | `SleepStore` | hand-logged nights, tags, feelings |
 | `body.json` | `BodyStore` | measurements (one `BodyEntry` per day) + photo metadata; photos are JPEGs (2048 px, file protection on) in `Documents/ProgressPhotos`, never in the photo library |
 | `programs.json` | `ProgramStore` | strength programs and progress |
-| `coach.json`, `coach-chat.json` | `CoachStore` / chat | saved feedback, chat transcripts |
-| `peptides.json` | `PeptideStore` (created only while the tracker is open) | peptide profiles + log; deliberately **not** in `BackupStore.documentFiles`, widgets, coach or `CoachToolbox`; own JSON export/import |
+| `peptides.json` | `PeptideStore` (created only while the tracker is open) | peptide profiles + log; deliberately **not** in `BackupStore.documentFiles`, or widgets; own JSON export/import |
 | `reps.json`, `activity.json`, `food-widget.json` | App Group container (`SharedStorage`) | quick-rep counters and snapshots the widgets read |
 | `exercises.json` + GIF/photo cache | `ExerciseMediaStore` (Caches-like folder) | Workout API catalogue and downloaded demos, fetched once |
 
@@ -57,7 +55,7 @@ Core model (`Gym/Models.swift`): `Workout` → `[WorkoutExercise]` (`exerciseID`
 
 **Adding a field to a Codable model: make it optional or defaulted** so old `gym.json` and backups still decode.
 
-UserDefaults settings (those that belong to the user are in `BackupStore.settingsKeys` and are backed up; add new ones there): `defaultRestSeconds`, `rest.autoStart`, `rest.sound`, `liveActivity.enabled`, `rest.endDate/total/pausedRemaining` (timer survives restarts), `training.weeklyGoal`, `progression.enabled`, `progression.step`, `home.layout`, `coach.goal`, `coach.model`, `sleep.*`, `clock.*`, `exerciseDemo.style`, `workoutapi.overrides/thumbnails/variant`, `coachCloud.*`, `backup.*`, `progress.range` (not backed up), `food.*`. Secrets (Anthropic key, Workout API key, USDA/Spoonacular keys, coach token) live in the **Keychain** (`Coach/Keychain.swift`), are never committed and are not backed up.
+UserDefaults settings (those that belong to the user are in `BackupStore.settingsKeys` and are backed up; add new ones there): `defaultRestSeconds`, `rest.autoStart`, `rest.sound`, `liveActivity.enabled`, `rest.endDate/total/pausedRemaining` (timer survives restarts), `training.weeklyGoal`, `progression.enabled`, `progression.step`, `home.layout`, `sleep.*`, `clock.*`, `exerciseDemo.style`, `workoutapi.overrides/thumbnails/variant`, `backup.*`, `progress.range` (not backed up), `food.*`. Secrets (Workout API key, USDA/Spoonacular keys) live in the **Keychain** (`Gym/Keychain.swift`), are never committed and are not backed up.
 
 ## Features and where they live
 **Workouts** (`Views/ActiveWorkoutView`, `ExerciseEditorSection`, `SetRow`, `StartWorkoutSheet`, `ExercisePicker`; `Gym/GymStore`, `RestTimer`, `LiveActivityManager`)
@@ -67,9 +65,11 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - Live Activity (`Gym/LiveActivityManager`, `Overlo4dWidget/WorkoutLiveActivity`, `Overlo4dKit/WorkoutActivity`): one activity per workout; `ContentState.phase(isStale:)` gives training / resting / restPaused / restOver / finished. Rest end is the stale date, so "Rest over" shows without the app; countdowns are system timer views, so updates are sent only on real changes. Finishing ends it with a summary kept 15 min on the Lock Screen (`.after`); discarding ends it at once; a relaunch re-attaches by start time (`resume`). Taps open `overlo4d://active` (the running workout, never starts one) or History once finished. Off switch: `liveActivity.enabled`. Layout: expanded island has only small text beside the camera (workout name left, `phase.label` right); the big row sits in the bottom region (`ExpandedIsland`: `SetsRing` "7/18" | exercise + set line | `BigTime`, sized per phase because timer text takes its longest width), plus `RestBar` while resting. Compact times are right-aligned in fixed widths; `ContentState.setLine` reads "Set 3 of 4 · 80 kg × 8" from `nextTarget` (filled by the manager via `Fmt.set` once the set has values). The manager takes `exercises: (UUID) -> ExerciseDef?` (pass `gym.exercise(_:)`). New `ContentState` fields must be optional. No buttons in it (xtool has no App Intents).
 - Progression assistant (`Overlo4dCore/Progression`): increase / add reps / hold / deload (−10% after 3 stuck sessions); step by equipment (2.5 kg bars, 2 kg dumbbells, 5 kg machines), overridable in Settings › Training.
 
-**Plans and programs** (`Views/PlansTab`, `PlanDetailView`, `PlanTemplateViews`; `Program/*`; `Overlo4dCore/Program`, `ProgramCoach`, `PlanTemplates`, `UpNext`)
+**Plans and programs** (`Views/PlansTab`, `PlanDetailView`, `PlanTemplateViews`; `Program/*`; `Overlo4dCore/Program`, `PlanTemplates`, `UpNext`)
 - Plans = saved workout templates. Ready-made routines (full body, upper/lower, PPL, dumbbells, bodyweight; names must exist in `ExerciseLibrary`). "Up next" = plan waited longest with rested muscles.
-- Strength programs: Juggernaut, block, or coach-written; percentages of a training max (90% of 1RM), Squat/Bench/Deadlift/Press names in `Program.swift`; edited in `ProgramEditor`.
+- Strength programs: Juggernaut or block (`Source.coach` only marks programs the removed coach wrote); percentages of a training max (90% of 1RM), Squat/Bench/Deadlift/Press names in `Program.swift`; edited in `ProgramEditor`.
+
+**Training load** (`Views/TrainingLoadViews`, `Gym/GymStore+TrainingLoad`; Overlo4dCore `TrainingLoad`): Home card (`HomeLayout` name `coach`, kept so saved layouts keep their order) and screen with load flags and weekly sets per muscle.
 
 **History / Progress** (`HistoryView`, `MonthCalendar`, `RecordsView`, `ProgressTabView`, `TrendsViews`, `RecapView`, `MilestoneViews`, `RecoveryViews`; Overlo4dCore `Trends`, `Recap`, `Milestones`, `Recovery`, `Strength`)
 - PRs (`RecordKind`), weekly recap, Trends (4w/12w/6m/1y vs previous period, est. 1RM per lift, push/pull/legs/core balance, per-month counts), milestones with tiers + longest streak + six-month consistency grid, muscle recovery (24 h + 6 h per hard set, clamp 24–72 h, sessions <12 h apart merge).
@@ -82,7 +82,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 
 **Food** (`Food/*`; Overlo4dCore `FoodDiary`, `Nutrition*`, `Fasting`, `CommonFoods`, `OpenFoodFacts`, `OnlineFoodSources`): Lifesum-style diary, calorie/macro goals from body+activity, barcode scan (`BarcodeScanner`), search Open Food Facts (no key), USDA FoodData Central and Spoonacular recipes (user's free keys), offline common foods, water, fasting timer, nutrition rating, weight log.
 
-**Sleep** (`Sleep/*`; Overlo4dCore `Sleep`, `SleepInsights`, `SleepLinks`): Health stages + manual logging, sleep score, wind-down/bedtime reminders, caffeine cutoff, "Good night" buttons, tags linked to workouts/food, AI sleep review.
+**Sleep** (`Sleep/*`; Overlo4dCore `Sleep`, `SleepInsights`, `SleepLinks`): Health stages + manual logging, sleep score, wind-down/bedtime reminders, caffeine cutoff, "Good night" buttons, tags linked to workouts/food.
 
 **Body** (`Body/*`; Overlo4dCore `Body`): measurements (body fat and waist also read from Health), progress photos front/side/back, side-by-side and slider compare. The backup copies photos beside its JSON file only when "Include progress photos" is on (`PhotoBackup`, off by default).
 
@@ -99,8 +99,6 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 ## Integrations
 | Service | Where | Notes |
 |---|---|---|
-| Anthropic Messages API | `Overlo4dCore/Coach`, `CoachChat`; `Coach/*` | user's own key in Keychain; default model `claude-haiku-5-5`, Sonnet/Opus selectable; feedback on workouts/overall/sleep, chat with tools (`CoachToolbox`), training-load overtraining check (`TrainingLoad`), program writing (`ProgramCoach`) |
-| Cloudflare Worker MCP connector | `cloudflare/coach-mcp`, `Coach/CoachCloudStore`, `Overlo4dCore/CoachCloud` | no-API-key coaching via the user's Claude plan; app uploads its log to the user's Worker (KV); Claude reads it via a custom connector at `…/mcp/<token>`. Tools: `get_overview`, `get_workouts`, `get_exercise_history`, `search_exercises`, `get_weekly_sets`, `get_sleep/food/body`, `get_plans/programs`, `propose_plan_change`, `propose_program` (applied only on user tap). Cloudflare Root directory must be `cloudflare/coach-mcp`. First phone to connect claims the token |
 | Open Food Facts | `Overlo4dCore/OpenFoodFacts` | barcode + search, no key |
 | USDA FDC / Spoonacular | `Overlo4dCore/OnlineFoodSources` | user keys |
 | Workout API (workoutapi.com) | `Overlo4dCore/WorkoutAPI`, `ExerciseMediaStore` | exercise GIFs, key in Settings, cached |
@@ -115,7 +113,6 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - Cloud container has no `swift` and github/download.swift.org are blocked. Pull the toolchain from Docker Hub's registry API without docker: token from `auth.docker.io` (scope `repository:library/swift:pull`), manifest list for `library/swift:6.1-noble` → amd64 manifest → the ~900 MB layer, `tar -xzf` into a scratch dir, put `usr/bin` on PATH, then `swift test --scratch-path <scratch>/build` (Swift 6.1.3). If rate-limited (TOOMANYREQUESTS) use `https://mirror.gcr.io/v2/library/swift/...` (no token, same paths). Re-read the manifest each time; digests change. Don't run this from several threads at once.
 - `scripts/motion/preview.sh page.html [squat,curl]` compiles `MotionFigureView.swift` and `MotionShapes.swift` against a small stand-in for SwiftUI (`scripts/motion/preview/`) that records Canvas drawing as SVG. It is a real Swift 6 type check of that code on Linux and shows what it draws; add to the stand-in when the figure code uses a new SwiftUI call. Name a few moves: the page of all 80 is hundreds of MB and too big for a browser. The same trick can check other Canvas-only code.
 - Re-run only failing tests while fixing, then the full suite once.
-- Worker: `cd cloudflare/coach-mcp && npm test`.
 - README mockups are HTML rendered with Playwright: `scripts/mockups/render.js` (screens.html, widgets.html, muscle-gifs.js). Screenshots in README/docs are mockups, not simulator captures. Project files copies go under `/mnt/project-files/<topic>/`.
 
 ## Conventions
@@ -123,7 +120,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.27 / 27, stage "Beta".
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.28 / 28, stage "Beta".
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.
@@ -133,7 +130,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Commit straight to `main`. No branches, no PRs.** Always `git pull --rebase origin main` first: other Claude threads commit to main concurrently (e.g. muscle GIFs, new features).
 - Commit messages are 1 to 5 lines. **No** Claude Code, Co-Authored-By or session attribution lines, no model names.
 - Push with `git push origin main`; retry network errors with backoff.
-- Pushes to main on GitHub trigger Cloudflare deploy of the Worker and the Overlo4dCore CI.
+- Pushes to main on GitHub trigger the Overlo4dCore CI.
 
 ## Working with the user
 mahmud is on a Windows PC only (no Mac). They can't see cloud-container output, so deliver previews as images/files in `/mnt/project-files/`. Verify claims before stating them; say plainly when app-layer code is uncompiled. Release notes the user reads are the `Changelog` entries.

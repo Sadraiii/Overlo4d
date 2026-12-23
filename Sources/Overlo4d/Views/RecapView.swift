@@ -68,7 +68,7 @@ struct RecapView: View {
                 }
 
                 if let report = gym.weeklyReport(weekOf: weekStart) {
-                    CoachReportCard(report: report)
+                    WeeklyReportCard(report: report)
                 }
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {

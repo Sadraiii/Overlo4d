@@ -3,7 +3,7 @@ import Overlo4dCore
 
 extension Muscle {
     /// Muscles the load check expects some direct work for.
-    static let coachWatch: [Muscle] = [.chest, .lats, .upperBack, .sideDelts, .rearDelts, .biceps, .triceps, .quads, .hamstrings, .glutes]
+    static let loadWatch: [Muscle] = [.chest, .lats, .upperBack, .sideDelts, .rearDelts, .biceps, .triceps, .quads, .hamstrings, .glutes]
 
     /// The label for a muscle key from Overlo4dCore.
     static func label(_ key: String) -> String {
@@ -44,70 +44,9 @@ extension GymStore {
         TrainingLoad.report(
             muscleWork,
             now: now,
-            watch: Muscle.coachWatch.map(\.rawValue),
+            watch: Muscle.loadWatch.map(\.rawValue),
             pairs: Self.balancePairs
         )
-    }
-
-    /// The text sent to Claude: the last 4 weeks of workouts and other activity, the weekly sets
-    /// per muscle, the load check and any sleep. `focus` is included and marked even when it is older.
-    /// `sleepReview` asks about sleep instead of training.
-    func coachPrompt(focus: Workout?, goal: String, sleep: [String] = [], nutrition: [String] = [], sleepReview: Bool = false, now: Date = .now) -> String {
-        let since = Calendar.current.date(byAdding: .day, value: -28, to: now) ?? now
-        var recent = Array(workouts.filter { $0.startedAt >= since && $0.startedAt <= now }.prefix(40))
-        if let focus, !recent.contains(where: { $0.id == focus.id }) { recent.append(focus) }
-
-        var digest = recent.map { workout in
-            DigestWorkout(
-                name: workout.name,
-                date: workout.startedAt,
-                minutes: Int(workout.duration / 60),
-                exercises: workout.exercises.map { item in
-                    let def = exercise(item.exerciseID)
-                    return DigestWorkout.Exercise(
-                        name: def?.name ?? "Deleted exercise",
-                        muscles: def.map(Self.muscleText) ?? "",
-                        sets: item.sets.map { set in
-                            let text = Fmt.set(set, kind: def?.kind ?? .weightReps, unit: .kg)
-                            return set.type == .normal ? text : "\(set.type.badge) \(text)"
-                        },
-                        notes: item.notes
-                    )
-                },
-                notes: workout.notes,
-                isFocus: workout.id == focus?.id
-            )
-        }
-        // Runs, rides and the like from Apple Health count towards recovery too.
-        for activity in healthWorkouts where activity.start >= since && activity.start <= now && !activity.isStrengthLike {
-            var name = "\(activity.name) (from \(activity.sourceName)"
-            if let meters = activity.meters, meters > 0 { name += ", \(Pace.distance(meters))" }
-            name += ")"
-            digest.append(DigestWorkout(name: name, date: activity.start, minutes: Int(activity.duration / 60), exercises: []))
-        }
-
-        let report = loadReport(now: now)
-        let weekly = report.lastWeek
-            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-            .map { (muscle: Muscle.label($0.key), sets: $0.value, usual: report.usualWeek[$0.key]) }
-
-        let focusKind: CoachFocus = sleepReview ? .sleep : focus.map { .workout(name: $0.name, date: $0.startedAt) } ?? .overall
-        return CoachAPI.prompt(
-            focus: focusKind,
-            goal: goal,
-            workouts: digest,
-            load: report.flags.map { "\($0.title). \($0.detail)" },
-            weekly: weekly,
-            sleep: sleep,
-            nutrition: nutrition,
-            now: now
-        )
-    }
-
-    /// "Chest; also Front delts, Triceps".
-    nonisolated private static func muscleText(_ def: ExerciseDef) -> String {
-        let primary = def.primary.isEmpty ? def.muscle.label : def.primary.map(\.label).joined(separator: ", ")
-        return def.secondary.isEmpty ? primary : "\(primary); also \(def.secondary.map(\.label).joined(separator: ", "))"
     }
 }
 

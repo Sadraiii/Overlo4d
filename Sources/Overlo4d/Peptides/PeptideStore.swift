@@ -4,7 +4,7 @@ import Overlo4dCore
 
 /// The private peptide tracker's data. It lives in its own file (peptides.json) and is created
 /// only while the tracker is open, so nothing else in the app reads it: not the widgets, the
-/// coach, the iCloud backup or search. Export and import are done from inside the tracker.
+/// iCloud backup or search. Export and import are done from inside the tracker.
 @MainActor
 @Observable
 final class PeptideStore {

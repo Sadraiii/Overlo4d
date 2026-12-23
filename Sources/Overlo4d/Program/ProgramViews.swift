@@ -30,7 +30,7 @@ struct ProgramsSection: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Get stronger with a program").font(Typo.body(15, .semibold)).foregroundStyle(Theme.ink)
-                            Text("Juggernaut 16 weeks, a 4–8 week block, or one the coach writes for you.")
+                            Text("Juggernaut 16 weeks, or a 4–8 week block.")
                                 .font(Typo.body(13))
                                 .foregroundStyle(Theme.ink3)
                                 .multilineTextAlignment(.leading)
@@ -315,14 +315,13 @@ struct ProgramDayCard: View {
     }
 }
 
-/// Sets up a program: a template from one-rep maxes, or one the coach writes.
+/// Sets up a program from a template and one-rep maxes.
 struct NewProgramSheet: View {
     enum Kind: String, CaseIterable, Identifiable {
-        case coach, juggernaut, block
+        case juggernaut, block
         var id: String { rawValue }
         var label: String {
             switch self {
-            case .coach: "Coach"
             case .juggernaut: "Juggernaut"
             case .block: "Block"
             }
@@ -331,7 +330,6 @@ struct NewProgramSheet: View {
 
     @Environment(ProgramStore.self) private var store
     @Environment(GymStore.self) private var gym
-    @Environment(CoachStore.self) private var coach
     @Environment(\.dismiss) private var dismiss
 
     @State var kind: Kind = .juggernaut
@@ -340,10 +338,6 @@ struct NewProgramSheet: View {
 
     @State private var maxes: [String: Double] = [:]
     @State private var blockWeeks = 6
-    @State private var coachWeeks = 12
-    @State private var days = 4
-    @State private var notes = ""
-    @State private var task: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -373,7 +367,7 @@ struct NewProgramSheet: View {
                 } header: {
                     Text("One-rep maxes")
                 } footer: {
-                    Text("Filled in from your log where possible. Leave a lift empty to skip it\(kind == .coach ? ", or let the coach estimate it" : "; enter at least one"). Weights use 90 % of these.")
+                    Text("Filled in from your log where possible. Leave a lift empty to skip it; enter at least one. Weights use 90 % of these.")
                 }
                 .cardRow()
 
@@ -385,31 +379,6 @@ struct NewProgramSheet: View {
                         Stepper("\(blockWeeks) weeks", value: $blockWeeks, in: 4...8)
                     }
                     .cardRow()
-                case .coach:
-                    if !coach.hasKey {
-                        Section {
-                            CoachKeyPrompt()
-                                .buttonStyle(.borderless)
-                        }
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    }
-                    Section {
-                        Stepper("\(coachWeeks) weeks", value: $coachWeeks, in: 4...16)
-                        Stepper("\(days) days a week", value: $days, in: 2...6)
-                        TextField("Anything else? e.g. bigger bench, sore knee, no deadlifts", text: $notes, axis: .vertical)
-                            .lineLimit(2...5)
-                    } footer: {
-                        Text("Goal: \(CoachGoal.current.label). The coach also reads your last 8 weeks of training. Uses \(coach.model.label) with your API key.")
-                    }
-                    .cardRow()
-
-                    if let error = store.error {
-                        Section {
-                            Label(error.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.danger)
-                        }
-                        .cardRow()
-                    }
                 }
             }
             .screenBackground()
@@ -418,47 +387,28 @@ struct NewProgramSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") {
-                        task?.cancel()
-                        dismiss()
-                    }
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Button(action: create) {
-                    if store.isGenerating {
-                        HStack(spacing: 10) {
-                            ProgressView().tint(Theme.accentInk)
-                            Text("Writing your program…")
-                        }
-                    } else {
-                        Text(kind == .coach ? "Write my program" : "Create program")
-                    }
-                }
-                .buttonStyle(.bigPrimary)
-                .disabled(!canCreate)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                Button("Create program", action: create)
+                    .buttonStyle(.bigPrimary)
+                    .disabled(validMaxes.isEmpty)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
             }
             .onAppear(perform: fillMaxes)
         }
-        .interactiveDismissDisabled(store.isGenerating)
     }
 
     private var explanation: String {
         switch kind {
-        case .coach: "The coach writes a program around your goal, your lifts and what you already do, with phases, deloads and how to progress."
         case .juggernaut: "16 weeks in four waves of 10s, 8s, 5s and 3s. Each wave ends with a rep-out set that raises your weights, then a deload."
         case .block: "A short block: weights go up and reps go down every week, a rep-out set at the peak, then a deload."
         }
     }
 
     private var validMaxes: [String: Double] { maxes.filter { $0.value > 0 } }
-
-    private var canCreate: Bool {
-        if store.isGenerating { return false }
-        return kind == .coach ? coach.hasKey : !validMaxes.isEmpty
-    }
 
     private func fillMaxes() {
         guard maxes.isEmpty else { return }
@@ -473,14 +423,6 @@ struct NewProgramSheet: View {
             finish(ProgramTemplates.juggernaut(oneRepMaxes: validMaxes, start: .now))
         case .block:
             finish(ProgramTemplates.block(weeks: blockWeeks, oneRepMaxes: validMaxes, start: .now))
-        case .coach:
-            let request = ProgramRequest(weeks: coachWeeks, daysPerWeek: days, goal: CoachGoal.current.label, notes: notes, oneRepMaxes: validMaxes)
-            task = Task {
-                if let program = await store.generate(request, gym: gym, coach: coach) {
-                    onCreated(program)
-                    dismiss()
-                }
-            }
         }
     }
 
@@ -488,35 +430,5 @@ struct NewProgramSheet: View {
         store.add(program)
         onCreated(program)
         dismiss()
-    }
-}
-
-/// On the coach screen: have the coach write a strength program.
-struct CoachProgramRow: View {
-    @State private var showing = false
-
-    var body: some View {
-        Button {
-            showing = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Write me a strength program").font(Typo.body(15, .semibold))
-                    Text("4–16 weeks with phases, deloads and weights filled in. It shows up in Plans.")
-                        .font(Typo.body(13))
-                        .foregroundStyle(Theme.ink3)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
-            }
-            .foregroundStyle(Theme.ink)
-            .card(padding: 14, cornerRadius: 20)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .sheet(isPresented: $showing) { NewProgramSheet(kind: .coach) }
     }
 }
