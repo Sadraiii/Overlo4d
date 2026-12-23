@@ -65,7 +65,11 @@ jobs:
         run: |
           xcodebuild build -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning:|BUILD" || true
-          grep -q "BUILD SUCCEEDED" build.log
+          if ! grep -q "BUILD SUCCEEDED" build.log; then
+            # Print the compiler's messages in the job log; the full log is in the artifact.
+            grep -n -B3 -A12 -E "error:|Stack dump|unable to type-check|Command SwiftCompile failed" build.log | head -400
+            exit 1
+          fi
 
       - name: Archive
         if: steps.secrets.outputs.present == 'true'
@@ -79,7 +83,10 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             | tee archive.log | grep -E "error:|warning:|ARCHIVE" || true
-          grep -q "ARCHIVE SUCCEEDED" archive.log
+          if ! grep -q "ARCHIVE SUCCEEDED" archive.log; then
+            grep -n -B3 -A12 -E "error:|Stack dump|unable to type-check|Command SwiftCompile failed" archive.log | head -400
+            exit 1
+          fi
 
       - name: Upload to TestFlight
         if: steps.secrets.outputs.present == 'true'
