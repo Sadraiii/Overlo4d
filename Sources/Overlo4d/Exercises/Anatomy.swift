@@ -120,9 +120,9 @@ enum MuscleRole: CaseIterable {
     var color: Color {
         switch self {
         case .primary: Theme.accent
-        case .secondary: Theme.accent.mix(with: Theme.card, by: 0.45)
+        case .secondary: Theme.accent.mix(with: Theme.card, by: 0.35)
         // Any paler and it can't be told from an untrained muscle.
-        case .tertiary: Theme.accent.mix(with: Theme.card, by: 0.62)
+        case .tertiary: Theme.accent.mix(with: Theme.card, by: 0.6)
         }
     }
 
@@ -307,13 +307,17 @@ struct AnatomyFigure: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    // Stronger greys than the theme's lines, so the body reads at a glance, matching the animated
+    // exercise figure.
     /// The body behind the muscles, and the gaps between them.
-    static let skin = Theme.line
+    static let skin = Color(light: 0xD9DDD6, dark: 0x3A403A)
     /// Muscles the workout or exercise doesn't touch, a step darker than the skin so every muscle
     /// stays readable when nothing is highlighted.
-    static let untrained = Theme.line2.mix(with: Theme.ink, by: 0.07)
+    static let untrained = Color(light: 0xB9BFB6, dark: 0x596159)
     /// Parts that aren't tracked as muscles, such as the neck and kneecaps.
-    static let tissue = Theme.line.mix(with: Theme.line2, by: 0.55)
+    static let tissue = Color(light: 0xCBD0C8, dark: 0x495049)
+    /// The line round the silhouette, so the body stands out from the card.
+    static let edge = Color(light: 0x7F877D, dark: 0x8B948A)
     /// Room around the figure, in figure units.
     private static let pad = 3.0
 
@@ -527,6 +531,8 @@ private struct FigureDrawing {
         let scale = size.width / (AnatomyShapes.width + pad * 2)
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: pad, y: -top)
+        // Half of the edge stroke ends up under the fill, leaving a thin outline outside the body.
+        context.stroke(body, with: .color(AnatomyFigure.edge), style: StrokeStyle(lineWidth: max(1.8, 1 / scale), lineJoin: .round))
         // The silhouette in the skin colour, a touch darker toward its sides so it reads as round.
         context.fill(body, with: .color(skin))
         context.fill(body, with: .linearGradient(
@@ -555,7 +561,7 @@ private struct FigureDrawing {
         }
         // A rim of skin around the body (half of this width falls inside the clip), so no muscle
         // touches the edge.
-        context.stroke(body, with: .color(skin), style: StrokeStyle(lineWidth: max(3.2, 1 / scale), lineJoin: .round))
+        context.stroke(body, with: .color(skin), style: StrokeStyle(lineWidth: max(2, 1 / scale), lineJoin: .round))
         if let selected {
             let width = max(1.5, 0.5 / scale)
             for region in regions where region.muscle == selected && !region.detail {
@@ -602,7 +608,7 @@ private struct FigureDrawing {
         // muscle heads are finer, and left out where they'd only add noise.
         let width = region.detail
             ? (scale >= 0.4 ? max(0.7, 0.3 / scale) : 0)
-            : max(1.5, 0.5 / scale)
+            : max(1.1, 0.5 / scale)
         if width > 0 {
             layer.stroke(region.path, with: .color(skin), style: StrokeStyle(lineWidth: width, lineJoin: .round))
         }

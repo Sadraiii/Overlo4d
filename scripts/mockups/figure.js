@@ -74,6 +74,7 @@ function drawFigure(svg, view, fill, opts = {}) {
     return p;
   };
   g.insertAdjacentHTML('beforeend', `<clipPath id="${id}"><path d="${ANATOMY.outline}"/></clipPath>`);
+  el(g, ANATOMY.outline, { fill: 'none', stroke: 'var(--edge)', 'stroke-width': 1.8 });
   el(g, ANATOMY.outline, { fill: 'var(--body)' });
   el(g, ANATOMY.outline, { fill: 'url(#figBody)' });
   const inner = document.createElementNS(FIG_NS, 'g');
@@ -106,14 +107,14 @@ function drawFigure(svg, view, fill, opts = {}) {
       }
     }
     if (k > 0) el(layer, d, { fill: '#fff', 'fill-opacity': .1 * k });
-    el(layer, d, { fill: 'none', stroke: 'var(--body)', 'stroke-width': detail ? .7 : 1.5 });
+    el(layer, d, { fill: 'none', stroke: 'var(--body)', 'stroke-width': detail ? .7 : 1.1 });
   };
   const regions = ANATOMY[view], ks = regions.map(tension);
   regions.forEach((r, i) => { if (!ks[i]) paint(r, i, 0); });
   ANATOMY[view + 'Lines'].forEach(d => el(inner, d, { fill: 'none', stroke: 'var(--muscle)', 'stroke-width': 1.1 }));
   regions.forEach((r, i) => { if (ks[i]) paint(r, i, ks[i]); });
   // A rim of skin around the body, so no muscle touches the edge.
-  el(inner, ANATOMY.outline, { fill: 'none', stroke: 'var(--body)', 'stroke-width': 3.2 });
+  el(inner, ANATOMY.outline, { fill: 'none', stroke: 'var(--body)', 'stroke-width': 2 });
   if (opts.selected) regions.forEach(([m, d, detail]) => {
     if (m === opts.selected && !detail) el(inner, d, { fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5 });
   });
