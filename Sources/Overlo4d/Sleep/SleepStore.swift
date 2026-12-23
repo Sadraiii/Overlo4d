@@ -100,7 +100,16 @@ final class SleepStore {
     private static let caffeineID = "sleep.caffeine"
 
     init() {
-        file = (try? Data(contentsOf: Self.fileURL)).flatMap { try? JSONDecoder().decode(File.self, from: $0) } ?? File()
+        var file = File()
+        if let raw = try? Data(contentsOf: Self.fileURL) {
+            if let decoded = try? JSONDecoder().decode(File.self, from: raw) {
+                file = decoded
+            } else {
+                // Kept for recovery instead of being overwritten by the next save.
+                StoreFile.setAside(Self.fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
+            }
+        }
+        self.file = file
     }
 
     // MARK: Nights

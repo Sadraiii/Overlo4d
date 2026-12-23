@@ -26,7 +26,16 @@ final class ProgramStore {
     private static let fileURL = URL.documentsDirectory.appending(path: "programs.json")
 
     init() {
-        programs = (try? Data(contentsOf: Self.fileURL)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }?.programs ?? []
+        var programs: [StrengthProgram] = []
+        if let raw = try? Data(contentsOf: Self.fileURL) {
+            if let decoded = try? JSONDecoder().decode(Saved.self, from: raw) {
+                programs = decoded.programs
+            } else {
+                // Kept for recovery instead of being overwritten by the next save.
+                StoreFile.setAside(Self.fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
+            }
+        }
+        self.programs = programs
     }
 
     private func save() {

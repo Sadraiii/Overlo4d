@@ -81,8 +81,8 @@ final class CoachStore {
     init() {
         hasKey = Keychain.read(Self.keyAccount)?.isEmpty == false
         modelID = UserDefaults.standard.string(forKey: Self.modelKey) ?? CoachModel.haiku.rawValue
-        saved = (try? Data(contentsOf: Self.fileURL)).flatMap { try? JSONDecoder().decode([String: Saved].self, from: $0) } ?? [:]
-        let chatFile = (try? Data(contentsOf: Self.chatURL)).flatMap { try? JSONDecoder().decode(ChatFile.self, from: $0) }
+        saved = Self.load([String: Saved].self, from: Self.fileURL) ?? [:]
+        let chatFile = Self.load(ChatFile.self, from: Self.chatURL)
         chat = chatFile?.messages ?? []
         chatApplied = chatFile?.applied ?? []
     }
@@ -146,6 +146,14 @@ final class CoachStore {
         } catch {
             errors[key] = .network(error.localizedDescription)
         }
+    }
+
+    /// The decoded file, or nil. A file that can't be decoded is set aside, so the next save doesn't overwrite it.
+    private static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+        guard let raw = try? Data(contentsOf: url) else { return nil }
+        if let decoded = try? JSONDecoder().decode(type, from: raw) { return decoded }
+        StoreFile.setAside(url, stamp: String(Int(Date.now.timeIntervalSince1970)))
+        return nil
     }
 
     private func save() {

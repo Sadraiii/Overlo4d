@@ -70,8 +70,8 @@ final class CoachCloudStore {
         let snapshot = toolbox.snapshot(goal: CoachGoal.current.label)
         if !force, snapshot.fingerprint == UserDefaults.standard.string(forKey: Keys.fingerprint) { return }
         // Finish the upload when the app was just sent to the background.
-        let task = UIApplication.shared.beginBackgroundTask(withName: "Coach sync")
-        defer { UIApplication.shared.endBackgroundTask(task) }
+        let activity = BackgroundActivity(name: "Coach sync")
+        defer { activity.end() }
         await upload(snapshot, to: cloud)
     }
 
@@ -141,5 +141,22 @@ final class CoachCloudStore {
         case let error as URLError: "Couldn't reach your coach server. \(error.localizedDescription)"
         default: error.localizedDescription
         }
+    }
+}
+
+/// Background time for a network call. Without an expiration handler iOS kills the app when the
+/// time runs out mid-upload (slow network); this ends the task instead.
+@MainActor
+private final class BackgroundActivity {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

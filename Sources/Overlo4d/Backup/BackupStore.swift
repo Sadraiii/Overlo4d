@@ -89,7 +89,7 @@ final class BackupStore {
             backUpNow()
         } else {
             // A new phone picking the old phone's folder: don't add a backup of the still-empty app on the way out.
-            UserDefaults.standard.set(snapshot().fingerprint, forKey: Keys.fingerprint)
+            if let current = try? snapshot() { UserDefaults.standard.set(current.fingerprint, forKey: Keys.fingerprint) }
         }
     }
 
@@ -139,10 +139,14 @@ final class BackupStore {
     // MARK: Backing up
 
     /// Collects the data files and settings as they are on disk now. The stores save on every change.
-    private func snapshot() -> Backup {
+    /// Throws when a file exists but can't be read (for example while the phone is locked), so a backup
+    /// never leaves a file out: restoring one that did would delete that data.
+    private func snapshot() throws -> Backup {
         var files: [String: Data] = [:]
         for file in Self.documentFiles + Self.sharedFiles {
-            if let data = try? Data(contentsOf: Self.location(of: file)) { files[file] = data }
+            let url = Self.location(of: file)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            files[file] = try Data(contentsOf: url)
         }
         var settings: [String: Any] = [:]
         for key in Self.settingsKeys {
@@ -160,8 +164,8 @@ final class BackupStore {
 
     /// Called when the app goes to the background. Skips it when nothing changed since the last backup.
     func backUpIfChanged() {
-        guard autoBackup, isSetUp else { return }
-        let backup = snapshot()
+        // A file that can't be read now is tried again the next time the app leaves the foreground.
+        guard autoBackup, isSetUp, let backup = try? snapshot() else { return }
         guard backup.fingerprint != UserDefaults.standard.string(forKey: Keys.fingerprint) else { return }
         // Finish writing even if the app is suspended right after.
         let task = UIApplication.shared.beginBackgroundTask(withName: "Backup")
@@ -170,7 +174,11 @@ final class BackupStore {
     }
 
     func backUpNow() {
-        write(snapshot())
+        do {
+            write(try snapshot())
+        } catch {
+            problem = "Couldn't read the data on this iPhone. Unlock it and try again."
+        }
     }
 
     private func write(_ backup: Backup) {
@@ -228,16 +236,16 @@ final class BackupStore {
     /// Replaces the data on this phone with the backup. What's here now is kept in Documents as
     /// "before-restore.json", so a mistaken restore can be undone. The stores have to be reloaded afterwards.
     func restore(_ backup: Backup) throws {
-        if let data = try? snapshot().encoded() {
-            try? data.write(to: Self.beforeRestoreURL, options: .atomic)
-        }
+        // Without the undo copy a mistaken restore can't be taken back, so don't start.
+        let current = try snapshot()
+        try current.encoded().write(to: Self.beforeRestoreURL, options: .atomic)
 
-        for (file, data) in backup.restorable(Self.knownFiles) where file != Self.settingsFile {
-            try data.write(to: Self.location(of: file), options: .atomic)
-        }
-        // Files the backup doesn't have go back to empty, so the result matches the backup.
-        for file in Self.documentFiles + Self.sharedFiles where backup.files[file] == nil {
-            try? FileManager.default.removeItem(at: Self.location(of: file))
+        do {
+            try Self.replaceFiles(with: backup)
+        } catch {
+            // Don't leave a mix of restored and old files: put back what was here.
+            try? Self.replaceFiles(with: current)
+            throw error
         }
         if let data = backup.files[Self.settingsFile],
            let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -245,8 +253,18 @@ final class BackupStore {
             for key in Self.sharedSettingsKeys { if let value = settings[key] { SharedStorage.defaults.set(value, forKey: key) } }
         }
         // The restored data came from a backup: only back up again once something changes.
-        UserDefaults.standard.set(snapshot().fingerprint, forKey: Keys.fingerprint)
+        if let restored = try? snapshot() { UserDefaults.standard.set(restored.fingerprint, forKey: Keys.fingerprint) }
         problem = nil
+    }
+
+    /// Writes the backup's data files. Files the backup doesn't have go back to empty, so the result matches the backup.
+    private static func replaceFiles(with backup: Backup) throws {
+        for (file, data) in backup.restorable(knownFiles) where file != settingsFile {
+            try data.write(to: location(of: file), options: .atomic)
+        }
+        for file in documentFiles + sharedFiles where backup.files[file] == nil {
+            try? FileManager.default.removeItem(at: location(of: file))
+        }
     }
 
     private static let beforeRestoreURL = URL.documentsDirectory.appending(path: "before-restore.json")

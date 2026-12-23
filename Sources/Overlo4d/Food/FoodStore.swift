@@ -294,7 +294,7 @@ final class FoodStore {
         center.add(UNNotificationRequest(
             identifier: Self.fastNotificationID,
             content: content,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: goal.timeIntervalSinceNow, repeats: false)
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, goal.timeIntervalSinceNow), repeats: false)
         ))
     }
 

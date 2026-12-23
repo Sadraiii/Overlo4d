@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Observation
 import Overlo4dCore
 import UIKit
@@ -115,10 +116,19 @@ final class BodyStore {
         UIImage(contentsOfFile: url(of: photo).path)
     }
 
-    /// A small copy for grids, cached in memory.
+    /// A small copy for grids, cached in memory. ImageIO scales while decoding, so a grid doesn't decode
+    /// every 2048 px photo in full on the main thread (about 12 MB each) just to shrink it.
     func thumbnail(_ photo: ProgressPhoto) -> UIImage? {
         if let cached = thumbnails.object(forKey: photo.fileName as NSString) { return cached }
-        guard let thumbnail = image(photo)?.preparingThumbnail(of: CGSize(width: 360, height: 480)) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: 480,
+        ]
+        guard let source = CGImageSourceCreateWithURL(url(of: photo) as CFURL, nil),
+              let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let thumbnail = UIImage(cgImage: cgImage)
         thumbnails.setObject(thumbnail, forKey: photo.fileName as NSString)
         return thumbnail
     }
