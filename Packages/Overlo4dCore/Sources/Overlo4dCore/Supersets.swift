@@ -32,6 +32,14 @@ public enum Supersets {
         return position == .none || position == .last
     }
 
+    /// Like `restsAfter(index:in:)`, knowing which exercise comes next (`next(after:in:remaining:)`):
+    /// no rest only while the round goes on to a later member of the same group. When the later
+    /// members are out of sets (a group of 4 × A and 3 × B), the round ends here and rests too.
+    public static func restsAfter(index: Int, in ids: [UUID?], next: Int?) -> Bool {
+        guard let next, next > index else { return true }
+        return !members(of: index, in: ids).contains(next)
+    }
+
     /// Puts the exercises at `anchor` and `other` in one superset. `other` joins the anchor's group
     /// and moves to just after it; when only `other` is in a superset, the anchor joins that one
     /// instead. Returns the new order (indices into the original list) and the IDs in that order.

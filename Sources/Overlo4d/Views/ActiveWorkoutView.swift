@@ -205,8 +205,9 @@ struct ActiveWorkoutView: View {
         guard let index = draft.exercises.firstIndex(where: { $0.id == exercise.id }) else { return }
         let ids = draft.exercises.supersetIDs
         let remaining = draft.exercises.map { $0.sets.filter { !$0.isDone }.count }
+        let upcoming = Supersets.next(after: index, in: ids, remaining: remaining)
         // "Up next" moves to its new exercise rather than jumping.
-        if let next = Supersets.next(after: index, in: ids, remaining: remaining) {
+        if let next = upcoming {
             let target = draft.exercises[next]
             let number = target.sets.count - remaining[next] + 1
             Motion.animate { nextUp = NextUp(exerciseID: target.id, text: "\(gym.name(of: target.exerciseID)) · set \(number) of \(target.sets.count)") }
@@ -215,8 +216,13 @@ struct ActiveWorkoutView: View {
         } else {
             Motion.animate { nextUp = NextUp(exerciseID: nil, text: "All sets done") }
         }
-        guard rest.autoStart, Supersets.restsAfter(index: index, in: ids) else { return }
-        rest.start(seconds: draft.exercises[index].restSeconds)
+        // A round also ends early when the later exercises of the group are out of sets.
+        guard rest.autoStart, Supersets.restsAfter(index: index, in: ids, next: upcoming) else { return }
+        // A drop set follows straight on, without a rest.
+        if upcoming == index, draft.exercises[index].sets.first(where: { !$0.isDone })?.type == .drop { return }
+        // The group's rest is set on its last exercise (the only one that shows it).
+        let restIndex = Supersets.members(of: index, in: ids).last ?? index
+        rest.start(seconds: draft.exercises[restIndex].restSeconds)
     }
 }
 

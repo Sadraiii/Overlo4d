@@ -31,6 +31,26 @@ private let b = UUID()
         #expect(Supersets.restsAfter(index: 0, in: [a, nil]))
     }
 
+    @Test func restWhenRoundEndsEarly() {
+        let ids: [UUID?] = [a, a, nil]
+        // Round goes on to the partner: no rest.
+        #expect(!Supersets.restsAfter(index: 0, in: ids, next: 1))
+        // Last member, back to the first: rest between rounds.
+        #expect(Supersets.restsAfter(index: 1, in: ids, next: 0))
+        // Partner is out of sets (4 × A, 3 × B): A's extra set ends the round.
+        #expect(Supersets.restsAfter(index: 0, in: ids, next: 0))
+        #expect(Supersets.restsAfter(index: 0, in: ids, next: 2))
+        #expect(Supersets.restsAfter(index: 0, in: ids, next: nil))
+        // On its own: always rests.
+        #expect(Supersets.restsAfter(index: 2, in: ids, next: 2))
+        // Matches the plain rule when the round goes on normally.
+        let remaining = [2, 2, 3]
+        for index in ids.indices {
+            let next = Supersets.next(after: index, in: ids, remaining: remaining)
+            #expect(Supersets.restsAfter(index: index, in: ids, next: next) == Supersets.restsAfter(index: index, in: ids))
+        }
+    }
+
     @Test func linkMovesOtherNextToAnchor() {
         let result = Supersets.link(0, with: 2, in: [nil, nil, nil], newID: a)
         #expect(result.order == [0, 2, 1])

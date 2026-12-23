@@ -261,6 +261,8 @@ final class GymStore {
         }
         guard !workout.exercises.isEmpty else { return false }
         workouts.insert(workout, at: 0)
+        // The start may have been moved to an earlier day, so keep history newest first.
+        workouts.sort { $0.startedAt > $1.startedAt }
         activeWorkout = nil
         summaryWorkout = workout
         recomputeRecords()
