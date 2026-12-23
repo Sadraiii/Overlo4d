@@ -255,11 +255,14 @@ struct ProgressOverview: View {
             HealthWeightCard()
 
             // Averaged over the last 4 weeks, or since the first workout for newer users.
-            let muscleSince = min(max(Calendar.current.date(byAdding: .day, value: -28, to: .now) ?? .now, gym.workouts.last?.startedAt ?? .now), .now)
+            let fourWeeksAgo = Calendar.current.date(byAdding: .day, value: -28, to: .now) ?? .now
+            let muscleSince = min(max(fourWeeksAgo, gym.workouts.last?.startedAt ?? .now), .now)
             let muscleVolume = gym.weeklyMuscleSets(in: DateInterval(start: muscleSince, end: .now))
             if !muscleVolume.isEmpty {
                 SectionHead("Muscles")
-                MuscleVolumeCard(weeklySets: muscleVolume, caption: "Average working sets per week, last 4 weeks")
+                MuscleVolumeCard(weeklySets: muscleVolume, caption: muscleSince > fourWeeksAgo
+                    ? "Average working sets per week, since your first workout"
+                    : "Average working sets per week, last 4 weeks")
                     .card()
             }
 

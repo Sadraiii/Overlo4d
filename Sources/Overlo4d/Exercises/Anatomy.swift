@@ -1,5 +1,6 @@
 import SwiftUI
 import Overlo4dKit
+import Overlo4dCore
 
 /// Muscles drawn on the anatomy figure.
 enum Muscle: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -362,7 +363,7 @@ struct AnatomyFigure: View {
         if let weeklySets {
             let sets = weeklySets[muscle] ?? 0
             guard let zone = VolumeZone(sets: sets) else { return "Not trained" }
-            return "\(VolumeZone.format(sets)) sets a week, \(zone.label)"
+            return "\(MuscleVolume.setsText(sets)) a week, \(zone.label)"
         }
         if primary.contains(muscle) { return MuscleRole.primary.label }
         if secondary.contains(muscle) { return MuscleRole.secondary.label }
@@ -398,6 +399,7 @@ struct AnatomyFigure: View {
             lines: back ? Figure.backLines : Figure.frontLines,
             selected: selected,
             skin: Self.skin,
+            edge: Self.edge,
             tissue: Self.tissue,
             untrained: Self.untrained,
             ink: Theme.ink,
@@ -514,6 +516,7 @@ private struct FigureDrawing {
     let lines: [Path]
     let selected: Muscle?
     let skin: Color
+    let edge: Color
     let tissue: Color
     let untrained: Color
     let ink: Color
@@ -532,7 +535,7 @@ private struct FigureDrawing {
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: pad, y: -top)
         // Half of the edge stroke ends up under the fill, leaving a thin outline outside the body.
-        context.stroke(body, with: .color(AnatomyFigure.edge), style: StrokeStyle(lineWidth: max(1.8, 1 / scale), lineJoin: .round))
+        context.stroke(body, with: .color(edge), style: StrokeStyle(lineWidth: max(1.8, 1 / scale), lineJoin: .round))
         // The silhouette in the skin colour, a touch darker toward its sides so it reads as round.
         context.fill(body, with: .color(skin))
         context.fill(body, with: .linearGradient(
@@ -902,7 +905,7 @@ struct MuscleVolumeCard: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, -8)
-        .accessibilityLabel("\(muscle.label), \(VolumeZone.format(sets)) sets a week, \(zone?.label ?? "not trained")")
+        .accessibilityLabel("\(muscle.label), \(MuscleVolume.setsText(sets)) a week, \(zone?.label ?? "not trained")")
         .accessibilityAddTraits(selected == muscle ? .isSelected : [])
     }
 }

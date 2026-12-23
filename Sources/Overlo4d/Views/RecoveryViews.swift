@@ -39,7 +39,8 @@ enum RecoveryStyle {
     static func readyGroups(_ statuses: [Muscle: Recovery.Status]) -> (ready: [MuscleGroup], recovering: [MuscleGroup]) {
         let groups: [MuscleGroup] = [.chest, .back, .shoulders, .biceps, .triceps, .legs, .glutes, .core]
         let recovering = groups.filter { group in
-            statuses.contains { $0.key.group == group && !$0.value.isReady }
+            // Forearms are filed under Biceps but work in most pulls, so they don't rest the group.
+            statuses.contains { $0.key != .forearms && $0.key.group == group && !$0.value.isReady }
         }
         return (groups.filter { !recovering.contains($0) }, recovering)
     }

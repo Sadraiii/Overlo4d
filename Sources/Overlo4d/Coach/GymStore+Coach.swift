@@ -34,7 +34,7 @@ extension GymStore {
                     date: workout.startedAt,
                     primary: def.primary.map(\.rawValue),
                     secondary: def.secondary.map(\.rawValue),
-                    sets: item.sets.filter { $0.type != .warmup }.count
+                    sets: muscleVolumeWork(item, as: def).sets
                 )
             }
         }
