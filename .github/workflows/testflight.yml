@@ -18,7 +18,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # GitHub's Xcode 27 image: App Store Connect requires the iOS 27 SDK from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 40
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -30,7 +31,9 @@ jobs:
 
       - name: Pick the newest released Xcode
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          # Resolve symlinks first: a plain version name can point at a beta or release candidate.
+          XCODE=$(for APP in /Applications/Xcode_*.app; do realpath "$APP"; done |
+            grep -v -i -E "beta|candidate" | sort -u -V | tail -1)
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
