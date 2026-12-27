@@ -1,9 +1,11 @@
 import Foundation
 import Overlo4dCore
+import Overlo4dPlayer
 
-/// What to show for an exercise: the app's own animated figure, a Workout API animation, or the two
-/// Free Exercise DB photos.
+/// What to show for an exercise: a 3D clip, the app's own animated figure, a Workout API animation,
+/// or the two Free Exercise DB photos.
 enum ExerciseMedia: Hashable {
+    case demo3D(id: String, sex: Demo3DSex)
     case figure(MotionMove, MotionLoad)
     case workoutAPI(code: String)
     case photos(id: String)
@@ -11,12 +13,16 @@ enum ExerciseMedia: Hashable {
 
 /// The demo style the user prefers. Exercises without that style fall back to another one.
 enum ExerciseDemoStyle: String, CaseIterable, Identifiable {
-    case figure, photos, drawings
+    case threeD, figure, photos, drawings
 
     var id: String { rawValue }
 
+    /// The styles this build can show: no 3D without its data.
+    static var offered: [ExerciseDemoStyle] { allCases.filter { $0 != .threeD || !Demo3D.bodies.isEmpty } }
+
     var label: String {
         switch self {
+        case .threeD: "3D"
         case .figure: "Figure"
         case .photos: "Photos"
         case .drawings: "Drawings"
@@ -25,6 +31,7 @@ enum ExerciseDemoStyle: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
+        case .threeD: "A body you can turn, with the common mistakes"
         case .figure: "Animated figure in your colours, with the worked muscles lit up"
         case .photos: "Start and end photos, crossfading"
         case .drawings: "Workout API line drawings (needs a key)"
@@ -45,6 +52,7 @@ final class ExerciseMediaStore {
     private static let overridesKey = "workoutapi.overrides"
     private static let thumbnailsKey = "workoutapi.thumbnails"
     private static let styleKey = "exerciseDemo.style"
+    private static let bodyKey = "exerciseDemo.body"
 
     private(set) var hasKey: Bool
     private(set) var catalogue: [WorkoutAPI.Exercise]
@@ -60,6 +68,10 @@ final class ExerciseMediaStore {
     }
     var style: ExerciseDemoStyle {
         didSet { UserDefaults.standard.set(style.rawValue, forKey: Self.styleKey) }
+    }
+    /// The body the 3D demos are shown with.
+    var demoBody: Demo3DSex {
+        didSet { UserDefaults.standard.set(demoBody.rawValue, forKey: Self.bodyKey) }
     }
 
     // Filled while views draw, so not observed.
@@ -83,7 +95,8 @@ final class ExerciseMediaStore {
         catalogue = (try? Data(contentsOf: Self.catalogueURL)).map(WorkoutAPI.parseExercises) ?? []
         overrides = UserDefaults.standard.dictionary(forKey: Self.overridesKey) as? [String: String] ?? [:]
         showsThumbnails = UserDefaults.standard.object(forKey: Self.thumbnailsKey) as? Bool ?? true
-        style = UserDefaults.standard.string(forKey: Self.styleKey).flatMap(ExerciseDemoStyle.init) ?? .figure
+        style = UserDefaults.standard.string(forKey: Self.styleKey).flatMap(ExerciseDemoStyle.init) ?? .threeD
+        demoBody = UserDefaults.standard.string(forKey: Self.bodyKey).flatMap(Demo3DSex.init) ?? .male
     }
 
     // MARK: Key
@@ -152,9 +165,10 @@ final class ExerciseMediaStore {
     func media(for exercise: ExerciseDef, style: ExerciseDemoStyle? = nil) -> ExerciseMedia? {
         let options = available(for: exercise)
         let order: [ExerciseDemoStyle] = switch style ?? self.style {
-        case .figure: [.figure, .photos, .drawings]
-        case .photos: [.photos, .figure, .drawings]
-        case .drawings: [.drawings, .figure, .photos]
+        case .threeD: [.threeD, .figure, .photos, .drawings]
+        case .figure: [.figure, .photos, .drawings, .threeD]
+        case .photos: [.photos, .figure, .drawings, .threeD]
+        case .drawings: [.drawings, .figure, .photos, .threeD]
         }
         return order.lazy.compactMap { options[$0] }.first
     }
@@ -162,6 +176,10 @@ final class ExerciseMediaStore {
     /// Every style this exercise can be shown in.
     func available(for exercise: ExerciseDef) -> [ExerciseDemoStyle: ExerciseMedia] {
         var result: [ExerciseDemoStyle: ExerciseMedia] = [:]
+        // Only built-in exercises: a custom one may share a name and mean another movement.
+        if !exercise.isCustom, let id = Demo3DCatalog.id(for: exercise.name), let sex = Demo3D.body(for: id, preferred: demoBody) {
+            result[.threeD] = .demo3D(id: id, sex: sex)
+        }
         if let motion = MotionLibrary.motion(for: exercise.name, equipment: exercise.equipment?.rawValue) {
             result[.figure] = .figure(motion.move, motion.load)
         }
@@ -217,7 +235,7 @@ final class ExerciseMediaStore {
         switch media {
         case .workoutAPI(let code): failures[Self.fileName(code, variant)] = nil
         case .photos(let id): for frame in 0..<2 { failures["photos-\(id)-\(frame).jpg"] = nil }
-        case .figure: break
+        case .figure, .demo3D: break
         }
     }
 

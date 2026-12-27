@@ -348,6 +348,22 @@ struct AboutSection: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                Rectangle().fill(Theme.line).frame(height: 1)
+                NavigationLink {
+                    AcknowledgementsView()
+                } label: {
+                    HStack {
+                        Text("Acknowledgements").font(Typo.body(15, .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.ink3)
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .padding(14)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
             }
             .card(padding: 0, cornerRadius: 18)
         }

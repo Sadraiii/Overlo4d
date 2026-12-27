@@ -13,6 +13,8 @@ resources:
   - Resources/Glyph.png
   # Free Exercise DB photos (public domain) shown as exercise demos without any API.
   - Resources/ExercisePhotos
+  # 3D exercise data, not in git: run scripts/exercises3d/fetch.sh before building (install.bat does).
+  - Resources/Exercise3D
   - Resources/Fonts/BigShouldersDisplayThin-ExtraBold.ttf
   - Resources/Fonts/BigShouldersDisplayThin-Black.ttf
   - Resources/Fonts/SchibstedGrotesk-Regular.ttf

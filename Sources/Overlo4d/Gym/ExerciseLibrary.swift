@@ -1,4 +1,5 @@
 import Foundation
+import Overlo4dCore
 
 enum ExerciseLibrary {
     private static func e(
@@ -25,7 +26,24 @@ enum ExerciseLibrary {
         )
     }
 
-    static let defaults: [ExerciseDef] = [
+    /// Every built-in exercise: the hand-written ones, then those from the 3D demo catalogue.
+    static let defaults: [ExerciseDef] = handPicked + Demo3DCatalog.additions.map(definition)
+
+    private static func definition(_ entry: Demo3DCatalog.Entry) -> ExerciseDef {
+        ExerciseDef(
+            name: entry.name,
+            muscle: MuscleGroup(rawValue: entry.muscle) ?? .other,
+            kind: ExerciseKind(rawValue: entry.kind) ?? .weightReps,
+            equipment: entry.equipment.flatMap(Equipment.init(rawValue:)),
+            primaryMuscles: entry.primary.compactMap(Muscle.init(rawValue:)),
+            secondaryMuscles: entry.secondary.compactMap(Muscle.init(rawValue:)),
+            tertiaryMuscles: entry.tertiary.compactMap(Muscle.init(rawValue:)),
+            grip: entry.grip.flatMap(Grip.init(rawValue:)),
+            force: entry.force.flatMap(Force.init(rawValue:))
+        )
+    }
+
+    private static let handPicked: [ExerciseDef] = [
         // Chest
         e("Bench Press (Barbell)", .chest, .barbell, [.chest], [.frontDelts, .triceps], tertiary: [.lats], grip: .overhand, force: .push),
         e("Incline Bench Press (Barbell)", .chest, .barbell, [.chest, .frontDelts], [.triceps], tertiary: [.lats], grip: .overhand, force: .push),
@@ -184,6 +202,7 @@ enum ExerciseLibrary {
     /// Adds library exercises missing from saved data and refreshes equipment, muscles, grip and force on
     /// built-in ones.
     /// Matching is by name so exercises saved by earlier versions keep their IDs (and their history).
+    /// A custom exercise with a built-in's name stands in for it, so the name never shows twice.
     static func merge(into saved: [ExerciseDef]) -> [ExerciseDef] {
         var result = saved
         for builtIn in defaults {
@@ -198,6 +217,20 @@ enum ExerciseLibrary {
                 result[index].force = builtIn.force
                 if canChangeKind(from: result[index].kind, to: builtIn.kind) {
                     result[index].kind = builtIn.kind
+                }
+            } else if let index = result.firstIndex(where: {
+                $0.name.caseInsensitiveCompare(builtIn.name) == .orderedSame
+            }) {
+                // One added by an import or a program has no muscles yet: borrow them. Its kind stays,
+                // so the sets logged with it keep their meaning.
+                if result[index].muscle == .other, (result[index].primaryMuscles ?? []).isEmpty {
+                    result[index].muscle = builtIn.muscle
+                    result[index].equipment = builtIn.equipment
+                    result[index].primaryMuscles = builtIn.primaryMuscles
+                    result[index].secondaryMuscles = builtIn.secondaryMuscles
+                    result[index].tertiaryMuscles = builtIn.tertiaryMuscles
+                    result[index].grip = builtIn.grip
+                    result[index].force = builtIn.force
                 }
             } else {
                 result.append(builtIn)
