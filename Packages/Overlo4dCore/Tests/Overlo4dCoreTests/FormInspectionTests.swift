@@ -75,4 +75,21 @@ import Testing
         inspection.toggleMuscle(1)
         #expect(inspection.focusedMuscle == 0)
     }
+
+    @Test func focusingAMuscleLeavesTheComparisonSoItShows() {
+        var inspection = FormInspection()
+        inspection.toggleMistake("flare")
+        inspection.toggleMuscle(1)
+        #expect(inspection.mistakeID == nil)
+        #expect(!inspection.showsWrongForm)
+        #expect(inspection.focusedMuscle == 1)
+    }
+
+    @Test func showingAllMusclesKeepsTheComparison() {
+        var inspection = FormInspection()
+        inspection.toggleMistake("flare")
+        inspection.focus(muscle: 0)
+        #expect(inspection.mistakeID == "flare")
+        #expect(inspection.showsWrongForm)
+    }
 }

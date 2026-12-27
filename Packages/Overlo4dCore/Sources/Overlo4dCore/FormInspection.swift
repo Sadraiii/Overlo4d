@@ -6,7 +6,7 @@ public struct FormInspection: Equatable, Sendable {
     /// True plays the mistake itself; false plays the correct form from the same view.
     public private(set) var showsWrongForm = false
     /// The singled-out muscle, counted from 1 in the order the exercise lists them; 0 shows all.
-    public var focusedMuscle = 0
+    public private(set) var focusedMuscle = 0
 
     public init() {}
 
@@ -35,8 +35,17 @@ public struct FormInspection: Equatable, Sendable {
         showsWrongForm = true
     }
 
-    /// Singles out a muscle. Choosing the focused muscle again shows them all.
+    /// Singles out a muscle, or shows them all with 0. The player marks a mistake's part of the body
+    /// in place of the muscles, so singling one out leaves the comparison to make it visible.
+    public mutating func focus(muscle number: Int) {
+        focusedMuscle = number
+        guard number != 0 else { return }
+        mistakeID = nil
+        showsWrongForm = false
+    }
+
+    /// Chooses a muscle; choosing the focused one again shows them all.
     public mutating func toggleMuscle(_ number: Int) {
-        focusedMuscle = focusedMuscle == number ? 0 : number
+        focus(muscle: focusedMuscle == number ? 0 : number)
     }
 }

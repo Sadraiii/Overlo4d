@@ -1,3 +1,4 @@
+import Overlo4dCore
 import Overlo4dKit
 import Overlo4dPlayer
 import SwiftUI
@@ -50,7 +51,7 @@ struct Demo3DStage: View {
     }
 }
 
-/// One load of the player, with what belongs to it: loading, failure and the chosen mistake.
+/// One load of the player, with what belongs to it: loading, failure and what is being looked at.
 private struct Demo3DScene: View {
     let exercise: Demo3DExercise
     let sex: Demo3DSex
@@ -64,15 +65,20 @@ private struct Demo3DScene: View {
 
     @State private var ready = false
     @State private var failure: String?
-    /// Nil shows good form.
-    @State private var mistake: Demo3DExercise.Mistake?
-    @State private var showsFix = false
+    @State private var inspection = FormInspection()
     @State private var showsHint = true
     @State private var speed = 1.0
     /// The frame on screen while paused.
     @State private var frame = 0
-    /// 0 shows every muscle, 1 the first of the exercise.
-    @State private var muscle = 0
+
+    private var mistake: Demo3DExercise.Mistake? {
+        exercise.mistakes.first { $0.id == inspection.mistakeID }
+    }
+
+    /// Body taps on the player come through here, like the muscle chips.
+    private var focusedMuscle: Binding<Int> {
+        Binding(get: { inspection.focusedMuscle }, set: { inspection.focus(muscle: $0) })
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -80,8 +86,11 @@ private struct Demo3DScene: View {
                 .frame(height: height)
                 .clipShape(.rect(cornerRadius: 16))
             if ready && !playing { scrubber }
+            if ready && failure == nil {
+                FormInspectionPanel(exercise: exercise, inspection: $inspection)
+            }
         }
-        .sensoryFeedback(.selection, trigger: mistake)
+        .sensoryFeedback(.selection, trigger: inspection)
         .task(id: ready) {
             guard ready else { return }
             try? await Task.sleep(for: .seconds(3))
@@ -96,8 +105,8 @@ private struct Demo3DScene: View {
                 DemoMessage(symbol: "exclamationmark.triangle", title: "Couldn't load the 3D demo", detail: failure, action: ("Try again", retry))
             } else {
                 Demo3DPlayer(
-                    exercise, sex: sex, library: library, playing: playing, mistake: mistake, wrong: !showsFix,
-                    theme: theme, accent: accent, speed: speed, frame: $frame, muscle: $muscle,
+                    exercise, sex: sex, library: library, playing: playing, mistake: mistake, wrong: inspection.showsWrongForm,
+                    theme: theme, accent: accent, speed: speed, frame: $frame, muscle: focusedMuscle,
                     onReady: { Motion.animate { ready = true } },
                     onError: { failure = $0.localizedDescription }
                 )
@@ -169,7 +178,6 @@ private struct Demo3DScene: View {
             }
             Spacer()
             HStack(alignment: .bottom) {
-                if !exercise.mistakes.isEmpty { mistakeMenu }
                 Spacer(minLength: 8)
                 speedMenu
                 Button { playing.toggle() } label: {
@@ -186,36 +194,4 @@ private struct Demo3DScene: View {
         .padding(10)
     }
 
-    private var mistakeMenu: some View {
-        Menu {
-            Picker("Form", selection: Binding(get: { mistake }, set: { mistake = $0; showsFix = false })) {
-                Text("Good form").tag(Demo3DExercise.Mistake?.none)
-                Section("Common mistakes") {
-                    ForEach(exercise.mistakes) { Text($0.label).tag(Optional($0)) }
-                }
-            }
-            if mistake != nil {
-                Toggle("Show the fix", isOn: $showsFix)
-            }
-        } label: {
-            HStack(spacing: 6) {
-                if mistake != nil {
-                    Image(systemName: showsFix ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(showsFix ? Theme.good : Theme.hot)
-                        .accessibilityHidden(true)
-                }
-                Text(mistake?.label ?? "Common mistakes")
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .bold))
-                    .accessibilityHidden(true)
-            }
-            .font(Typo.body(13.5, .semibold))
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 13)
-            .frame(minHeight: 44)
-            .background(Theme.card, in: .capsule)
-        }
-        .accessibilityValue(mistake == nil ? "Good form shown" : showsFix ? "Fix shown" : "Mistake shown")
-    }
 }
