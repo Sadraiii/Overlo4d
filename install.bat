@@ -66,7 +66,14 @@ if errorlevel 1 (
     )
 )
 
-rem 5. Build and install. pipefail makes a failed build fail the script, not just tee.
+rem 5. Download the 3D exercise data (about 300 MB, only the first time or when it changes).
+wsl -d %DISTRO% --cd "%~dp0." -- bash scripts/exercises3d/fetch.sh
+if errorlevel 1 (
+    echo Couldn't download the 3D exercises. Check the internet connection and try again.
+    goto :fail
+)
+
+rem 6. Build and install. pipefail makes a failed build fail the script, not just tee.
 echo Building and installing. The first build takes a few minutes...
 wsl -d %DISTRO% --cd "%~dp0." -- bash -lc "set -o pipefail; export USBMUXD_SOCKET_ADDRESS=%HOST%:%PORT%; xtool dev 2>&1 | tee %LOG%"
 if errorlevel 1 goto :builderrors

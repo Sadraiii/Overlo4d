@@ -1,8 +1,8 @@
 import Foundation
+import Overlo4dCore
 
 enum ExerciseLibrary {
-    /// Also used by the generated `ExerciseLibrary+Catalog.swift`.
-    static func e(
+    private static func e(
         _ name: String,
         _ group: MuscleGroup,
         _ equipment: Equipment?,
@@ -26,10 +26,24 @@ enum ExerciseLibrary {
         )
     }
 
-    /// Every built-in exercise: the hand-written ones and the 3D catalog's.
-    static let defaults: [ExerciseDef] = handWritten + catalog
+    /// Every built-in exercise: the hand-written ones, then those from the 3D demo catalogue.
+    static let defaults: [ExerciseDef] = handPicked + Demo3DCatalog.additions.map(definition)
 
-    private static let handWritten: [ExerciseDef] = [
+    private static func definition(_ entry: Demo3DCatalog.Entry) -> ExerciseDef {
+        ExerciseDef(
+            name: entry.name,
+            muscle: MuscleGroup(rawValue: entry.muscle) ?? .other,
+            kind: ExerciseKind(rawValue: entry.kind) ?? .weightReps,
+            equipment: entry.equipment.flatMap(Equipment.init(rawValue:)),
+            primaryMuscles: entry.primary.compactMap(Muscle.init(rawValue:)),
+            secondaryMuscles: entry.secondary.compactMap(Muscle.init(rawValue:)),
+            tertiaryMuscles: entry.tertiary.compactMap(Muscle.init(rawValue:)),
+            grip: entry.grip.flatMap(Grip.init(rawValue:)),
+            force: entry.force.flatMap(Force.init(rawValue:))
+        )
+    }
+
+    private static let handPicked: [ExerciseDef] = [
         // Chest
         e("Bench Press (Barbell)", .chest, .barbell, [.chest], [.frontDelts, .triceps], tertiary: [.lats], grip: .overhand, force: .push),
         e("Incline Bench Press (Barbell)", .chest, .barbell, [.chest, .frontDelts], [.triceps], tertiary: [.lats], grip: .overhand, force: .push),
@@ -188,28 +202,39 @@ enum ExerciseLibrary {
     /// Adds library exercises missing from saved data and refreshes equipment, muscles, grip and force on
     /// built-in ones.
     /// Matching is by name so exercises saved by earlier versions keep their IDs (and their history).
-    /// A custom exercise with a built-in's name stands in for it, so the list never shows two.
+    /// A custom exercise with a built-in's name stands in for it, so the name never shows twice.
     static func merge(into saved: [ExerciseDef]) -> [ExerciseDef] {
         var result = saved
-        let savedByName = Dictionary(
-            saved.indices.map { (saved[$0].name.lowercased(), $0) },
-            // A built-in wins over a custom exercise of the same name.
-            uniquingKeysWith: { first, second in saved[first].isCustom ? second : first }
-        )
+        // Looked up by name once: the library is large, and this runs at every launch.
+        let lowered = saved.map { $0.name.lowercased() }
+        let builtInIndex = Dictionary(saved.indices.filter { !saved[$0].isCustom }.map { (lowered[$0], $0) }, uniquingKeysWith: { first, _ in first })
+        let anyIndex = Dictionary(saved.indices.map { (lowered[$0], $0) }, uniquingKeysWith: { first, _ in first })
         for builtIn in defaults {
-            guard let index = savedByName[builtIn.name.lowercased()] else {
+            let name = builtIn.name.lowercased()
+            if let index = builtInIndex[name] {
+                result[index].equipment = builtIn.equipment
+                result[index].primaryMuscles = builtIn.primaryMuscles
+                result[index].secondaryMuscles = builtIn.secondaryMuscles
+                result[index].tertiaryMuscles = builtIn.tertiaryMuscles
+                result[index].grip = builtIn.grip
+                result[index].force = builtIn.force
+                if canChangeKind(from: result[index].kind, to: builtIn.kind) {
+                    result[index].kind = builtIn.kind
+                }
+            } else if let index = anyIndex[name] {
+                // One added by an import or a program has no muscles yet: borrow them. Its kind stays,
+                // so the sets logged with it keep their meaning.
+                if result[index].muscle == .other, (result[index].primaryMuscles ?? []).isEmpty {
+                    result[index].muscle = builtIn.muscle
+                    result[index].equipment = builtIn.equipment
+                    result[index].primaryMuscles = builtIn.primaryMuscles
+                    result[index].secondaryMuscles = builtIn.secondaryMuscles
+                    result[index].tertiaryMuscles = builtIn.tertiaryMuscles
+                    result[index].grip = builtIn.grip
+                    result[index].force = builtIn.force
+                }
+            } else {
                 result.append(builtIn)
-                continue
-            }
-            guard !result[index].isCustom else { continue }
-            result[index].equipment = builtIn.equipment
-            result[index].primaryMuscles = builtIn.primaryMuscles
-            result[index].secondaryMuscles = builtIn.secondaryMuscles
-            result[index].tertiaryMuscles = builtIn.tertiaryMuscles
-            result[index].grip = builtIn.grip
-            result[index].force = builtIn.force
-            if canChangeKind(from: result[index].kind, to: builtIn.kind) {
-                result[index].kind = builtIn.kind
             }
         }
         return result

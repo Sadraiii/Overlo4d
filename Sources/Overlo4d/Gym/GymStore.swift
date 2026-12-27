@@ -19,7 +19,8 @@ final class GymStore {
     private(set) var exercises: [ExerciseDef] {
         didSet { exerciseIndex = Self.index(of: exercises) }
     }
-    /// Position of each exercise by ID: lookups happen for every logged exercise, and the library is large.
+    /// Where each exercise sits in `exercises`: history and records look them up one by one, far too
+    /// often to search a library of hundreds each time.
     @ObservationIgnored private var exerciseIndex: [UUID: Int] = [:]
     /// Finished workouts, newest first.
     private(set) var workouts: [Workout]
@@ -65,7 +66,6 @@ final class GymStore {
         StoreFile.backUpOnce(fileURL, to: URL.documentsDirectory.appending(path: "gym-before-0.6.json"))
         let library = ExerciseLibrary.merge(into: data.exercises)
         exercises = library
-        // `didSet` doesn't run during `init`.
         exerciseIndex = Self.index(of: library)
         workouts = data.workouts.sorted { $0.startedAt > $1.startedAt }
         plans = data.plans
@@ -120,13 +120,13 @@ final class GymStore {
     // MARK: Exercises
 
     func exercise(_ id: UUID) -> ExerciseDef? {
-        // Read `exercises` first so views that look one up refresh when the list changes.
+        // Read `exercises` first, so views that look one up still update when it changes.
         let all = exercises
         return exerciseIndex[id].map { all[$0] }
     }
 
     private static func index(of exercises: [ExerciseDef]) -> [UUID: Int] {
-        Dictionary(exercises.indices.map { (exercises[$0].id, $0) }, uniquingKeysWith: { first, _ in first })
+        Dictionary(exercises.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     func name(of id: UUID) -> String {
