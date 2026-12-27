@@ -2,6 +2,7 @@ import ImageIO
 import SwiftUI
 import Overlo4dCore
 import Overlo4dKit
+import Overlo4dPlayer
 import UIKit
 
 /// Turns GIF data into a UIImage that plays (or its first frame), kept in memory once decoded.
@@ -105,6 +106,7 @@ struct ExerciseAnimation<Placeholder: View>: View {
         case .workoutAPI(let code): ExerciseMediaStore.fileName(code, variant)
         case .photos(let id): "photos-\(id)"
         case .figure(let move, _): "figure-\(move.rawValue)"
+        case .demo3D(let id, let sex): "3d-\(id)-\(sex.rawValue)"
         }
     }
 
@@ -131,7 +133,7 @@ struct ExerciseAnimation<Placeholder: View>: View {
                 image = await Task.detached(priority: .userInitiated) {
                     AnimatedGIF.flipbook(frames, key: key, animated: animated)
                 }.value
-            case .figure:
+            case .figure, .demo3D:
                 break
             }
         }
@@ -139,7 +141,7 @@ struct ExerciseAnimation<Placeholder: View>: View {
 }
 
 /// "How to do it": the demo on the exercise screen and the live workout sheet. A switch picks the
-/// style (figure, photos, Workout API drawings) out of those this exercise has; the choice is
+/// style (3D, figure, photos, Workout API drawings) out of those this exercise has; the choice is
 /// remembered. Every style sits on the same stage, so the card keeps its size while switching or
 /// loading. What the exercise trains is the job of MuscleTargetsCard, not this one.
 struct ExerciseDemoCard: View {
@@ -172,6 +174,7 @@ struct ExerciseDemoCard: View {
 
                 if styles.count > 1 {
                     let shown: ExerciseDemoStyle = switch media {
+                    case .demo3D: .threeD
                     case .photos: .photos
                     case .workoutAPI: .drawings
                     default: .figure
@@ -182,7 +185,12 @@ struct ExerciseDemoCard: View {
                     .pickerStyle(.segmented)
                 }
 
-                stage(media)
+                // The 3D demo sizes its own stage, as its controls sit underneath it.
+                if case .demo3D(let id, let sex) = media {
+                    Demo3DStage(id: id, sex: sex, name: exercise.name, height: stageHeight)
+                } else {
+                    stage(media)
+                }
 
                 if case .workoutAPI = media {
                     HStack(spacing: 8) {
@@ -209,6 +217,9 @@ struct ExerciseDemoCard: View {
     private func stage(_ media: ExerciseMedia?) -> some View {
         Group {
             switch media {
+            case .demo3D:
+                EmptyView()
+
             case .figure(let move, let load):
                 MotionFigureView(
                     move: move, load: load,
@@ -323,16 +334,21 @@ struct ExerciseDemoThumbnail: View {
 
     var body: some View {
         Group {
-            switch store.media(for: exercise) {
+            // Never the 3D player in a list: the drawn styles are cheap.
+            switch store.media(for: exercise, style: store.style == .threeD ? .figure : store.style) {
             case .figure(let move, let load):
                 MotionFigureView(move: move, load: load, primary: Set(exercise.primary), secondary: Set(exercise.secondary), tertiary: Set(exercise.tertiary), animated: false)
                     .padding(size * 0.06)
                     .background(Theme.fill)
-            case .some(let media):
-                ExerciseAnimation(media: media, animated: false) { Color.white }
+            case .workoutAPI(let code):
+                ExerciseAnimation(media: .workoutAPI(code: code), animated: false) { Color.white }
                     .padding(size * 0.04)
                     .background(.white)
-            case nil:
+            case .photos(let id):
+                ExerciseAnimation(media: .photos(id: id), animated: false) { Color.white }
+                    .padding(size * 0.04)
+                    .background(.white)
+            case .some(.demo3D), nil:
                 Image(systemName: "play.rectangle")
                     .font(.system(size: size * 0.32, weight: .semibold))
                     .foregroundStyle(Theme.ink3)
@@ -420,6 +436,7 @@ struct PhotoCrossfade: View {
 struct ExerciseDemoSheet: View {
     @Environment(\.dismiss) private var dismiss
     let exercise: ExerciseDef
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
         NavigationStack {
@@ -439,7 +456,11 @@ struct ExerciseDemoSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
+        // Dragging on the 3D body turns it, so give it the whole screen: less to scroll.
+        .onAppear {
+            if case .demo3D = ExerciseMediaStore.shared.media(for: exercise) { detent = .large }
+        }
     }
 }
 
@@ -524,13 +545,16 @@ struct ExerciseMediaSettingsSection: View {
 
     private var media: ExerciseMediaStore { .shared }
 
+    /// The style to tick: 3D is the default even in a build without it, where the figure shows.
+    private var shownStyle: ExerciseDemoStyle { ExerciseDemoStyle.offered.contains(media.style) ? media.style : .figure }
+
     var body: some View {
         @Bindable var media = media
 
         VStack(alignment: .leading, spacing: 12) {
             Text("Exercise demos").eyebrow(11.5)
             VStack(spacing: 0) {
-                ForEach(Array(ExerciseDemoStyle.allCases.enumerated()), id: \.element) { index, style in
+                ForEach(Array(ExerciseDemoStyle.offered.enumerated()), id: \.element) { index, style in
                     if index > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
                     Button {
                         media.style = style
@@ -541,7 +565,7 @@ struct ExerciseMediaSettingsSection: View {
                                 Text(style.detail).font(Typo.body(12.5)).foregroundStyle(Theme.ink3)
                             }
                             Spacer()
-                            if media.style == style {
+                            if shownStyle == style {
                                 Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.accent)
                             }
                         }
@@ -552,6 +576,19 @@ struct ExerciseMediaSettingsSection: View {
                 }
             }
             .card(padding: 0, cornerRadius: 18)
+
+            if Demo3D.bodies.count > 1 {
+                HStack {
+                    Text("3D body").font(Typo.body(15, .semibold))
+                    Spacer()
+                    Picker("3D body", selection: $media.demoBody) {
+                        ForEach(Demo3D.bodies, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+                .card(padding: 14, cornerRadius: 18)
+            }
 
             Text("Workout API").eyebrow(11.5).padding(.top, 6)
             if media.hasKey {
@@ -588,7 +625,7 @@ struct ExerciseMediaSettingsSection: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Connect Workout API").font(Typo.body(15, .semibold))
-                    Text("Optional. A Workout API key adds their animated line drawings as a third style. Your key stays in this iPhone's Keychain.")
+                    Text("Optional. A Workout API key adds their animated line drawings as another style. Your key stays in this iPhone's Keychain.")
                         .font(Typo.body(13))
                         .foregroundStyle(Theme.ink2)
                         .fixedSize(horizontal: false, vertical: true)

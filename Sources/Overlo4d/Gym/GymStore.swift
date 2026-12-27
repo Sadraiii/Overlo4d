@@ -16,7 +16,12 @@ struct ExerciseSession: Identifiable, Hashable {
 @MainActor
 @Observable
 final class GymStore {
-    private(set) var exercises: [ExerciseDef]
+    private(set) var exercises: [ExerciseDef] {
+        didSet { exerciseIndex = Self.index(of: exercises) }
+    }
+    /// Where each exercise sits in `exercises`: history and records look them up one by one, far too
+    /// often to search a library of hundreds each time.
+    @ObservationIgnored private var exerciseIndex: [UUID: Int] = [:]
     /// Finished workouts, newest first.
     private(set) var workouts: [Workout]
     private(set) var plans: [Plan]
@@ -59,7 +64,9 @@ final class GymStore {
         }
         // One copy from before 0.6 rewrites the file, in case the update has to be undone.
         StoreFile.backUpOnce(fileURL, to: URL.documentsDirectory.appending(path: "gym-before-0.6.json"))
-        exercises = ExerciseLibrary.merge(into: data.exercises)
+        let library = ExerciseLibrary.merge(into: data.exercises)
+        exercises = library
+        exerciseIndex = Self.index(of: library)
         workouts = data.workouts.sorted { $0.startedAt > $1.startedAt }
         plans = data.plans
         activeWorkout = data.activeWorkout
@@ -113,7 +120,13 @@ final class GymStore {
     // MARK: Exercises
 
     func exercise(_ id: UUID) -> ExerciseDef? {
-        exercises.first { $0.id == id }
+        // Read `exercises` first, so views that look one up still update when it changes.
+        let all = exercises
+        return exerciseIndex[id].map { all[$0] }
+    }
+
+    private static func index(of exercises: [ExerciseDef]) -> [UUID: Int] {
+        Dictionary(exercises.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     func name(of id: UUID) -> String {

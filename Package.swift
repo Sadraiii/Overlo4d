@@ -27,9 +27,15 @@ let package = Package(
     targets: [
         // Theme, shared data and Live Activity attributes used by both the app and the widget.
         .target(name: "Overlo4dKit"),
+        // 3D exercise player (RealityKit), vendored from talktofit-3d-exercises; see its README.
+        .target(
+            name: "Overlo4dPlayer",
+            exclude: ["LICENSE", "README.md"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .target(
             name: "Overlo4d",
-            dependencies: ["Overlo4dKit", .product(name: "Overlo4dCore", package: "Overlo4dCore")]
+            dependencies: ["Overlo4dKit", "Overlo4dPlayer", .product(name: "Overlo4dCore", package: "Overlo4dCore")]
         ),
         .target(
             name: "Overlo4dWidget",

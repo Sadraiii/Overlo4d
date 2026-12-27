@@ -27,12 +27,26 @@ targets:
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
+  # 3D exercise player vendored from talktofit-3d-exercises; Swift 5 mode, as upstream.
+  Overlo4dPlayer:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: Sources/Overlo4dPlayer
+        excludes: [LICENSE, README.md]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
   Overlo4d:
     type: application
     platform: iOS
     sources:
       - Sources/Overlo4d
       - path: Resources/ExercisePhotos
+        type: folder
+      # Downloaded by scripts/exercises3d/fetch.sh; a folder reference keeps its structure.
+      - path: Resources/Exercise3D
         type: folder
       - Resources/Fonts
       - Resources/Seal.png
@@ -41,6 +55,7 @@ targets:
       - Support/PrivacyInfo.xcprivacy
     dependencies:
       - target: Overlo4dKit
+      - target: Overlo4dPlayer
       - package: Overlo4dCore
       - target: Overlo4dWidget
     scheme: {}

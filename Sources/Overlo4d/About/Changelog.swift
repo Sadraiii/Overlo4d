@@ -20,6 +20,12 @@ struct ChangelogEntry: Identifiable {
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.29", date: DateComponents(year: 2026, month: 12, day: 27), changes: [
+            "3D exercise demos, on a male or female body. Drag to turn, pinch to zoom, slow it down or step through it.",
+            "Switch between correct form and common mistakes, and tap a muscle to see only that one.",
+            "550 new exercises, for 679 built in.",
+            "The app is much bigger, because the 3D exercises are inside it and work offline.",
+        ]),
         ChangelogEntry(version: "0.28", date: DateComponents(year: 2026, month: 12, day: 23), changes: [
             "The AI coach is gone: no more AI feedback, chat, AI-written programs or Claude connector. The app deletes its saved API key.",
             "The training load check stays, as Training load on Home.",
@@ -338,6 +344,22 @@ struct AboutSection: View {
                 } label: {
                     HStack {
                         Text("Changelog").font(Typo.body(15, .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.ink3)
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .padding(14)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                Rectangle().fill(Theme.line).frame(height: 1)
+                NavigationLink {
+                    AcknowledgementsView()
+                } label: {
+                    HStack {
+                        Text("Acknowledgements").font(Typo.body(15, .semibold))
                         Spacer()
                         Image(systemName: "chevron.right").accessibilityHidden(true)
                             .font(.system(size: 13, weight: .semibold))

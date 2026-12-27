@@ -173,6 +173,8 @@ extension GymStore {
         let starts = workouts.map(\.startedAt)
         let names = exercises.map(\.name)
         var unknown: [String] = []
+        // Matching a name reads the whole library, so each name is matched once.
+        var checked: Set<String> = []
         for workout in imported {
             if WorkoutImport.isDuplicate(workout.start, of: starts) {
                 summary.duplicates += 1
@@ -180,7 +182,7 @@ extension GymStore {
             }
             summary.workouts += 1
             summary.sets += workout.setCount
-            for item in workout.exercises where WorkoutImport.match(item.name, in: names) == nil {
+            for item in workout.exercises where checked.insert(item.name).inserted && WorkoutImport.match(item.name, in: names) == nil {
                 if !unknown.contains(where: { WorkoutImport.nameKey($0) == WorkoutImport.nameKey(item.name) }) { unknown.append(item.name) }
             }
         }
@@ -196,12 +198,20 @@ extension GymStore {
         let starts = workouts.map(\.startedAt)
         var added: [Workout] = []
         var newDefs: [ExerciseDef] = []
+        var resolved: [String: ExerciseDef] = [:]
 
-        func definition(for item: WorkoutImport.ImportedExercise) -> ExerciseDef {
+        func match(_ item: WorkoutImport.ImportedExercise) -> ExerciseDef {
             let known = exercises + newDefs
             if let index = WorkoutImport.match(item.name, in: known.map(\.name)) { return known[index] }
             let def = ExerciseDef(name: item.name, muscle: .other, kind: ExerciseKind(rawValue: WorkoutImport.kind(of: item.name, in: imported)) ?? .weightReps, isCustom: true)
             newDefs.append(def)
+            return def
+        }
+
+        func definition(for item: WorkoutImport.ImportedExercise) -> ExerciseDef {
+            if let def = resolved[item.name] { return def }
+            let def = match(item)
+            resolved[item.name] = def
             return def
         }
 
