@@ -9,7 +9,7 @@ name: TestFlight
 on:
   push:
     branches: [main]
-    paths: [Support/Overlo4d-Info.plist, project.yml, .github/workflows/testflight.yml]
+    paths: [Support/Overlo4d-Info.plist, project.yml, .github/workflows/testflight.yml, scripts/exercises3d/fetch.sh]
   workflow_dispatch:
 
 concurrency:
@@ -48,6 +48,9 @@ jobs:
           echo "MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "CURRENT_PROJECT_VERSION=$BASE.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           echo "Version $VERSION, build $BASE.$GITHUB_RUN_NUMBER"
+
+      - name: Download the 3D exercises
+        run: bash scripts/exercises3d/fetch.sh
 
       - name: Generate the Xcode project
         run: |
