@@ -63,7 +63,7 @@ struct RecordsView: View {
                     NavigationLink(value: entry.exercise) {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 12) {
-                                ExerciseBadge(exercise: entry.exercise, size: 38)
+                                MuscleThumbnail(exercise: entry.exercise, size: 38)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(entry.exercise.name).display(20).lineLimit(2)
                                     Text("Last record \(entry.latest.formatted(.dateTime.day().month().year()))")

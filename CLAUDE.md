@@ -20,7 +20,6 @@ A gym tracker for iPhone (iOS 26.1+, Liquid Glass), built by one person (mahmud,
 - xtool consequences: no App Intents metadata → **no interactive widgets / Live Activity buttons**; App Group ID is rewritten at signing (read it from `embedded.mobileprovision`, see `SharedStorage.appGroupID`); no iCloud entitlement (backup uses a user-picked folder bookmark instead); the widget needs `-u _main` linker flag (see Package.swift).
 - **TestFlight** (since 2026-12-23): `.github/workflows/testflight.yml` builds on GitHub's `xcode-27` runner (newest released Xcode 27, iOS 27 SDK) from `project.yml` (XcodeGen; `Overlo4d.xcodeproj` is generated, not committed), with real Xcode, because xtool output fails App Store validation. It runs on pushes to main that change `Support/Overlo4d-Info.plist` (every release) and by hand. CI deletes `CFBundleIcons` (the icon comes from `Support/Assets.xcassets`) and sets the build number to `<CFBundleVersion>.<run number>`. Signing is Xcode automatic signing with an App Store Connect API key (`-allowProvisioningUpdates`); secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`; without them the job only compiles, which is still the real compile check. xtool signs as `XTL-<id>.com.mahmud.plusultra`, so the TestFlight app (`com.mahmud.plusultra`) is a separate app on the phone; data moves with Backup › Restore (peptides via their own export).
 - Fonts: Big Shoulders Display (numbers only) and Schibsted Grotesk (headings/body), in `Resources/Fonts`, registered at runtime by `Theme.swift`.
-- Free Exercise DB photos (public domain, 239 files) bundled in `Resources/ExercisePhotos`.
 - **3D exercise data** (about 300 MB, not in git): `scripts/exercises3d/fetch.sh` downloads the pinned talktofit-3d-exercises commit into `Resources/Exercise3D`. CI and `install.bat` run it; run it yourself before a plain `xtool dev` or `xtool dev build`.
 
 ## Layout
@@ -31,7 +30,7 @@ Sources/Overlo4dKit/      shared by app + widget: Theme, SharedStorage, snapshot
 Sources/Overlo4dWidget/   Training/Food/Reps widgets + workout Live Activity
 Sources/Overlo4dPlayer/   RealityKit 3D exercise player, vendored (MIT, Swift 5 mode; see its README)
 Packages/Overlo4dCore/    pure-Swift logic + tests, builds and tests on Linux (7.5k lines, ~24 test files)
-scripts/               anatomy.py (muscle figure), motion_figure.py (exercise figure parts), motion/ (pose dump, figure preview), mockups/*.html + render.js (README screenshots, GIF recorders), render-icons.sh
+scripts/               anatomy.py (muscle figure), exercises3d/ (3D data fetch, catalogue generator), mockups/*.html + render.js (README screenshots, GIF recorders), render-icons.sh
 docs/images/           README mockup PNGs
 .github/workflows/tests.yml   CI: `swift test` for Overlo4dCore in swift:6.1-noble
 ```
@@ -51,13 +50,12 @@ All JSON in the app's Documents folder unless noted. Every store loads at init a
 | `programs.json` | `ProgramStore` | strength programs and progress |
 | `peptides.json` | `PeptideStore` (created only while the tracker is open) | peptide profiles + log; deliberately **not** in `BackupStore.documentFiles`, or widgets; own JSON export/import |
 | `reps.json`, `activity.json`, `food-widget.json` | App Group container (`SharedStorage`) | quick-rep counters and snapshots the widgets read |
-| `exercises.json` + GIF/photo cache | `ExerciseMediaStore` (Caches-like folder) | Workout API catalogue and downloaded demos, fetched once |
 
 Core model (`Gym/Models.swift`): `Workout` → `[WorkoutExercise]` (`exerciseID`, `restSeconds`, `notes`, `supersetID`) → `[WorkoutSet]` (`type` normal/warm-up/drop/failure, `weight`, `reps`, `seconds`, `assistance`, `meters`, `isDone`, `rpe`). `ExerciseDef` has `kind`, `equipment`, `primary/secondary/tertiaryMuscles`, `grip`, `force`. Weights are **kg only** (no lb support yet). `Workout.programDay` links to a program day; `linkedHealthID/savedHealthID` link Apple Health.
 
 **Adding a field to a Codable model: make it optional or defaulted** so old `gym.json` and backups still decode.
 
-UserDefaults settings (those that belong to the user are in `BackupStore.settingsKeys` and are backed up; add new ones there): `defaultRestSeconds`, `rest.autoStart`, `rest.sound`, `liveActivity.enabled`, `rest.endDate/total/pausedRemaining` (timer survives restarts), `training.weeklyGoal`, `progression.enabled`, `progression.step`, `home.layout`, `sleep.*`, `clock.*`, `exerciseDemo.style`, `workoutapi.overrides/thumbnails/variant`, `backup.*`, `progress.range` (not backed up), `food.*`. Secrets (Workout API key, USDA/Spoonacular keys) live in the **Keychain** (`Gym/Keychain.swift`), are never committed and are not backed up.
+UserDefaults settings (those that belong to the user are in `BackupStore.settingsKeys` and are backed up; add new ones there): `defaultRestSeconds`, `rest.autoStart`, `rest.sound`, `liveActivity.enabled`, `rest.endDate/total/pausedRemaining` (timer survives restarts), `training.weeklyGoal`, `progression.enabled`, `progression.step`, `home.layout`, `sleep.*`, `clock.*`, `exerciseDemo.body`, `backup.*`, `progress.range` (not backed up), `food.*`. Secrets (USDA/Spoonacular keys) live in the **Keychain** (`Gym/Keychain.swift`), are never committed and are not backed up.
 
 ## Features and where they live
 **Workouts** (`Views/ActiveWorkoutView`, `ExerciseEditorSection`, `SetRow`, `StartWorkoutSheet`, `ExercisePicker`; `Gym/GymStore`, `RestTimer`, `LiveActivityManager`)
@@ -76,10 +74,9 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 **History / Progress** (`HistoryView`, `MonthCalendar`, `RecordsView`, `ProgressTabView`, `TrendsViews`, `RecapView`, `MilestoneViews`, `RecoveryViews`; Overlo4dCore `Trends`, `Recap`, `Milestones`, `Recovery`, `Strength`)
 - PRs (`RecordKind`), weekly recap, Trends (4w/12w/6m/1y vs previous period, est. 1RM per lift, push/pull/legs/core balance, per-month counts), milestones with tiers + longest streak + six-month consistency grid, muscle recovery (24 h + 6 h per hard set, clamp 24–72 h, sessions <12 h apart merge).
 
-**Exercises and muscles** (`Exercises/*`, `Gym/ExerciseLibrary`, `Overlo4dCore/Motion`, `MotionLibrary`, `FreeExerciseDB`, `WorkoutAPI`; `scripts/anatomy.py`)
+**Exercises and muscles** (`Exercises/*`, `Gym/ExerciseLibrary`; `scripts/anatomy.py`)
 - `AnatomyFigure` draws front/back muscle figure from point lists generated by `scripts/anatomy.py` into `AnatomyShapes.swift`; roles primary/secondary/tertiary, per-muscle `shades:`, volume heat, animated contraction (off with Reduce Motion). Sets per muscle are counted by one rule, `MuscleVolume` (Overlo4dCore): ticked sets only, no warm-ups or cardio, secondary muscles count half.
-- Demos, in the user's chosen order (`ExerciseDemoStyle`): 3D (default when the exercise has a clip; `Exercises/Demo3DViews` + `FormInspectionPanel`, state in `Overlo4dCore/FormInspection`; body setting `exerciseDemo.body`; licences in Settings › About), own animated anatomical figure (below), Workout API GIFs (needs key; name matcher in `ExerciseMediaStore`, cached), or Free Exercise DB photos (bundled + remote).
-- Exercise figure: `Overlo4dCore/Motion` + `MotionLibrary` hold the `MotionMove` patterns (a start and end pose, with optional keyframes `via`, `cyclic` gaits and a foot `orbit` for pedals and steps; absolute segment angles, 0 up, 90 forward; `faceUp` for lying on the back, `straightHands` moves the hands in a straight line with the elbows following, `elbowOut` foreshortens the upper arm) and the move + `MotionLoad` of every built-in exercise. `MotionFigureView` bends the body pieces (`MotionShapes.swift`, point runs generated by `scripts/motion_figure.py`; side arm and leg each drawn whole and cut at the elbow/knee, front parts cut from `anatomy.py`) along `MotionChain` (Overlo4dCore): near a joint every point follows a curve from one bone to the next and the inside of a bend creases, so there are no seams or joint discs (shoulder → hip → knee → ankle is one chain from the side). Muscles in role colours on the figure's own greys (not the muscle map's), glowing toward the end pose; 60 fps. For two-pose moves `MotionPattern.phase` rests 6% of each half-rep at both ends and eases with the minimum-jerk curve; keep `motionPhase`/`motionChain` in `scripts/mockups/motion-figure.js` in step with the Swift. After pose changes run `scripts/motion/dump.sh` (rewrites `scripts/mockups/motion-data.js`); `node scripts/mockups/exercise-gifs.js <folder> [light|dark] [name filter]` records a GIF per exercise (33 fps, 3 cs frames, 128-colour palette per GIF, about 0.6 MB each).
+- Demos: 3D only (`Exercises/ExerciseDemoViews`, `Demo3DViews` + `FormInspectionPanel`, state in `Overlo4dCore/FormInspection`; body setting `exerciseDemo.body`; licences in Settings › About). Custom exercises and built-ins without a clip have no demo. The drawn figure, the Free Exercise DB photos and Workout API were removed in 0.30 at the user's request; don't bring them back.
 - Custom exercises via `ExerciseEditor` (muscles picked by tapping the figure).
 - Built-in library: the hand-written list in `Gym/ExerciseLibrary.swift` plus 550 from talktofit-3d-exercises (MIT), generated into `Overlo4dCore/Demo3DCatalog` (which also maps exercise name → 3D clip id) by `python3 -I scripts/exercises3d/catalog.py <data/catalog.json>`. To fix a generated exercise, change the script's tables and rerun. Stretches and mobility drills list their muscles as tertiary so they add no weekly sets.
 
@@ -104,8 +101,6 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 |---|---|---|
 | Open Food Facts | `Overlo4dCore/OpenFoodFacts` | barcode + search, no key |
 | USDA FDC / Spoonacular | `Overlo4dCore/OnlineFoodSources` | user keys |
-| Workout API (workoutapi.com) | `Overlo4dCore/WorkoutAPI`, `ExerciseMediaStore` | exercise GIFs, key in Settings, cached |
-| Free Exercise DB | `Overlo4dCore/FreeExerciseDB` | public-domain photos |
 | Apple Health / HealthKit | `Health/*` | entitlement in `Support/Overlo4d.entitlements` |
 | iCloud Drive folder | `Backup/*` | no iCloud entitlement |
 
@@ -114,7 +109,6 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - Only **Overlo4dCore builds on Linux**. The iOS targets (SwiftUI, HealthKit, ActivityKit, WidgetKit) cannot be compiled in the cloud container, so app-layer changes are checked by careful review only; flag that in your hand-off. Compile errors the user reports from `xtool dev` are most likely in recently added app-layer code.
 - Run: `cd Packages/Overlo4dCore && swift test` (swift-testing; ~264+ tests). CI does the same.
 - Cloud container has no `swift` and github/download.swift.org are blocked. Pull the toolchain from Docker Hub's registry API without docker: token from `auth.docker.io` (scope `repository:library/swift:pull`), manifest list for `library/swift:6.1-noble` → amd64 manifest → the ~900 MB layer, `tar -xzf` into a scratch dir, put `usr/bin` on PATH, then `swift test --scratch-path <scratch>/build` (Swift 6.1.3). If rate-limited (TOOMANYREQUESTS) use `https://mirror.gcr.io/v2/library/swift/...` (no token, same paths). Re-read the manifest each time; digests change. Don't run this from several threads at once.
-- `scripts/motion/preview.sh page.html [squat,curl]` compiles `MotionFigureView.swift` and `MotionShapes.swift` against a small stand-in for SwiftUI (`scripts/motion/preview/`) that records Canvas drawing as SVG. It is a real Swift 6 type check of that code on Linux and shows what it draws; add to the stand-in when the figure code uses a new SwiftUI call. Name a few moves: the page of all 80 is hundreds of MB and too big for a browser. The same trick can check other Canvas-only code.
 - Re-run only failing tests while fixing, then the full suite once.
 - README mockups are HTML rendered with Playwright: `scripts/mockups/render.js` (screens.html, widgets.html, muscle-gifs.js). Screenshots in README/docs are mockups, not simulator captures. Project files copies go under `/mnt/project-files/<topic>/`.
 
@@ -123,7 +117,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.29 / 29, stage "Beta".
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.30 / 30, stage "Beta".
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.

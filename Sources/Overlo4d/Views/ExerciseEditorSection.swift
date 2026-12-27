@@ -45,9 +45,9 @@ struct ExerciseEditorSection: View {
                         .frame(width: 4, height: 40)
                 }
                 // Tap the badge to see how the exercise is done; the play mark says so.
-                let hasDemo = def.flatMap { ExerciseMediaStore.shared.media(for: $0) } != nil
+                let hasDemo = def.flatMap { Demo3D.clip(for: $0, preferred: "") } != nil
                 Button { showingDemo = true } label: {
-                    ExerciseBadge(exercise: def, size: 44)
+                    MuscleThumbnail(exercise: def, size: 44)
                         .overlay(alignment: .bottomTrailing) {
                             if hasDemo {
                                 Image(systemName: "play.fill")

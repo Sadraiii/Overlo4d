@@ -10,42 +10,27 @@ public struct FormInspection: Equatable, Sendable {
 
     public init() {}
 
-    /// Plays a mistake. Choosing the mistake already playing goes back to the whole body.
-    public mutating func toggleMistake(_ id: String) {
-        if mistakeID == id && showsWrongForm {
-            mistakeID = nil
-            showsWrongForm = false
-        } else {
-            mistakeID = id
-            showsWrongForm = true
-        }
+    /// Plays a mistake, seen from its part of the body.
+    public mutating func showMistake(_ id: String) {
+        mistakeID = id
+        showsWrongForm = true
     }
 
-    /// Switches to the correct form. The first time the view stays on the mistake's part of the body
-    /// so the two can be compared; asking again goes back to the whole body.
-    public mutating func showCorrectForm() {
-        if !showsWrongForm { mistakeID = nil }
+    /// Plays the correct form from the same view, so the two can be compared.
+    public mutating func showFix() {
         showsWrongForm = false
     }
 
-    /// Switches to the wrong form of the mistake being looked at, or else of the exercise's first one.
-    public mutating func showWrongForm(firstMistakeID: String?) {
-        guard let id = mistakeID ?? firstMistakeID else { return }
-        mistakeID = id
-        showsWrongForm = true
+    /// Goes back to the correct form and the whole body.
+    public mutating func showGoodForm() {
+        mistakeID = nil
+        showsWrongForm = false
     }
 
     /// Singles out a muscle, or shows them all with 0. The player marks a mistake's part of the body
     /// in place of the muscles, so singling one out leaves the comparison to make it visible.
     public mutating func focus(muscle number: Int) {
         focusedMuscle = number
-        guard number != 0 else { return }
-        mistakeID = nil
-        showsWrongForm = false
-    }
-
-    /// Chooses a muscle; choosing the focused one again shows them all.
-    public mutating func toggleMuscle(_ number: Int) {
-        focus(muscle: focusedMuscle == number ? 0 : number)
+        if number != 0 { showGoodForm() }
     }
 }

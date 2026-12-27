@@ -297,7 +297,7 @@ struct WorkoutDetailView: View {
                 let def = gym.exercise(exercise.exerciseID)
                 Section {
                     HStack(spacing: 12) {
-                        ExerciseBadge(exercise: def, size: 34)
+                        MuscleThumbnail(exercise: def, size: 34)
                         if let def {
                             NavigationLink(value: def) {
                                 Text(def.name).display(22).foregroundStyle(Theme.ink)

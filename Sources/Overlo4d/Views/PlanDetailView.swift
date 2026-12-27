@@ -152,7 +152,7 @@ struct ExerciseComparison: View {
         let kind = def?.kind ?? .weightReps
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                ExerciseBadge(exercise: def, size: 30)
+                MuscleThumbnail(exercise: def, size: 30)
                 Text(def?.name ?? "Deleted exercise").display(20).lineLimit(2)
             }
 

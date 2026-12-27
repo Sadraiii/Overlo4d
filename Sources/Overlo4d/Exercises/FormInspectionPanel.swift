@@ -3,92 +3,76 @@ import Overlo4dKit
 import Overlo4dPlayer
 import SwiftUI
 
-/// The choices under the 3D player: correct form or one of the common mistakes, and which worked
-/// muscle to single out.
+/// The choices under the 3D player: good form, or one of the common mistakes and its fix.
 struct FormInspectionPanel: View {
     let exercise: Demo3DExercise
     @Binding var inspection: FormInspection
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !exercise.mistakes.isEmpty { form }
-            if !exercise.muscles.isEmpty { muscles }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+        if let first = exercise.mistakes.first {
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("Form", selection: showsMistakes(first: first.id)) {
+                    Text("Good form").tag(false)
+                    Text("Common mistakes").tag(true)
+                }
+                .pickerStyle(.segmented)
 
-    private var form: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                InspectionChip(
-                    "Correct form", symbol: "checkmark.circle.fill", symbolColor: Theme.good,
-                    isSelected: !inspection.showsWrongForm
-                ) { inspection.showCorrectForm() }
-                InspectionChip(
-                    "Wrong form", symbol: "exclamationmark.triangle.fill", symbolColor: Theme.hot,
-                    isSelected: inspection.showsWrongForm
-                ) { inspection.showWrongForm(firstMistakeID: exercise.mistakes.first?.id) }
-            }
-            Text("Common mistakes").eyebrow()
-            FlowLayout(spacing: 6) {
-                ForEach(exercise.mistakes) { mistake in
-                    InspectionChip(mistake.label, isSelected: inspection.mistakeID == mistake.id) {
-                        inspection.toggleMistake(mistake.id)
+                if let selected = inspection.mistakeID {
+                    FlowLayout(spacing: 6) {
+                        ForEach(exercise.mistakes) { mistake in
+                            FormChip(title: mistake.label, isOn: selected == mistake.id) {
+                                inspection.showMistake(mistake.id)
+                            }
+                        }
                     }
+                    Toggle("Show the fix", isOn: showsFix)
+                        .font(Typo.body(14, .semibold))
+                        .foregroundStyle(Theme.ink)
                 }
             }
         }
     }
 
-    private var muscles: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Focus on a muscle").eyebrow()
-            FlowLayout(spacing: 6) {
-                // The player counts muscles from 1, in the order of the list.
-                ForEach(Array(exercise.muscles.enumerated()), id: \.offset) { index, muscle in
-                    InspectionChip(muscle.name, isSelected: inspection.focusedMuscle == index + 1) {
-                        inspection.toggleMuscle(index + 1)
-                    }
+    private func showsMistakes(first: String) -> Binding<Bool> {
+        Binding(
+            get: { inspection.mistakeID != nil },
+            set: { if $0 { inspection.showMistake(first) } else { inspection.showGoodForm() } }
+        )
+    }
+
+    private var showsFix: Binding<Bool> {
+        Binding(
+            get: { !inspection.showsWrongForm },
+            set: { fix in
+                if fix {
+                    inspection.showFix()
+                } else if let id = inspection.mistakeID {
+                    inspection.showMistake(id)
                 }
             }
-        }
+        )
     }
 }
 
-private struct InspectionChip: View {
+/// A choice capsule in the style of the exercise list's filters.
+private struct FormChip: View {
     let title: String
-    let symbol: String?
-    let symbolColor: Color
-    let isSelected: Bool
+    let isOn: Bool
     let action: () -> Void
-
-    init(_ title: String, symbol: String? = nil, symbolColor: Color = Theme.ink, isSelected: Bool,
-         action: @escaping () -> Void) {
-        self.title = title
-        self.symbol = symbol
-        self.symbolColor = symbolColor
-        self.isSelected = isSelected
-        self.action = action
-    }
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .foregroundStyle(isSelected ? Theme.accentInk : symbolColor)
-                        .accessibilityHidden(true)
-                }
-                Text(title)
-                    .multilineTextAlignment(.leading)
-            }
-            .font(Typo.body(13.5, .semibold))
-            .foregroundStyle(isSelected ? Theme.accentInk : Theme.ink)
-            .padding(.horizontal, 13)
-            .frame(minHeight: 44)
-            .background(isSelected ? Theme.accent : Theme.fill, in: .capsule)
+            Text(title)
+                .font(Typo.body(13.5, .semibold))
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(isOn ? Theme.paper : Theme.ink)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 34)
+                .background(isOn ? Theme.ink : Theme.card, in: .capsule)
+                .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line2, lineWidth: 1))
+                .contentShape(.interaction, Rectangle().inset(by: -5))
         }
         .buttonStyle(.pressable)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

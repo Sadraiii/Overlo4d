@@ -34,8 +34,6 @@ OUTLINE = (
 # Regions are drawn in order, and every one is edged in the skin colour, so neighbours that touch
 # are separated by one even line. A DETAIL region is a sliver on its own muscle that only adds the
 # line between two heads (upper and lower chest, the serratus); it isn't tapped or measured.
-# motion_figure.py cuts its front parts from FRONT: a new muscle there, or a new untracked shape or
-# line away from the neck and shins, needs a matching entry in that script.
 FRONT = [
     # Neck: the two straps from behind the ears to the breastbone, which also mark the jaw.
     (None, "!89.5,44 93.5,50 96.5,58 99,68 !99.2,75 95,71 91.8,63 90,54", True),

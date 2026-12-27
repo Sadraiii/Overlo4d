@@ -2,7 +2,8 @@ import UIKit
 import RealityKit
 
 /// Colours of the body, the light and the backdrop.
-public enum Demo3DTheme: String, CaseIterable, Sendable { case softBlue, softPink, silver, dark, darkest }
+/// `well` and `wellDark` are flat, in the app's own well colour (`Theme.fill`).
+public enum Demo3DTheme: String, CaseIterable, Sendable { case softBlue, softPink, silver, dark, darkest, well, wellDark }
 
 @MainActor
 struct Studio {
@@ -26,6 +27,10 @@ struct Studio {
       tones = Palette(edge: 0xecafc3, halo: 0xffdeea, middle: 0xf5c2d6, rim: 0xffa0cb, body: 0xded5d9)
     case .silver:
       tones = Palette(edge: 0xe9ebee, halo: 0xffffff, middle: 0xd3d8df, rim: 0xdfe9f3, body: 0xd3d7dd)
+    case .well:
+      tones = Palette(edge: 0xf1f2ef, halo: 0xf1f2ef, middle: 0xf1f2ef, rim: 0xdfe3dc, body: 0xc9ccc8)
+    case .wellDark:
+      tones = Palette(edge: 0x222622, halo: 0x222622, middle: 0x222622, rim: 0xffffff, body: 0xccccce)
     case .darkest:
       tones = Palette(edge: 0x000000, halo: 0x39393b, middle: 0x19191a, rim: 0xffffff, body: 0xccccce)
     }

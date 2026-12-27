@@ -256,36 +256,10 @@ extension MuscleGroup {
 }
 
 /// Small muscle figure for an exercise: the trained side of the body, zoomed in on the primary
-/// muscles. With "Use as exercise icons" on, a still of the Workout API drawing instead.
-struct ExerciseBadge: View {
-    let exercise: ExerciseDef?
-    var size: CGFloat = 40
-
-    private var media: ExerciseMediaStore { .shared }
-
-    var body: some View {
-        if let exercise, media.hasKey, media.showsThumbnails, let code = media.code(for: exercise) {
-            ExerciseAnimation(media: .workoutAPI(code: code), animated: false) { figure }
-                .padding(size * 0.04)
-                .frame(width: size, height: size)
-                .background(.white, in: .rect(cornerRadius: size * 0.28))
-                .accessibilityHidden(true)
-        } else {
-            figure
-        }
-    }
-
-    private var figure: some View {
-        MuscleThumbnail(exercise: exercise, size: size)
-    }
-}
-
 /// An exercise in a list: its muscle figure, its name, and what it trains (primary muscles strong,
-/// secondary ones lighter). On wide screens a still of the demo sits at the end.
+/// secondary ones lighter).
 struct ExerciseLabel: View {
     let exercise: ExerciseDef
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         HStack(spacing: 12) {
@@ -306,10 +280,6 @@ struct ExerciseLabel: View {
                     }
                     MuscleSummaryText(exercise: exercise)
                 }
-            }
-            if sizeClass == .regular {
-                Spacer(minLength: 8)
-                ExerciseDemoThumbnail(exercise: exercise, size: 56)
             }
         }
     }

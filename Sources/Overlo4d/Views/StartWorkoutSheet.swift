@@ -277,7 +277,7 @@ struct SettingsSheet: View {
 
                     HealthSettingsSection()
 
-                    ExerciseMediaSettingsSection()
+                    ExerciseDemoSettingsSection()
 
                     BackupSettingsSection()
 

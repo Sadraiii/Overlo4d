@@ -43,8 +43,6 @@ targets:
     platform: iOS
     sources:
       - Sources/Overlo4d
-      - path: Resources/ExercisePhotos
-        type: folder
       # Downloaded by scripts/exercises3d/fetch.sh; a folder reference keeps its structure.
       - path: Resources/Exercise3D
         type: folder

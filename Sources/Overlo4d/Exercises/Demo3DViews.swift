@@ -5,16 +5,21 @@ import SwiftUI
 
 /// Which 3D data the app was built with.
 enum Demo3D {
+    /// The setting holding the preferred body.
+    static let bodyKey = "exerciseDemo.body"
+
     /// The bodies in the bundled data; empty when the app was built without it.
     static let bodies: [Demo3DSex] = {
         guard let library = Demo3DLibrary.bundled, let exercises = try? library.exercises() else { return [] }
         return Demo3DSex.allCases.filter { sex in exercises.contains { library.has($0.id, sex: sex) } }
     }()
 
-    /// The body to show an exercise with: the preferred one, else whichever has it. Nil for neither.
-    static func body(for id: String, preferred: Demo3DSex) -> Demo3DSex? {
-        guard let library = Demo3DLibrary.bundled else { return nil }
-        return ([preferred] + Demo3DSex.allCases).first { library.has(id, sex: $0) }
+    /// The clip to show for an exercise, on the preferred body or else whichever has it. Nil for no demo.
+    static func clip(for exercise: ExerciseDef, preferred: String) -> (id: String, sex: Demo3DSex)? {
+        // Only built-in exercises: a custom one may share a name and mean another movement.
+        guard !exercise.isCustom, let library = Demo3DLibrary.bundled, let id = Demo3DCatalog.id(for: exercise.name) else { return nil }
+        let bodies = [Demo3DSex(rawValue: preferred)].compactMap { $0 } + Demo3DSex.allCases
+        return bodies.first { library.has(id, sex: $0) }.map { (id, $0) }
     }
 }
 
@@ -41,7 +46,7 @@ struct Demo3DStage: View {
         if let library = Demo3DLibrary.bundled, let exercise = library.exercise(id: id) {
             Demo3DScene(
                 exercise: exercise, sex: sex, library: library, name: name, height: height,
-                theme: colorScheme == .dark ? .darkest : .silver,
+                theme: colorScheme == .dark ? .wellDark : .well,
                 accent: colorScheme == .dark ? accent.darkColor : accent.lightColor,
                 playing: Binding(get: { isPlaying }, set: { playing = $0 }),
                 retry: { attempt += 1 }
@@ -88,6 +93,7 @@ private struct Demo3DScene: View {
             if ready && !playing { scrubber }
             if ready && failure == nil {
                 FormInspectionPanel(exercise: exercise, inspection: $inspection)
+                    .padding(.top, 4)
             }
         }
         .sensoryFeedback(.selection, trigger: inspection)
@@ -102,7 +108,7 @@ private struct Demo3DScene: View {
     private var stage: some View {
         ZStack {
             if let failure {
-                DemoMessage(symbol: "exclamationmark.triangle", title: "Couldn't load the 3D demo", detail: failure, action: ("Try again", retry))
+                DemoFailure(detail: failure, retry: retry)
             } else {
                 Demo3DPlayer(
                     exercise, sex: sex, library: library, playing: playing, mistake: mistake, wrong: inspection.showsWrongForm,
@@ -146,17 +152,39 @@ private struct Demo3DScene: View {
         .accessibilityLabel(label)
     }
 
+    private var muscleMenu: some View {
+        Menu {
+            Picker("Muscle", selection: focusedMuscle) {
+                Text("All muscles").tag(0)
+                // The player counts muscles from 1, in the order of the list.
+                ForEach(Array(exercise.muscles.enumerated()), id: \.offset) { index, muscle in
+                    Text(muscle.name).tag(index + 1)
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(focusedMuscleName ?? "All muscles")
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                    .accessibilityHidden(true)
+            }
+            .modifier(StageControl())
+        }
+        .accessibilityLabel("Muscle shown")
+        .accessibilityValue(focusedMuscleName ?? "All muscles")
+    }
+
+    private var focusedMuscleName: String? {
+        let index = inspection.focusedMuscle - 1
+        return exercise.muscles.indices.contains(index) ? exercise.muscles[index].name : nil
+    }
+
     private var speedMenu: some View {
         Menu {
             Picker("Speed", selection: $speed) {
                 ForEach([0.25, 0.5, 1], id: \.self) { Text(Self.speedLabel($0)).tag($0) }
             }
         } label: {
-            Text(Self.speedLabel(speed))
-                .font(Typo.body(13.5, .semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(minWidth: 44, minHeight: 44)
-                .background(Theme.card, in: .capsule)
+            Text(Self.speedLabel(speed)).modifier(StageControl())
         }
         .accessibilityLabel("Speed \(Self.speedLabel(speed))")
     }
@@ -169,28 +197,36 @@ private struct Demo3DScene: View {
         VStack {
             if showsHint {
                 Text("Drag to turn, pinch to zoom")
-                    .font(Typo.body(12, .semibold))
-                    .foregroundStyle(Theme.ink2)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Theme.card, in: .capsule)
+                    .font(Typo.body(12, .medium))
+                    .foregroundStyle(Theme.ink3)
                     .allowsHitTesting(false)
             }
             Spacer()
-            HStack(alignment: .bottom) {
-                Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                if !exercise.muscles.isEmpty { muscleMenu }
+                Spacer(minLength: 0)
                 speedMenu
                 Button { playing.toggle() } label: {
                     Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 44, height: 44)
-                        .background(Theme.card, in: .circle)
+                        .modifier(StageControl())
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(playing ? "Pause" : "Play")
             }
         }
         .padding(10)
+    }
+}
+
+/// A small capsule over the 3D stage. It takes touches over 44 points.
+private struct StageControl: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(Typo.body(12.5, .semibold))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 11)
+            .frame(minWidth: 34, minHeight: 34)
+            .background(Theme.card, in: .capsule)
+            .contentShape(.interaction, Rectangle().inset(by: -5))
     }
 }
