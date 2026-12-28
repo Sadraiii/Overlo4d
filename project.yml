@@ -46,6 +46,8 @@ targets:
       # Downloaded by scripts/exercises3d/fetch.sh; a folder reference keeps its structure.
       - path: Resources/Exercise3D
         type: folder
+      - path: Resources/MuscleBody
+        type: folder
       - Resources/Fonts
       - Resources/Seal.png
       - Resources/Glyph.png

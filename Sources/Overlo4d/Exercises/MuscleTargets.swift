@@ -1,5 +1,6 @@
-import SwiftUI
 import Overlo4dKit
+import Overlo4dPlayer
+import SwiftUI
 
 /// Which side of the body a figure shows.
 enum AnatomySides: Sendable {
@@ -214,18 +215,21 @@ struct MuscleSummaryText: View {
     }
 }
 
-/// The exercise screen's answer to "what does this train?": a large front and back figure with
-/// the muscles lit up, the names as chips in the figure's colours, then grip and force.
+/// The exercise screen's answer to "what does this train?": the demo's body from the front and back
+/// with the muscles lit up, the names underneath, then grip and force. Tapping a muscle on the body
+/// or its name shows that one alone.
 struct MuscleTargetsCard: View {
     let exercise: ExerciseDef
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @AppStorage(Demo3D.bodyKey) private var preferredBody = Demo3DSex.male.rawValue
+    @State private var focused: Muscle?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("What it trains").font(Typo.title(18)).foregroundStyle(Theme.ink)
 
-            if exercise.primary.isEmpty && exercise.secondary.isEmpty && exercise.tertiary.isEmpty {
+            if roles.isEmpty {
                 // A blank body says nothing, so leave the figure out.
                 Text(exercise.isCustom ? "No muscles picked. Edit the exercise to add them." : "No muscles listed.")
                     .font(Typo.body(14))
@@ -234,50 +238,62 @@ struct MuscleTargetsCard: View {
                 tags
             } else if sizeClass == .regular {
                 HStack(alignment: .center, spacing: 28) {
-                    figure.frame(height: 320).frame(maxWidth: 340)
+                    figure.frame(maxWidth: 380)
                     details.frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 figure
-                    .frame(height: 230)
-                    .frame(maxWidth: .infinity)
                 details
             }
         }
+        .sensoryFeedback(.selection, trigger: focused)
         .accessibilityElement(children: .contain)
     }
 
+    /// Each trained muscle's strongest role.
+    private var roles: [Muscle: MuscleRole] {
+        var roles: [Muscle: MuscleRole] = [:]
+        for (role, muscles) in [(MuscleRole.tertiary, exercise.tertiary), (.secondary, exercise.secondary), (.primary, exercise.primary)] {
+            for muscle in muscles { roles[muscle] = role }
+        }
+        return roles
+    }
+
     private var figure: some View {
-        AnatomyFigure(
-            primary: Set(exercise.primary),
-            secondary: Set(exercise.secondary),
-            tertiary: Set(exercise.tertiary),
-            labels: true,
-            animated: true
-        )
+        let shown = focused.flatMap { muscle in roles[muscle].map { [muscle: $0] } } ?? roles
+        return Group {
+            if let library = MuscleBodyLibrary.bundled {
+                MuscleBodyFigure(library: library, roles: shown, sex: preferredBody) { muscle in
+                    // Muscles the exercise doesn't train have nothing to show.
+                    focus(muscle.flatMap { roles[$0] == nil ? nil : $0 })
+                }
+            } else {
+                AnatomyFigure(
+                    primary: Set(exercise.primary),
+                    secondary: Set(exercise.secondary),
+                    tertiary: Set(exercise.tertiary),
+                    selected: focused,
+                    labels: true
+                )
+                .frame(height: 260)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .background(Theme.fill, in: .rect(cornerRadius: 16))
         .accessibilityElement()
         .accessibilityLabel("Body figure. \(MuscleSummaryText.spoken(exercise)).")
     }
 
+    private func focus(_ muscle: Muscle?) {
+        Motion.animate { focused = focused == muscle ? nil : muscle }
+    }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if !exercise.primary.isEmpty {
-                roleRow(.primary, exercise.primary)
-            }
-            if !exercise.secondary.isEmpty {
-                roleRow(.secondary, exercise.secondary)
-            }
-            if !exercise.tertiary.isEmpty {
-                // Stabilisers stay quiet: a line of text, faint on the figure.
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("Stabilisers").font(Typo.body(12.5, .medium)).foregroundStyle(Theme.ink3)
-                    Text(exercise.tertiary.map(\.label).joined(separator: ", "))
-                        .font(Typo.body(12.5))
-                        .foregroundStyle(Theme.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-            }
+            roleRow(.primary, "Primary", exercise.primary)
+            roleRow(.secondary, "Secondary", exercise.secondary)
+            roleRow(.tertiary, "Stabilisers", exercise.tertiary)
             tags
         }
     }
@@ -296,16 +312,24 @@ struct MuscleTargetsCard: View {
         }
     }
 
-    private func roleRow(_ role: MuscleRole, _ muscles: [Muscle]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(role == .primary ? "Primary" : "Secondary")
-                .font(Typo.body(12.5, .medium))
-                .foregroundStyle(Theme.ink3)
-            FlowLayout(spacing: 6) {
-                ForEach(muscles) { MuscleChip(muscle: $0, role: role) }
+    @ViewBuilder
+    private func roleRow(_ role: MuscleRole, _ title: String, _ muscles: [Muscle]) -> some View {
+        if !muscles.isEmpty {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(title).font(Typo.body(12.5, .medium)).foregroundStyle(Theme.ink3)
+                FlowLayout(spacing: 6) {
+                    ForEach(muscles) { muscle in
+                        Button { focus(muscle) } label: {
+                            MuscleChip(muscle: muscle, role: role, isFocused: focused == muscle)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("\(muscle.label), \(title.lowercased())")
+                        .accessibilityHint("Shows only this muscle on the body")
+                        .accessibilityAddTraits(focused == muscle ? .isSelected : [])
+                    }
+                }
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func tag(_ text: String, symbol: String) -> some View {
@@ -318,17 +342,22 @@ struct MuscleTargetsCard: View {
     }
 }
 
-/// A muscle name on a capsule in the same colour the figure uses for its role.
+/// A muscle name with a dot in the colour the body uses for its role.
 struct MuscleChip: View {
     let muscle: Muscle
     let role: MuscleRole
+    var isFocused = false
 
     var body: some View {
-        Text(muscle.label)
-            .font(Typo.body(role == .primary ? 15 : 14, .semibold))
-            .foregroundStyle(role == .primary ? Theme.accentInk : Theme.ink)
-            .padding(.horizontal, 12)
-            .frame(minHeight: role == .primary ? 32 : 30)
-            .background(role.color, in: .capsule)
+        HStack(spacing: 7) {
+            Circle().fill(role.bodyColor).frame(width: 10, height: 10)
+            Text(muscle.label)
+                .font(Typo.body(14, .semibold))
+                .foregroundStyle(Theme.ink)
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 34)
+        .background(Theme.fill, in: .capsule)
+        .overlay(Capsule().strokeBorder(isFocused ? Theme.ink : .clear, lineWidth: 1.5))
     }
 }

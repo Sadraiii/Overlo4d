@@ -13,6 +13,8 @@ resources:
   - Resources/Glyph.png
   # 3D exercise data, not in git: run scripts/exercises3d/fetch.sh before building (install.bat does).
   - Resources/Exercise3D
+  # The muscle view's body pictures, written by scripts/muscle_body.py.
+  - Resources/MuscleBody
   - Resources/Fonts/BigShouldersDisplayThin-ExtraBold.ttf
   - Resources/Fonts/BigShouldersDisplayThin-Black.ttf
   - Resources/Fonts/SchibstedGrotesk-Regular.ttf
