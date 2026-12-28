@@ -178,7 +178,13 @@ struct AddFoodSheet: View {
                 Section { rows(food.diary.recents) }
             }
         case .common:
-            Section { rows(CommonFoods.all) }
+            ForEach(CommonFoods.sections) { group in
+                Section {
+                    rows(group.foods)
+                } header: {
+                    Text(group.title).eyebrow(11)
+                }
+            }
         case .meals:
             if food.diary.savedMeals.isEmpty {
                 emptyRow("Save a meal you eat often from its menu in the diary (Save as meal), then log it here in one tap.")

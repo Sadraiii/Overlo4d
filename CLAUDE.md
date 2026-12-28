@@ -80,7 +80,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - Custom exercises via `ExerciseEditor` (muscles picked by tapping the figure).
 - Built-in library: the hand-written list in `Gym/ExerciseLibrary.swift` plus 550 from talktofit-3d-exercises (MIT), generated into `Overlo4dCore/Demo3DCatalog` (which also maps exercise name → 3D clip id) by `python3 -I scripts/exercises3d/catalog.py <data/catalog.json>`. To fix a generated exercise, change the script's tables and rerun. Stretches and mobility drills list their muscles as tertiary so they add no weekly sets.
 
-**Food** (`Food/*`; Overlo4dCore `FoodDiary`, `Nutrition*`, `Fasting`, `CommonFoods`, `OpenFoodFacts`, `OnlineFoodSources`): Lifesum-style diary, calorie/macro goals from body+activity, barcode scan (`BarcodeScanner`), search Open Food Facts (no key), USDA FoodData Central and Spoonacular recipes (user's free keys), offline common foods, water, fasting timer, nutrition rating, weight log.
+**Food** (`Food/*`; Overlo4dCore `FoodDiary`, `Nutrition*`, `Fasting`, `CommonFoods`, `OpenFoodFacts`, `OnlineFoodSources`): Lifesum-style diary, calorie/macro goals from body+activity, barcode scan (`BarcodeScanner`), search Open Food Facts (no key), USDA FoodData Central and Spoonacular recipes (user's free keys), offline common foods (`CommonFoodsData.swift`, generated from USDA SR Legacy by `python3 -I scripts/foods/catalog.py <csv folder>`; edit the script's list, never the Swift file; ids are saved in food logs, so never change one), water, fasting timer, nutrition rating, weight log.
 
 **Sleep** (`Sleep/*`; Overlo4dCore `Sleep`, `SleepInsights`, `SleepLinks`): Health stages + manual logging, sleep score, wind-down/bedtime reminders, caffeine cutoff, "Good night" buttons, tags linked to workouts/food.
 
@@ -117,7 +117,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.30 / 30, stage "Beta".
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.31 / 31, stage "Beta".
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.

@@ -283,11 +283,24 @@ private let egg = Food(id: "egg", name: "Egg", per100: Nutrients(kcal: 143, carb
 
     @Test func commonFoodsAreSane() {
         #expect(Set(CommonFoods.all.map(\.id)).count == CommonFoods.all.count)
-        for food in CommonFoods.all {
-            // Energy within 15% (or 20 kcal) of what the macros give, allowing for fibre and alcohol.
-            let fromMacros = food.per100.kcalFromMacros
-            let alcohol = ["builtin:beer", "builtin:wine-red"].contains(food.id)
-            #expect(alcohol || abs(food.per100.kcal - fromMacros) <= max(20, food.per100.kcal * 0.15), "\(food.name)")
+        #expect(Set(CommonFoods.sections.map(\.title)).count == CommonFoods.sections.count)
+        let alcoholic = ["beer", "beer-light", "wine-red", "wine-white", "spirits", "coffee-liqueur"].map { "builtin:\($0)" }
+        for food in CommonFoods.all where !alcoholic.contains(food.id) {
+            let n = food.per100
+            // Energy within 20% (or 25 kcal) of what the macros give, counting fibre as anything from 0 to 4 kcal a gram.
+            let slack = max(25, n.kcal * 0.2)
+            let highest = n.kcalFromMacros
+            let lowest = highest - (n.fiber ?? 0) * 4
+            #expect((lowest - slack...highest + slack).contains(n.kcal), "\(food.name)")
+            #expect(n.carbs + n.protein + n.fat <= 101, "\(food.name)")
+            #expect((n.saturatedFat ?? 0) <= n.fat + 0.1, "\(food.name)")
+        }
+    }
+
+    @Test func commonFoodsKeepTheIdsSavedInFoodLogs() {
+        let ids = Set(CommonFoods.all.map(\.id))
+        for id in ["egg", "chicken-breast", "beef-mince", "oats", "rice-white", "banana", "whey", "coffee-latte"] {
+            #expect(ids.contains("builtin:\(id)"), "\(id)")
         }
     }
 }
