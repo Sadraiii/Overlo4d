@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Downloads the 3D exercise data (about 300 MB, not kept in git) into Resources/Exercise3D.
 # Data: github.com/cihataykas/talktofit-3d-exercises (MIT; gym machine meshes from gym3d, MIT).
+# Our own movements (scripts/exercises3d/own) are added to the download.
 # The player in Sources/Overlo4dPlayer comes from the same commit: update them together.
 # Usage: bash scripts/exercises3d/fetch.sh [--male-only]
 set -euo pipefail
@@ -20,7 +21,9 @@ esac
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 DEST="$ROOT/Resources/Exercise3D"
 STAMP="$DEST/.commit"
-WANT="$COMMIT $VARIANT"
+OWN="$ROOT/scripts/exercises3d/own/data"
+OWN_VERSION=$(cd "$OWN" && find . -type f | LC_ALL=C sort | xargs cat | cksum | cut -d' ' -f1)
+WANT="$COMMIT $VARIANT $OWN_VERSION"
 
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$WANT" ] && [ -f "$DEST/catalog.json" ]; then
   echo "3D exercises are up to date ($VARIANT, ${COMMIT:0:7})."
@@ -42,6 +45,13 @@ DATA="$TMP/unpacked/$REPO-$COMMIT/data"
 for item in catalog.json clips equipment rigs skins equipment/gym3d-LICENSE.txt; do
   [ -e "$DATA/$item" ] || fail "the download has no data/$item."
 done
+cp "$OWN"/clips/* "$DATA/clips/" && cp "$OWN"/equipment/* "$DATA/equipment/" \
+  || fail "couldn't add our own exercises."
+python3 -c '
+import json, sys
+catalog, own = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:])
+json.dump(catalog + own, open(sys.argv[1], "w", encoding="utf-8"), indent=1)
+' "$DATA/catalog.json" "$OWN/catalog.json" || fail "couldn't add our own exercises to the catalogue."
 if [ "$VARIANT" = male ]; then
   find "$DATA/clips" "$DATA/rigs" "$DATA/skins" -type f \( -name '*-female.*' -o -name 'female.jpg' \) -delete
 fi

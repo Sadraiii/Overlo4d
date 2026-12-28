@@ -157,6 +157,9 @@ SKIP = {
 
 # Names that the automatic "Movement (Equipment)" rule would get wrong: id -> full name.
 NAMES = {
+    "reverse-grip-lat-pulldown": "Reverse Grip Lat Pulldown (Cable)",
+    "standing-leg-curl": "Standing Leg Curl (Machine)",
+    "single-leg-extension": "Single-Leg Extension (Machine)",
     "bodyweight-deadlift": "Bodyweight Deadlift",
     "bulgarian-split-squat": "Bulgarian Split Squat (Bodyweight)",
     "seated-calf-raise": "Seated Calf Raise (Dumbbell)",
@@ -199,7 +202,7 @@ NAMES = {
 
 # Equipment where the name has no equipment word, or the word misleads. Everything else without one is bodyweight.
 EQUIPMENT = {
-    "barbell": """pause-squat zercher-squat snatch-grip-deadlift deficit-deadlift sumo-deadlift good-mornings jm-press
+    "barbell": """safety-bar-squat pause-squat zercher-squat snatch-grip-deadlift deficit-deadlift sumo-deadlift good-mornings jm-press
         z-press spider-curl press-sit-up anti-gravity-press hip-hinge-speed-romanian-deadlift behind-the-neck-press bradford-press yates-row pendlay-row meadows-row
         single-arm-landmine-row landmine-t-bar-rows chest-supported-t-bar-row seal-row lying-cambered-barbell-row landmine-press single-arm-landmine-press overhead-hold-with-load
         front-raise-and-pullover hang-power-clean hang-clean push-jerk split-jerk hang-snatch snatch-pull
@@ -207,10 +210,10 @@ EQUIPMENT = {
     "dumbbell": """machine-goblet-sissy-squat zottman-curl tate-press floor-press alternating-hammer-curl cross-body-hammer-curl seated-calf-raise
         lateral-raise-to-front-raise dead-bug-weighted incline-dumbbell-fly-with-twist single-arm-tricep-extension lying-single-arm-lateral-raise single-arm-incline-lateral-raise cuban-press
         devil-press man-maker""",
-    "cable": """bayesian-curl cross-body-cable-tricep-extension single-arm-overhead-cable-extension lat-pulldown
+    "cable": """reverse-grip-lat-pulldown bayesian-curl cross-body-cable-tricep-extension single-arm-overhead-cable-extension lat-pulldown
         wide-grip-lat-pulldown narrow-pulldown neutral-grip-lat-pulldown single-arm-lat-pulldown
         straight-arm-lat-pulldown reverse-grip-tricep-pushdown straight-bar-bench-mid-row""",
-    "machine": """belt-squat calf-press reverse-hack-squat single-leg-press
+    "machine": """standing-leg-curl single-leg-extension belt-squat calf-press reverse-hack-squat single-leg-press
         assault-bike arc-trainer versaclimber ski-erg
         indoor-cycling-spin-bike rowing-intervals rowing-sprint""",
     "other": """plate-forward-lunge plate-front-raise plate-pinch backpack-curls backpack-row wrist-roller
