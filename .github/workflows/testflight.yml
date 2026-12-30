@@ -18,10 +18,10 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$UDID"
           xcodebuild build -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
-            -destination "id=$UDID" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log || { grep -B3 -A10 error: build.log | head -200; exit 1; }
+            -destination "id=$UDID" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > build.log || { grep -B3 -A10 error: build.log | head -200; exit 1; }
           APP=dd/Build/Products/Release-iphonesimulator/Overlo4d.app
           rm -rf "$APP/PlugIns"
-          mkdir shots
+          mkdir -p shots
           for SIZE in large accessibility-large; do
             for SHOT in workout summary picker home; do
               xcrun simctl uninstall "$UDID" com.mahmud.plusultra || true
