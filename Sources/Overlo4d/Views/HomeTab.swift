@@ -65,7 +65,8 @@ struct HomeTab: View {
 
                     DeloadCard()
 
-                    HStack(spacing: 8) {
+                    // Five across would squeeze the names at accessibility text sizes.
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 2 : 5), spacing: 8) {
                         ToolButton(title: "Cardio", symbol: "figure.run") { ui.sheet = .cardio }
                         ToolButton(title: "Timer", symbol: "stopwatch") { showingTimer = true }
                         ToolButton(title: "Plates", symbol: "circle.grid.2x1") { showingPlates = true }
