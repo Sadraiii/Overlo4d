@@ -94,6 +94,8 @@ struct Overlo4dApp: App {
         connectLockScreenControls(gym: gym, rest: rest)
     }
 
+    @State private var showPicker = false
+
     private func seed(_ shot: String) {
         let names = ["Bench Press (Barbell)", "Romanian Deadlift (Barbell)"]
         let exercises = names.compactMap { name in gym.exercises.first { $0.name == name } }.map {
@@ -118,6 +120,10 @@ struct Overlo4dApp: App {
             _ = gym.finishWorkout(workout)
             gym.isPresentingWorkout = true
         case "settings": ui.showingSettings = true
+        case "picker":
+            gym.startWorkout(from: plan)
+            _ = gym.finishWorkout(gym.activeWorkout.map { w in var w = w; w.exercises[0].sets[0].isDone = true; return w }!)
+            showPicker = true
         default: break
         }
     }
@@ -149,6 +155,7 @@ struct Overlo4dApp: App {
                 .id("\(accent).\(unit)")
                 .sheet(isPresented: $ui.showingSettings) { SettingsSheet().environment(health).environment(gym).environment(ui).environment(backup)
                         .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
+                .sheet(isPresented: $showPicker) { ExercisePicker { _ in }.environment(gym) }
                 .preferredColorScheme(AppearanceMode(rawValue: appearance)?.colorScheme)
                 .onAppear {
                     let shot = ProcessInfo.processInfo.environment["SHOT"]

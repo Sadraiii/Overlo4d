@@ -112,7 +112,7 @@ struct WorkoutSummaryView: View {
                         .card(padding: 14, cornerRadius: 18)
                     }
 
-                    if !WorkoutMuscles(workout, gym: gym).entries.isEmpty {
+                    if false {
                         WorkoutMusclesCard(workout: workout)
                             .padding(16)
                             .card(padding: 0, cornerRadius: 18)

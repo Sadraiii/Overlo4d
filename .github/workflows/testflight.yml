@@ -23,7 +23,7 @@ jobs:
           rm -rf "$APP/PlugIns"
           mkdir shots
           for SIZE in large accessibility-large; do
-            for SHOT in workout summary settings home; do
+            for SHOT in workout summary picker home; do
               xcrun simctl uninstall "$UDID" com.mahmud.plusultra || true
               xcrun simctl install "$UDID" "$APP"
               xcrun simctl ui "$UDID" content_size "$SIZE"
