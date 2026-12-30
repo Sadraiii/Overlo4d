@@ -67,8 +67,8 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 struct Overlo4dApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var reps = RepModel()
-    @State private var gym = GymStore()
-    @State private var rest = RestTimer()
+    @State private var gym: GymStore
+    @State private var rest: RestTimer
     @State private var ui = AppUI()
     @State private var health = HealthManager()
     @State private var clock = IntervalClock()
@@ -86,6 +86,21 @@ struct Overlo4dApp: App {
         Typo.registerFonts()
         Self.styleNavigationBars()
         RetiredData.remove()
+        let gym = GymStore()
+        let rest = RestTimer()
+        _gym = State(initialValue: gym)
+        _rest = State(initialValue: rest)
+        // Here rather than in a view: a Lock Screen button can launch the app without showing one.
+        connectLockScreenControls(gym: gym, rest: rest)
+    }
+
+    private func connectLockScreenControls(gym: GymStore, rest: RestTimer) {
+        #if APP_STORE
+        WorkoutControls.handler = { [weak gym, weak rest] control in
+            guard let gym, let rest else { return }
+            await gym.perform(control, rest: rest)
+        }
+        #endif
     }
 
     var body: some Scene {
@@ -128,7 +143,9 @@ struct Overlo4dApp: App {
             if phase != .inactive { TrainingReminders.reschedule(gym: gym) }
             if phase == .background {
                 backup.backUpIfChanged()
+                #if !APP_STORE
                 PeptideReminders.refreshFromDisk()
+                #endif
                 // Leave the widgets showing exactly what the app last showed.
                 WidgetCenter.shared.reloadAllTimelines()
             }
@@ -148,6 +165,7 @@ struct Overlo4dApp: App {
     private func reloadData() {
         gym.cancelPendingSave()
         gym = GymStore()
+        connectLockScreenControls(gym: gym, rest: rest)
         food = FoodStore()
         sleep = SleepStore()
         bodyStore = BodyStore()

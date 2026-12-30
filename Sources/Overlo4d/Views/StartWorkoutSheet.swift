@@ -285,7 +285,9 @@ struct SettingsSheet: View {
 
                     ShortcutsSettingsSection()
 
+                    #if !APP_STORE
                     PeptideSettingsSection()
+                    #endif
 
                     AboutSection()
                 }
@@ -355,6 +357,7 @@ struct TrainingSettingsSection: View {
     @AppStorage("training.weeklyGoal") private var weeklyGoal = 0
     @AppStorage("progression.enabled") private var suggestions = true
     @AppStorage("progression.step") private var step = 0.0
+    @AppStorage(ActiveWorkoutView.keepAwakeKey) private var keepsAwake = true
 
     /// Jumps offered, in the chosen unit; 0 = by equipment. Stored in kilograms.
     private var steps: [Double] {
@@ -415,6 +418,16 @@ struct TrainingSettingsSection: View {
                 }
                 .padding(14)
                 .onChange(of: showsLiveActivity) { gym.liveActivitySettingChanged() }
+                Rectangle().fill(Theme.line).frame(height: 1)
+                Toggle(isOn: $keepsAwake) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Keep screen awake").font(Typo.body(15, .semibold))
+                        Text("While the workout screen is open.")
+                            .font(Typo.body(13))
+                            .foregroundStyle(Theme.ink3)
+                    }
+                }
+                .padding(14)
             }
             .card(padding: 0, cornerRadius: 18)
         }

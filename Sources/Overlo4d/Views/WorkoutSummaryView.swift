@@ -11,6 +11,7 @@ struct WorkoutSummaryView: View {
 
     @State private var appeared = false
     @State private var savedPlan = false
+    @State private var updatedPlan = false
     @State private var sharing = false
     @State private var workoutHealth: HealthManager.WorkoutHealth?
 
@@ -147,6 +148,20 @@ struct WorkoutSummaryView: View {
                 .reveal(appeared, delay: 0.2)
 
                 VStack(spacing: 10) {
+                    if let update = gym.planUpdate {
+                        Text("This workout differs from \(update.name).")
+                            .font(Typo.body(13))
+                            .foregroundStyle(Theme.ink3)
+                            .multilineTextAlignment(.center)
+                    }
+                    if gym.planUpdate != nil || updatedPlan {
+                        Button(updatedPlan ? "Plan updated" : "Update plan") {
+                            gym.applyPlanUpdate()
+                            updatedPlan = true
+                        }
+                        .buttonStyle(OOButtonStyle(kind: updatedPlan ? .done : .outline, shape: .pill, height: 50, fullWidth: true))
+                        .disabled(updatedPlan)
+                    }
                     Button("Done") { gym.closeSummary() }
                         .buttonStyle(.bigPrimary)
                     HStack(spacing: 10) {

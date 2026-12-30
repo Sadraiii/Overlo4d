@@ -42,7 +42,12 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Sources/Overlo4d
+      # The store build leaves out the peptide tracker: App Review guideline 1.4.2 limits dose
+      # calculators to approved bodies. The xtool build keeps it, and its saved data is untouched.
+      - path: Sources/Overlo4d
+        excludes: [Peptides]
+      # App Intents need metadata only Xcode makes, so Lock Screen buttons are store-build only.
+      - Sources/Overlo4dIntents
       # Downloaded by scripts/exercises3d/fetch.sh; a folder reference keeps its structure.
       - path: Resources/Exercise3D
         type: folder
@@ -67,12 +72,14 @@ targets:
         INFOPLIST_FILE: Support/Overlo4d-Info.plist
         CODE_SIGN_ENTITLEMENTS: Support/Overlo4d.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_STORE"
   # Home Screen / Lock Screen widgets and the workout Live Activity.
   Overlo4dWidget:
     type: app-extension
     platform: iOS
     sources:
       - Sources/Overlo4dWidget
+      - Sources/Overlo4dIntents
       - Resources/Seal.png
       - Support/PrivacyInfo.xcprivacy
       - path: Resources/Fonts
@@ -86,3 +93,4 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Support/Overlo4dWidget-Info.plist
         CODE_SIGN_ENTITLEMENTS: Support/Overlo4dWidget.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_STORE"

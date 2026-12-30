@@ -3,7 +3,7 @@ import Overlo4dCore
 import Overlo4dKit
 import UniformTypeIdentifiers
 
-/// Settings: back up to a folder in iCloud Drive, and restore on a new phone.
+/// Settings: back up to a folder the user picks, and restore on a new phone.
 struct BackupSettingsSection: View {
     @Environment(BackupStore.self) private var backup
     @Environment(AppUI.self) private var ui
@@ -51,8 +51,8 @@ struct BackupSettingsSection: View {
                     Button {
                         picking = .folder
                     } label: {
-                        row(icon: "icloud.fill", title: "Back up to iCloud Drive",
-                            detail: "Choose a folder, e.g. iCloud Drive › Overlo4d") { chevron }
+                        row(icon: "folder.fill", title: "Back up to a folder",
+                            detail: "Choose where to keep your backup") { chevron }
                     }
                     .buttonStyle(.plain)
                 }

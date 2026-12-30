@@ -15,6 +15,13 @@ final class LiveActivityManager {
 
     private var activity: Activity<WorkoutActivityAttributes>?
     private var lastState: WorkoutActivityAttributes.ContentState?
+    /// The latest update on its way to the system.
+    private var pushTask: Task<Void, Never>?
+
+    /// Waits until the latest update has reached the system.
+    func waitForUpdate() async {
+        await pushTask?.value
+    }
 
     func start(for workout: Workout, exercises: (UUID) -> ExerciseDef?) {
         activity = nil
@@ -60,7 +67,7 @@ final class LiveActivityManager {
         guard state != lastState else { return }
         lastState = state
         let id = activity.id
-        Task { await Self.push(state, toActivityWithID: id) }
+        pushTask = Task { await Self.push(state, toActivityWithID: id) }
     }
 
     /// Ends the activity with a summary of the saved workout, left on the Lock Screen for a while.

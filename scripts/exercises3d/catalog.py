@@ -210,6 +210,7 @@ EQUIPMENT = {
     "dumbbell": """machine-goblet-sissy-squat zottman-curl tate-press floor-press alternating-hammer-curl cross-body-hammer-curl seated-calf-raise
         lateral-raise-to-front-raise dead-bug-weighted incline-dumbbell-fly-with-twist single-arm-tricep-extension lying-single-arm-lateral-raise single-arm-incline-lateral-raise cuban-press
         devil-press man-maker""",
+    "band": "pallof-press",
     "cable": """reverse-grip-lat-pulldown bayesian-curl cross-body-cable-tricep-extension single-arm-overhead-cable-extension lat-pulldown
         wide-grip-lat-pulldown narrow-pulldown neutral-grip-lat-pulldown single-arm-lat-pulldown
         straight-arm-lat-pulldown reverse-grip-tricep-pushdown straight-bar-bench-mid-row""",
@@ -366,6 +367,11 @@ def muscles_of(item):
     return primary, secondary, tertiary
 
 
+def is_uncounted(item):
+    """Neck and shin work: the app has no such muscle, so it must not add sets to traps or calves."""
+    return max(item["muscles"], key=lambda m: m["share"])["name"] in ("Neck", "Tibialis")
+
+
 def kind_of(item, equipment):
     key = item["id"]
     if key in KINDS:
@@ -466,6 +472,8 @@ def main():
         group = group_of(item, name, primary)
         if is_mobility(item):
             group = "other"
+            primary, secondary, tertiary = [], [], primary + secondary + tertiary
+        if is_uncounted(item):
             primary, secondary, tertiary = [], [], primary + secondary + tertiary
         kind = kind_of(item, equipment)
         additions.append({

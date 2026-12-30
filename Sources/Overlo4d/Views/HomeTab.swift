@@ -430,7 +430,7 @@ struct UpdateBanner: View {
                         .frame(minWidth: 42, minHeight: 34)
                         .background(Theme.accent, in: .rect(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Updated to \(AppVersion.display)")
+                        Text("Updated to \(AppVersion.number)")
                             .font(Typo.body(15, .semibold))
                             .foregroundStyle(Theme.ink)
                         Text("See what changed")

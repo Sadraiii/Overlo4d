@@ -44,8 +44,9 @@ import Testing
             #expect(entry.force.map(forces.contains) ?? true, "\(entry.name)")
             #expect(entry.grip.map(grips.contains) ?? true, "\(entry.name)")
             let worked = entry.primary + entry.secondary + entry.tertiary
-            // Stretches and drills (group "other") list only stabilisers, so they add no weekly sets.
-            #expect(entry.primary.isEmpty == (entry.muscle == "other" && !entry.name.hasPrefix("Neck ")), "\(entry.name)")
+            // Stretches and drills (group "other") list only stabilisers, so they add no weekly sets; so
+            // does shin work, which has no muscle of its own.
+            #expect(entry.primary.isEmpty == (entry.muscle == "other" || entry.name.contains("Tibialis")), "\(entry.name)")
             #expect(!worked.isEmpty, "\(entry.name)")
             #expect(worked.allSatisfy(muscles.contains), "\(entry.name)")
             #expect(Set(worked).count == worked.count, "\(entry.name)")

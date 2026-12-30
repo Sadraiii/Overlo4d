@@ -26,6 +26,21 @@ public enum Progression {
         case deload
     }
 
+    /// Reps to work through at one weight before going heavier, e.g. 8 to 12.
+    public struct RepRange: Codable, Sendable, Hashable {
+        public let low: Int
+        public let high: Int
+
+        public init(low: Int, high: Int) {
+            self.low = min(low, high)
+            self.high = max(low, high)
+        }
+
+        public static let choices = [RepRange(low: 5, high: 8), RepRange(low: 8, high: 12), RepRange(low: 10, high: 15), RepRange(low: 12, high: 20)]
+
+        public var label: String { "\(low)–\(high)" }
+    }
+
     public struct Suggestion: Sendable, Equatable {
         public let weight: Double
         /// Reps to aim for on each set.
@@ -70,13 +85,17 @@ public enum Progression {
     /// - Parameters:
     ///   - sessions: working sets of each past session, newest first.
     ///   - targetReps: the reps planned today, or nil to use last time's first set.
+    ///   - range: when set, reps climb through it at one weight and `targetReps` is ignored.
     ///   - step: the jump to add when going heavier, in kg.
     ///   - unit: the unit weights are named in.
-    public static func suggest(sessions: [[PastSet]], targetReps: Int?, step: Double = 2.5, unit: WeightUnit = .kg) -> Suggestion? {
+    public static func suggest(
+        sessions: [[PastSet]], targetReps: Int?, range: RepRange? = nil, step: Double = 2.5, unit: WeightUnit = .kg
+    ) -> Suggestion? {
         let history = sessions.map { $0.filter { $0.weight > 0 && $0.reps > 0 } }.filter { !$0.isEmpty }
         guard let last = history.first, let top = last.map(\.weight).max() else { return nil }
         let atTop = last.filter { abs($0.weight - top) < 0.01 }
-        let target = max(targetReps ?? last.first?.reps ?? 0, 0)
+        // With a range, weight goes on once every set reaches its top.
+        let target = max(range?.high ?? targetReps ?? last.first?.reps ?? 0, 0)
         guard target > 0 else { return nil }
         let hitAll = atTop.allSatisfy { $0.reps >= target }
 
@@ -86,14 +105,20 @@ public enum Progression {
             if maximal {
                 return Suggestion(weight: top, reps: target, action: .hold, reason: "You hit \(target) reps at max effort. Own it once more before adding weight.")
             }
-            return Suggestion(weight: top + step, reps: target, action: .increase, reason: "Every set reached \(target) reps last time.")
+            return Suggestion(weight: top + step, reps: range?.low ?? target, action: .increase, reason: "Every set reached \(target) reps last time.")
         }
 
         if isStalled(history, target: target) {
             let lighter = max(step, ((top * 0.9) / step).rounded() * step)
             if lighter < top {
-                return Suggestion(weight: lighter, reps: target, action: .deload, reason: "Three sessions at \(unit.text(top)) without progress. Drop 10% and build back up.")
+                return Suggestion(weight: lighter, reps: range?.low ?? target, action: .deload, reason: "Three sessions at \(unit.text(top)) without progress. Drop 10% and build back up.")
             }
+        }
+
+        if let range {
+            let fewest = atTop.map(\.reps).min() ?? 0
+            let aim = min(range.high, max(range.low, fewest + 1))
+            return Suggestion(weight: top, reps: aim, action: .addReps, reason: "Same weight, more reps. Add weight once every set reaches \(range.high).")
         }
 
         let short = atTop.filter { $0.reps < target }.count

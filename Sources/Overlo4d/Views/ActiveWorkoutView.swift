@@ -7,6 +7,12 @@ struct ActiveWorkoutView: View {
     @Environment(RestTimer.self) private var rest
     @Environment(HealthManager.self) private var health
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(ActiveWorkoutView.keepAwakeKey) private var keepsAwake = true
+
+    static let keepAwakeKey = "workout.keepAwake"
+
+    /// How many Lock Screen edits `draft` has taken in (see `adoptExternalEdits`).
+    @State private var seenEdits = 0
 
     /// Local copy of the workout. Edits are pushed to the store, so this view never binds to the store's
     /// optional `activeWorkout` (which becomes nil when the workout is finished or discarded).
@@ -173,6 +179,12 @@ struct ActiveWorkoutView: View {
             } message: {
                 Text("Tick off at least one set, or discard the workout.")
             }
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = keepsAwake }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+            .onChange(of: keepsAwake) { _, awake in UIApplication.shared.isIdleTimerDisabled = awake }
+            // Sets ticked from the Lock Screen change the store, not this copy.
+            .onAppear { seenEdits = gym.externalEdits }
+            .onChange(of: gym.externalEdits) { adoptExternalEdits() }
             .onChange(of: draft) { pushToStore() }
             .onChange(of: rest.endDate) { pushToStore() }
             .onChange(of: rest.pausedRemaining) { pushToStore() }
@@ -181,10 +193,19 @@ struct ActiveWorkoutView: View {
 
     /// Saves the draft and refreshes the Live Activity with the rest countdown (running or paused).
     private func pushToStore() {
+        // Otherwise this older copy would undo a set ticked from the Lock Screen.
+        adoptExternalEdits()
         gym.updateActive(draft, rest: rest.interval, restPaused: rest.pausedRemaining)
     }
 
+    private func adoptExternalEdits() {
+        guard seenEdits != gym.externalEdits, let stored = gym.activeWorkout else { return }
+        seenEdits = gym.externalEdits
+        draft = stored
+    }
+
     private func finish() {
+        adoptExternalEdits()
         dismissKeyboard()
         // Save first: stopping the rest timer afterwards no longer pushes this screen's copy to the store.
         guard gym.finishWorkout(draft), let saved = gym.summaryWorkout else {
@@ -216,13 +237,9 @@ struct ActiveWorkoutView: View {
         } else {
             Motion.animate { nextUp = NextUp(exerciseID: nil, text: "All sets done") }
         }
-        // A round also ends early when the later exercises of the group are out of sets.
-        guard rest.autoStart, Supersets.restsAfter(index: index, in: ids, next: upcoming) else { return }
-        // A drop set follows straight on, without a rest.
-        if upcoming == index, draft.exercises[index].sets.first(where: { !$0.isDone })?.type == .drop { return }
-        // The group's rest is set on its last exercise (the only one that shows it).
-        let restIndex = Supersets.members(of: index, in: ids).last ?? index
-        rest.start(seconds: draft.exercises[restIndex].restSeconds)
+        if rest.autoStart, let seconds = draft.exercises.restAfterSet(at: index) {
+            rest.start(seconds: seconds)
+        }
     }
 }
 

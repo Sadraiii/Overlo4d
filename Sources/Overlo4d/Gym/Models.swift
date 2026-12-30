@@ -140,6 +140,8 @@ struct WorkoutExercise: Codable, Identifiable, Hashable, Sendable {
     var notes = ""
     /// Neighbouring exercises with the same ID form a superset.
     var supersetID: UUID?
+    /// Reps to climb through before adding weight; nil keeps the planned reps.
+    var repRange: Progression.RepRange?
 }
 
 struct Workout: Codable, Identifiable, Hashable, Sendable {

@@ -83,6 +83,11 @@ struct ExerciseEditorSection: View {
                                         .font(Typo.body(12, .semibold))
                                         .foregroundStyle(Theme.accent)
                                 }
+                                if let range = exercise.repRange {
+                                    Label("\(range.label) reps", systemImage: "repeat")
+                                        .font(Typo.body(12, .semibold))
+                                        .foregroundStyle(Theme.ink3)
+                                }
                                 // Only the last exercise of a superset starts the rest timer.
                                 if exercise.restSeconds > 0 && (supersetPosition == .none || supersetPosition == .last) {
                                     Label("Rest \(Fmt.rest(exercise.restSeconds))", systemImage: "timer")
@@ -124,6 +129,13 @@ struct ExerciseEditorSection: View {
                         Button("Replace exercise", systemImage: "arrow.triangle.2.circlepath") { replacing = true }
                     }
                     if kind == .weightReps {
+                        Picker(selection: $exercise.repRange) {
+                            Text("Off").tag(Progression.RepRange?.none)
+                            ForEach(Progression.RepRange.choices, id: \.self) { Text($0.label).tag(Optional($0)) }
+                        } label: {
+                            Label("Rep range: \(exercise.repRange?.label ?? "Off")", systemImage: "repeat")
+                        }
+                        .pickerStyle(.menu)
                         if !warmUps(for: def).isEmpty {
                             Button("Add warm-up sets", systemImage: "flame") { addWarmUps(for: def) }
                         }
@@ -165,13 +177,16 @@ struct ExerciseEditorSection: View {
                     session: last,
                     kind: kind,
                     suggestion: kind == .weightReps && showsProgression
-                        ? gym.progression(for: exercise.exerciseID, targetReps: exercise.sets.first { $0.type == .normal }?.reps)
+                        ? gym.progression(
+                            for: exercise.exerciseID, targetReps: exercise.sets.first { $0.type == .normal }?.reps,
+                            range: exercise.repRange
+                        )
                         : nil
                 ) { suggestion in
-                    // Fills the sets still to do; reps stay as typed or planned.
+                    // Fills the sets still to do; reps stay as typed or planned, unless a rep range sets them.
                     for index in exercise.sets.indices where !exercise.sets[index].isDone && exercise.sets[index].type == .normal {
                         exercise.sets[index].weight = suggestion.weight
-                        if exercise.sets[index].reps == nil { exercise.sets[index].reps = suggestion.reps }
+                        if exercise.sets[index].reps == nil || exercise.repRange != nil { exercise.sets[index].reps = suggestion.reps }
                     }
                 }
                 .cardRow()

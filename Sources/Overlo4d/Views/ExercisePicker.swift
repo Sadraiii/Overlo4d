@@ -1,3 +1,4 @@
+import Overlo4dCore
 import Overlo4dKit
 import SwiftUI
 
@@ -91,22 +92,35 @@ struct ExerciseList<Row: View>: View {
     @State private var group: MuscleGroup?
     @State private var equipment: Equipment?
 
+    private static var recentLimit: Int { 8 }
+
+    /// The exercises from the latest workouts, shown first while nothing narrows the list.
+    private var recent: [ExerciseDef] {
+        guard ExerciseSearch.Query(search).isEmpty, group == nil, equipment == nil else { return [] }
+        var seen: Set<UUID> = []
+        var found: [ExerciseDef] = []
+        for exercise in gym.workouts.lazy.flatMap(\.exercises) {
+            guard seen.insert(exercise.exerciseID).inserted, let def = gym.exercise(exercise.exerciseID) else { continue }
+            found.append(def)
+            if found.count == Self.recentLimit { break }
+        }
+        return found
+    }
+
     private var filtered: [ExerciseDef] {
-        let query = search.trimmingCharacters(in: .whitespaces)
+        let query = ExerciseSearch.Query(search)
         return gym.exercises
             .filter { exercise in
                 (group == nil || exercise.muscle == group)
                     && (equipment == nil || exercise.equipment == equipment)
-                    && (query.isEmpty
-                        || exercise.name.localizedCaseInsensitiveContains(query)
-                        || exercise.muscle.label.localizedCaseInsensitiveContains(query)
-                        || exercise.primary.contains { $0.label.localizedCaseInsensitiveContains(query) })
+                    && (query.isEmpty || query.matches([exercise.name, exercise.muscle.label] + exercise.primary.map(\.label)))
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     var body: some View {
         let filtered = filtered
+        let recent = recent
         List {
             Section {
                 HStack(spacing: 8) {
@@ -117,6 +131,14 @@ struct ExerciseList<Row: View>: View {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+
+            if !recent.isEmpty {
+                Section {
+                    ForEach(recent) { row($0) }
+                } header: {
+                    Text("Recent").eyebrow(11)
+                }
+            }
 
             ForEach(MuscleGroup.allCases) { muscle in
                 let exercises = filtered.filter { $0.muscle == muscle }

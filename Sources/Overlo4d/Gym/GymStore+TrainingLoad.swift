@@ -72,11 +72,11 @@ extension LoadFlag {
     var detail: String {
         switch self {
         case .tooMuch:
-            "Past about 20 hard sets a week, a muscle usually stops recovering in time. Drop a few sets or an exercise."
+            "Past about 20 hard sets a week, extra sets add little. You could drop a few."
         case .spike:
             "A sudden jump makes soreness and strain more likely. Add volume over a few weeks instead."
         case .shortRecovery:
-            "Muscles need about 48 hours between hard sessions to recover and grow."
+            "Fine now and then. If your lifts drop, leave this muscle a day or two between hard sessions."
         case .imbalance(let pair, _, _, _):
             "Over the last 4 weeks (\(pair.lowercased())). Evening it out protects your joints and posture."
         case .neglected:

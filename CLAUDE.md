@@ -22,6 +22,13 @@ A gym tracker for iPhone (iOS 26.1+, Liquid Glass), built by one person (mahmud,
 - Fonts: Big Shoulders Display (numbers only) and Schibsted Grotesk (headings/body), in `Resources/Fonts`, registered at runtime by `Theme.swift`.
 - **3D exercise data** (about 300 MB, not in git): `scripts/exercises3d/fetch.sh` downloads the pinned talktofit-3d-exercises commit into `Resources/Exercise3D`. CI and `install.bat` run it; run it yourself before a plain `xtool dev` or `xtool dev build`.
 
+## Two builds
+`project.yml` (TestFlight and App Store) compiles with `APP_STORE`; xtool doesn't. In the store build:
+- The peptide tracker is left out (`Peptides/` excluded): App Review guideline 1.4.2 limits dose calculators to approved bodies. Saved `peptides.json` is kept. The changelog hides its "Peptides…" lines. Guard any new reference to it with `#if !APP_STORE`.
+- The workout Live Activity has buttons (`Sources/Overlo4dIntents`, in both app and widget targets; `Gym/LockScreenControls`). The intents run in the app and bump `GymStore.externalEdits` so the workout screen takes the change.
+
+`PRIVACY.md` is linked from Settings › About; update it when data handling or a network service changes.
+
 ## Layout
 ```
 Package.swift, xtool.yml, Support/ (Info plists + entitlements, version lives here)
@@ -29,6 +36,7 @@ Sources/Overlo4d/         app (SwiftUI), ~19k lines, one folder per feature (bel
 Sources/Overlo4dKit/      shared by app + widget: Theme, SharedStorage, snapshots, Live Activity attributes, SharedViews
 Sources/Overlo4dWidget/   Training/Food/Reps widgets + workout Live Activity
 Sources/Overlo4dPlayer/   RealityKit 3D exercise player, vendored (MIT, Swift 5 mode; see its README)
+Sources/Overlo4dIntents/  Lock Screen button intents (store build only)
 Packages/Overlo4dCore/    pure-Swift logic + tests, builds and tests on Linux (7.5k lines, ~24 test files)
 scripts/               anatomy.py (muscle figure), exercises3d/ (3D data fetch, catalogue generator), mockups/*.html + render.js (README screenshots, GIF recorders), render-icons.sh
 docs/images/           README mockup PNGs
@@ -63,7 +71,8 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - Supersets/giant sets/circuits (`Overlo4dCore/Supersets`), "Up next" scroll, jump menu, drop sets, RPE per set, pinned notes (`Views/PinnedNote`), replace exercise (only when no set done), keyboard −/+ steppers (`FocusedValues.fieldStepper` in SetRow, read only by `KeyboardStepperBar`; `FieldStepper` is Equatable by field id + label because its closure changes every update: in 0.13–0.15 the whole workout screen read it, the likely cause of the hangs on Finish/Minimize), set number fields format/parse through `NumberInput` (Overlo4dCore, tested: locale decimal mark, no grouping, showing a value never writes it back), Previous column (`PreviousSets.match`), finish summary (`WorkoutSummaryView`, compares with last same-plan session).
 - Rest timer: pause/resume, ±15/+30, persisted end time, local notification (sound optional, `rest.sound`), `RestDock` with a progress ring and a 2.5 s green "Rest over" (`RestTimer.justFinished`).
 - Live Activity (`Gym/LiveActivityManager`, `Overlo4dWidget/WorkoutLiveActivity`, `Overlo4dKit/WorkoutActivity`): one activity per workout; `ContentState.phase(isStale:)` gives training / resting / restPaused / restOver / finished. Rest end is the stale date, so "Rest over" shows without the app; countdowns are system timer views, so updates are sent only on real changes. Finishing ends it with a summary kept 15 min on the Lock Screen (`.after`); discarding ends it at once; a relaunch re-attaches by start time (`resume`). Taps open `overlo4d://active` (the running workout, never starts one) or History once finished. Off switch: `liveActivity.enabled`. Layout: expanded island has only small text beside the camera (workout name left, `phase.label` right); the big row sits in the bottom region (`ExpandedIsland`: `SetsRing` "7/18" | exercise + set line | `BigTime`, sized per phase because timer text takes its longest width), plus `RestBar` while resting. Compact times are right-aligned in fixed widths; `ContentState.setLine` reads "Set 3 of 4 · 80 kg × 8" from `nextTarget` (filled by the manager via `Fmt.set` once the set has values). The manager takes `exercises: (UUID) -> ExerciseDef?` (pass `gym.exercise(_:)`). New `ContentState` fields must be optional. No buttons in it (xtool has no App Intents).
-- Progression assistant (`Overlo4dCore/Progression`): increase / add reps / hold / deload (−10% after 3 stuck sessions); step by equipment (2.5 kg bars, 2 kg dumbbells, 5 kg machines), overridable in Settings › Training.
+- Keep screen awake (`workout.keepAwake`), "Update plan" on the summary (`Gym/PlanUpdate`), exercise search (`Overlo4dCore/ExerciseSearch`: any word order, short forms) with a Recent section.
+- Progression assistant (`Overlo4dCore/Progression`): increase / add reps / hold / deload (−10% after 3 stuck sessions), or double progression through `WorkoutExercise.repRange`; step by equipment (2.5 kg bars, 2 kg dumbbells, 5 kg machines), overridable in Settings › Training.
 
 **Plans and programs** (`Views/PlansTab`, `PlanDetailView`, `PlanTemplateViews`; `Program/*`; `Overlo4dCore/Program`, `PlanTemplates`, `UpNext`)
 - Plans = saved workout templates. Ready-made routines (full body, upper/lower, PPL, dumbbells, bodyweight; names must exist in `ExerciseLibrary`). "Up next" = plan waited longest with rested muscles.
@@ -119,7 +128,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.33 / 33, stage "Beta".
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.34 / 34.
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.

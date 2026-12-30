@@ -2,12 +2,8 @@ import SwiftUI
 import Overlo4dKit
 
 enum AppVersion {
-    /// Release stage shown after the version number.
-    static let stage = "Beta"
     static var number: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–" }
     static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "–" }
-    /// "0.5 Beta"
-    static var display: String { "\(number) \(stage)" }
 }
 
 struct ChangelogEntry: Identifiable {
@@ -19,7 +15,28 @@ struct ChangelogEntry: Identifiable {
 
 /// What changed in each build. Add an entry, and bump the version in both Info.plists, for every release.
 enum Changelog {
+    /// The entries this build lists. The store build has no peptide tracker, so it doesn't mention it.
+    static var shown: [ChangelogEntry] {
+        #if APP_STORE
+        entries.compactMap { entry in
+            let changes = entry.changes.filter { !$0.hasPrefix("Peptides") }
+            return changes.isEmpty ? nil : ChangelogEntry(version: entry.version, date: entry.date, changes: changes)
+        }
+        #else
+        entries
+        #endif
+    }
+
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.34", date: DateComponents(year: 2026, month: 12, day: 30), changes: [
+            "The screen stays awake during a workout. Turn it off in Settings › Training.",
+            "After a workout from a plan, Update plan saves what you changed.",
+            "Search finds words in any order and short forms such as RDL, OHP and DB, and recent exercises come first.",
+            "Rep ranges: pick one from an exercise's ••• menu to add reps first, then weight.",
+            "Lock Screen and Dynamic Island buttons to tick a set, change the rest or skip it (TestFlight and App Store).",
+            "Settings has a privacy policy, a support link and a health note.",
+            "Fixes: neck and shin exercises no longer count as trap or calf sets, and training advice claims less.",
+        ]),
         ChangelogEntry(version: "0.33", date: DateComponents(year: 2026, month: 12, day: 28), changes: [
             "15 new exercises with 3D demos, for 694 built in.",
             "Legs: Safety Bar Squat, Overhead Squat, Glute-Ham Raise, Standing Leg Curl and Single-Leg Extension.",
@@ -289,10 +306,10 @@ struct ChangelogView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(Changelog.entries) { entry in
+                ForEach(Changelog.shown) { entry in
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("\(entry.version) \(AppVersion.stage)").display(26)
+                            Text(entry.version).display(26)
                             if entry.version == AppVersion.number {
                                 StatusPill(text: "Installed")
                             }
@@ -346,6 +363,9 @@ struct ChangelogSheet: View {
 
 /// Version and changelog link in Settings.
 struct AboutSection: View {
+    private static let privacyURL = URL(string: "https://github.com/Sadraiii/Overlo4d/blob/main/PRIVACY.md")!
+    private static let supportURL = URL(string: "https://github.com/Sadraiii/Overlo4d/issues")!
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("About").eyebrow(11.5)
@@ -353,7 +373,7 @@ struct AboutSection: View {
                 HStack {
                     Text("Version").font(Typo.body(15, .semibold))
                     Spacer()
-                    Text("\(AppVersion.display) (\(AppVersion.build))")
+                    Text("\(AppVersion.number) (\(AppVersion.build))")
                         .font(Typo.body(15))
                         .foregroundStyle(Theme.ink3)
                 }
@@ -375,6 +395,10 @@ struct AboutSection: View {
                 }
                 .buttonStyle(.plain)
                 Rectangle().fill(Theme.line).frame(height: 1)
+                linkRow("Privacy policy", to: Self.privacyURL)
+                Rectangle().fill(Theme.line).frame(height: 1)
+                linkRow("Support", to: Self.supportURL)
+                Rectangle().fill(Theme.line).frame(height: 1)
                 NavigationLink {
                     AcknowledgementsView()
                 } label: {
@@ -392,6 +416,24 @@ struct AboutSection: View {
                 .buttonStyle(.plain)
             }
             .card(padding: 0, cornerRadius: 18)
+            Text("Overlo4d is not a medical device. Check with a doctor before you change how you train or eat.")
+                .font(Typo.body(12.5))
+                .foregroundStyle(Theme.ink3)
+        }
+    }
+
+    private func linkRow(_ title: String, to url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Text(title).font(Typo.body(15, .semibold))
+                Spacer()
+                Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.ink3)
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(14)
+            .contentShape(.rect)
         }
     }
 }

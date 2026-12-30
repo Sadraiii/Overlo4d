@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import Overlo4dKit
 import SwiftUI
 import WidgetKit
@@ -296,6 +297,16 @@ struct LockScreenActivityView: View {
     }
 
     private var training: some View {
+        VStack(spacing: 10) {
+            trainingRow
+            #if APP_STORE
+            ActivityControls(state: context.state, phase: phase)
+            #endif
+        }
+        .padding(14)
+    }
+
+    private var trainingRow: some View {
         HStack(alignment: .center, spacing: 14) {
             SetsRing(done: context.state.setsDone, total: context.state.setsTotal, size: 58)
 
@@ -325,7 +336,6 @@ struct LockScreenActivityView: View {
                 .multilineTextAlignment(.trailing)
                 .frame(width: 112, alignment: .trailing)
         }
-        .padding(14)
     }
 }
 
@@ -367,9 +377,15 @@ struct RestBanner: View {
                 }
             }
 
+            // A Lock Screen banner is at most 160 points, so the buttons take the bar's place.
+            #if APP_STORE
+            ActivityControls(state: state, phase: .resting(rest))
+            #else
             RestBar(rest: rest)
+            #endif
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 }
 
@@ -397,8 +413,13 @@ struct PausedBanner: View {
                     SetCount(state: state)
                 }
             }
+
+            #if APP_STORE
+            ActivityControls(state: state, phase: .restPaused(remaining: remaining))
+            #endif
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 }
 
@@ -432,6 +453,16 @@ struct RestOverBanner: View {
     let workoutName: String
 
     var body: some View {
+        VStack(spacing: 10) {
+            row
+            #if APP_STORE
+            ActivityControls(state: state, phase: .restOver)
+            #endif
+        }
+        .padding(16)
+    }
+
+    private var row: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
@@ -448,7 +479,6 @@ struct RestOverBanner: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(Theme.good)
         }
-        .padding(16)
     }
 }
 
@@ -554,10 +584,14 @@ struct ExpandedIsland: View {
 
                 BigTime(phase: phase, startedAt: startedAt)
             }
+            #if APP_STORE
+            ActivityControls(state: state, phase: phase)
+            #else
             switch phase {
             case .resting(let rest): RestBar(rest: rest)
             default: EmptyView()
             }
+            #endif
         }
     }
 
@@ -577,3 +611,46 @@ struct ExpandedIsland: View {
         }
     }
 }
+
+#if APP_STORE
+/// The buttons under the banner: the rest controls while a rest counts, else ticking off the next set.
+struct ActivityControls: View {
+    let state: WorkoutActivityAttributes.ContentState
+    let phase: WorkoutActivityPhase
+
+    var body: some View {
+        switch phase {
+        case .resting, .restPaused:
+            HStack(spacing: 8) {
+                Button(intent: AdjustRestIntent(seconds: -15)) { label("−15") }
+                    .accessibilityLabel("15 seconds less")
+                Button(intent: AdjustRestIntent(seconds: 15)) { label("+15") }
+                    .accessibilityLabel("15 seconds more")
+                Button(intent: SkipRestIntent()) { label("Skip") }
+            }
+            .buttonStyle(.plain)
+        case .training, .restOver:
+            // Only a set that already says what to lift can be ticked without opening the app.
+            if state.nextTarget != nil {
+                Button(intent: TickSetIntent()) { label("Done set", systemImage: "checkmark") }
+                    .buttonStyle(.plain)
+            }
+        case .finished:
+            EmptyView()
+        }
+    }
+
+    private func label(_ title: String, systemImage: String? = nil) -> some View {
+        HStack(spacing: 5) {
+            if let systemImage {
+                Image(systemName: systemImage)
+            }
+            Text(title)
+        }
+        .font(Typo.body(13, .bold))
+        .foregroundStyle(Theme.accent)
+        .frame(maxWidth: .infinity, minHeight: 30)
+        .background(Theme.accent.opacity(0.18), in: .capsule)
+    }
+}
+#endif

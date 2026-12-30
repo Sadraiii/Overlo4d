@@ -27,6 +27,10 @@ final class GymStore {
     private(set) var plans: [Plan]
     /// The workout in progress. The workout screen edits its own copy and pushes changes via `updateActive`.
     private(set) var activeWorkout: Workout?
+    /// Bumped when something other than the workout screen changes `activeWorkout`.
+    var externalEdits = 0
+    /// The plan the just-finished workout came from, changed to match it. Nil when nothing differs.
+    private(set) var planUpdate: Plan?
     /// Whether the workout screen is shown (vs. minimized to the bottom bar).
     var isPresentingWorkout = false
     /// The workout that was just finished, shown on the summary screen.
@@ -211,7 +215,8 @@ final class GymStore {
                 sets: (programDay == nil ? deloaded(template.sets) : template.sets).map { $0.copyForNewSet() },
                 restSeconds: restSeconds ?? template.restSeconds,
                 notes: template.notes,
-                supersetID: template.supersetID
+                supersetID: template.supersetID,
+                repRange: template.repRange
             )
         }
         .withRenewedSupersets()
@@ -285,6 +290,8 @@ final class GymStore {
         workouts.sort { $0.startedAt > $1.startedAt }
         activeWorkout = nil
         summaryWorkout = workout
+        // A lightened deload session isn't what the plan should ask for next time.
+        planUpdate = isDeloadSession(workout) ? nil : plans.first { $0.id == draft.planID }?.updated(toMatch: draft)
         recomputeRecords()
         save()
         writeSnapshot()
@@ -371,7 +378,7 @@ final class GymStore {
 
     /// What to load next time, from the last sessions of the exercise: more weight once every set
     /// reached `targetReps`, the same weight while reps are missing, lighter after a plateau.
-    func progression(for exerciseID: UUID, targetReps: Int?) -> Progression.Suggestion? {
+    func progression(for exerciseID: UUID, targetReps: Int?, range: Progression.RepRange? = nil) -> Progression.Suggestion? {
         var history: [[Progression.PastSet]] = []
         for workout in workouts where !isDeloadSession(workout) {
             let sets = workout.exercises.filter { $0.exerciseID == exerciseID }.flatMap(\.sets)
@@ -384,13 +391,13 @@ final class GymStore {
         let step = progressionStep(for: exerciseID, weight: top)
         if isDeloading {
             // During a deload week the suggestion is lighter on purpose, whatever last time looked like.
-            guard let reps = targetReps ?? history.first?.first?.reps, reps > 0 else { return nil }
+            guard let reps = range?.low ?? targetReps ?? history.first?.first?.reps, reps > 0 else { return nil }
             return Progression.Suggestion(
                 weight: Deload.weight(top, step: step), reps: reps, action: .deload,
                 reason: "Deload week: about 10% lighter, and stop well short of failure."
             )
         }
-        return Progression.suggest(sessions: history, targetReps: targetReps, step: step, unit: Units.weight)
+        return Progression.suggest(sessions: history, targetReps: targetReps, range: range, step: step, unit: Units.weight)
     }
 
     /// Weight to try next time, for callers that only need the number.
@@ -545,6 +552,13 @@ final class GymStore {
             plans.append(plan)
         }
         save()
+    }
+
+    /// Saves the finished workout's exercises, sets and weights back to its plan.
+    func applyPlanUpdate() {
+        guard let planUpdate else { return }
+        savePlan(planUpdate)
+        self.planUpdate = nil
     }
 
     func deletePlan(_ plan: Plan) {

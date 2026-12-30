@@ -68,3 +68,16 @@ extension Array where Element == WorkoutExercise {
         return copy
     }
 }
+
+extension [WorkoutExercise] {
+    /// The rest to start once a set of the exercise at `index` has just been ticked off, or nil for
+    /// none: inside a superset round, or before a drop set, the next set follows straight on.
+    func restAfterSet(at index: Int) -> Int? {
+        let ids = supersetIDs
+        let next = Supersets.next(after: index, in: ids, remaining: map { $0.sets.filter { !$0.isDone }.count })
+        guard Supersets.restsAfter(index: index, in: ids, next: next) else { return nil }
+        if next == index, self[index].sets.first(where: { !$0.isDone })?.type == .drop { return nil }
+        // The group's rest is set on its last exercise (the only one that shows it).
+        return self[Supersets.members(of: index, in: ids).last ?? index].restSeconds
+    }
+}
