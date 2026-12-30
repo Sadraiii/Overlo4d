@@ -1,118 +1,36 @@
 name: TestFlight
-
-# Builds the app with Xcode on a GitHub Mac, signs it with the team's App Store Connect API key
-# (Xcode creates and keeps the distribution certificate and profile) and uploads it to TestFlight.
-# Runs for every release (a push to main that changes the app's Info.plist, where the version lives),
-# when the build setup changes,
-# and by hand from the Actions tab. Without the secrets it only checks that the app compiles.
-# Local installs still use xtool; this is the App Store route, which xtool can't produce.
 on:
-  push:
-    branches: [main]
-    paths: [Support/Overlo4d-Info.plist, project.yml, .github/workflows/testflight.yml, scripts/exercises3d/fetch.sh]
   workflow_dispatch:
-
-concurrency:
-  group: testflight
-  cancel-in-progress: false
-
+permissions:
+  contents: write
 jobs:
-  build:
-    # GitHub's Xcode 27 image: App Store Connect requires the iOS 27 SDK from April 2027.
+  shots:
     runs-on: xcode-27
     timeout-minutes: 40
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Pick the newest released Xcode
-        run: |
-          # Resolve symlinks first: a plain version name can point at a beta or release candidate.
-          XCODE=$(for APP in /Applications/Xcode_*.app; do realpath "$APP"; done |
-            grep -v -i -E "beta|candidate" | sort -u -V | tail -1)
+      - run: |
+          XCODE=$(for APP in /Applications/Xcode_*.app; do realpath "$APP"; done | grep -v -i -E "beta|candidate" | sort -u -V | tail -1)
           sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-
-      - name: Prepare the Info.plists
-        run: |
-          # The asset catalog supplies the icon; xtool's loose icon files are not bundled here.
-          /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" Support/Overlo4d-Info.plist
-          # Xcode writes both version keys from these build settings, over whatever the plists say.
-          # App Store Connect needs a higher build number on every upload: "<build>.<run>", e.g. 19.4.
-          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Support/Overlo4d-Info.plist)
-          BASE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Support/Overlo4d-Info.plist)
-          echo "MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "CURRENT_PROJECT_VERSION=$BASE.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "Version $VERSION, build $BASE.$GITHUB_RUN_NUMBER"
-
-      - name: Download the 3D exercises
-        run: bash scripts/exercises3d/fetch.sh
-
-      - name: Generate the Xcode project
-        run: |
+          bash scripts/exercises3d/fetch.sh
           brew install xcodegen
           xcodegen generate
-
-      - name: Check for signing secrets
-        id: secrets
-        run: |
-          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] && [ -n "$APPLE_TEAM_ID" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Signing secrets are missing, so this run only compiles the app."
-          fi
-
-      - name: Compile only (no secrets)
-        if: steps.secrets.outputs.present != 'true'
-        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$UDID"
           xcodebuild build -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO \
-            MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" | tee build.log | grep -E "error:|warning:|BUILD" || true
-          if ! grep -q "BUILD SUCCEEDED" build.log; then
-            # Print the compiler's messages in the job log; the full log is in the artifact.
-            grep -n -B3 -A12 -E "error:|Stack dump|unable to type-check|Command SwiftCompile failed" build.log | head -400
-            exit 1
-          fi
-
-      - name: Archive
-        if: steps.secrets.outputs.present == 'true'
-        run: |
-          KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
-          printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
-          echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
-          xcodebuild archive -project Overlo4d.xcodeproj -scheme Overlo4d -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Overlo4d.xcarchive" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            | tee archive.log | grep -E "error:|warning:|ARCHIVE" || true
-          if ! grep -q "ARCHIVE SUCCEEDED" archive.log; then
-            grep -n -B3 -A12 -E "error:|Stack dump|unable to type-check|Command SwiftCompile failed" archive.log | head -400
-            exit 1
-          fi
-
-      - name: Upload to TestFlight
-        if: steps.secrets.outputs.present == 'true'
-        run: |
-          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" Support/ExportOptions.plist
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Overlo4d.xcarchive" \
-            -exportOptionsPlist Support/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-
-      - name: Remove the key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
-
-      - name: Keep the logs
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcodebuild-logs
-          path: "*.log"
+            -destination "id=$UDID" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log || { grep -B3 -A10 error: build.log | head -200; exit 1; }
+          APP=dd/Build/Products/Release-iphonesimulator/Overlo4d.app
+          rm -rf "$APP/PlugIns"
+          mkdir shots
+          for SIZE in large accessibility-large; do
+            for SHOT in workout summary settings home; do
+              xcrun simctl uninstall "$UDID" com.mahmud.plusultra || true
+              xcrun simctl install "$UDID" "$APP"
+              xcrun simctl ui "$UDID" content_size "$SIZE"
+              SIMCTL_CHILD_SHOT=$SHOT xcrun simctl launch "$UDID" com.mahmud.plusultra
+              sleep 25
+              xcrun simctl io "$UDID" screenshot "shots/$SHOT-$SIZE.png"
+            done
+          done
+          git config user.name ci && git config user.email ci@example.com
+          git add shots && git commit -qm "temp: screenshots" && git push -q origin HEAD:${GITHUB_REF_NAME}

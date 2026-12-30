@@ -94,6 +94,34 @@ struct Overlo4dApp: App {
         connectLockScreenControls(gym: gym, rest: rest)
     }
 
+    private func seed(_ shot: String) {
+        let names = ["Bench Press (Barbell)", "Romanian Deadlift (Barbell)"]
+        let exercises = names.compactMap { name in gym.exercises.first { $0.name == name } }.map {
+            WorkoutExercise(exerciseID: $0.id, sets: [WorkoutSet(weight: 80, reps: 8), WorkoutSet(weight: 80, reps: 8)],
+                            repRange: .init(low: 8, high: 12))
+        }
+        gym.savePlan(Plan(name: "Push day", exercises: exercises))
+        let plan = gym.plans.last!
+        switch shot {
+        case "workout":
+            gym.startWorkout(from: plan)
+            rest.start(seconds: 90)
+        case "summary":
+            gym.startWorkout(from: plan)
+            var workout = gym.activeWorkout!
+            for i in workout.exercises.indices {
+                for j in workout.exercises[i].sets.indices {
+                    workout.exercises[i].sets[j].weight = 85
+                    workout.exercises[i].sets[j].isDone = true
+                }
+            }
+            _ = gym.finishWorkout(workout)
+            gym.isPresentingWorkout = true
+        case "settings": ui.showingSettings = true
+        default: break
+        }
+    }
+
     private func connectLockScreenControls(gym: GymStore, rest: RestTimer) {
         #if APP_STORE
         WorkoutControls.handler = { [weak gym, weak rest] control in
@@ -123,7 +151,8 @@ struct Overlo4dApp: App {
                         .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
                 .preferredColorScheme(AppearanceMode(rawValue: appearance)?.colorScheme)
                 .onAppear {
-                    rest.requestPermission()
+                    let shot = ProcessInfo.processInfo.environment["SHOT"]
+                    if shot == nil { rest.requestPermission() } else { seed(shot!) }
                     food.health = health
                     bodyStore.health = health
                     food.scheduleMealReminders()
