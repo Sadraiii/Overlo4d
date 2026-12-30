@@ -409,12 +409,17 @@ struct RestDock: View {
 
     /// One row, or two at accessibility text sizes, where five buttons would break their words.
     private var controls: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
-            HStack(spacing: 6) { timeButtons }
-            HStack(spacing: 6) { pauseAndSkip }
+        VStack(spacing: 6) {
+            if typeSize.isAccessibilitySize {
+                HStack(spacing: 6) { timeButtons }
+                HStack(spacing: 6) { pauseAndSkip }
+            } else {
+                HStack(spacing: 6) {
+                    timeButtons
+                    pauseAndSkip
+                }
+            }
         }
-        .lineLimit(1)
     }
 
     @ViewBuilder private var timeButtons: some View {
