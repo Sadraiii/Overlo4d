@@ -84,9 +84,12 @@ struct ExerciseEditorSection: View {
                                         .foregroundStyle(Theme.accent)
                                 }
                                 if let range = exercise.repRange {
-                                    Label("\(range.label) reps", systemImage: "repeat")
+                                    Label(range.label, systemImage: "repeat")
                                         .font(Typo.body(12, .semibold))
                                         .foregroundStyle(Theme.ink3)
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                        .accessibilityLabel("\(range.low) to \(range.high) reps")
                                 }
                                 // Only the last exercise of a superset starts the rest timer.
                                 if exercise.restSeconds > 0 && (supersetPosition == .none || supersetPosition == .last) {

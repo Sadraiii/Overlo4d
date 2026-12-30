@@ -3,6 +3,7 @@ import Overlo4dKit
 import SwiftUI
 
 struct HomeTab: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(GymStore.self) private var gym
     @Environment(AppUI.self) private var ui
     let onStart: () -> Void
