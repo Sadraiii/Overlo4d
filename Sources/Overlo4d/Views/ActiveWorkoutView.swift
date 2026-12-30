@@ -330,6 +330,7 @@ struct WorkoutHeader: View {
 /// When the time is up it turns green and says "Rest over" for a moment before it slides away.
 struct RestDock: View {
     @Environment(RestTimer.self) private var rest
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// e.g. "Cable Fly · set 2 of 3".
     var nextUp: String?
     /// Counts taps on −15, +15 and +30, for their haptic.
@@ -406,26 +407,37 @@ struct RestDock: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// One row, or two at accessibility text sizes, where five buttons would break their words.
     private var controls: some View {
-        HStack(spacing: 6) {
-            Button("−15") { adjust(by: -15) }
-                .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
-                .accessibilityLabel("15 seconds less")
-            Button("+15") { adjust(by: 15) }
-                .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
-                .accessibilityLabel("15 seconds more")
-            Button("+30") { adjust(by: 30) }
-                .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
-                .accessibilityLabel("30 seconds more")
-            Button(rest.isPaused ? "Resume" : "Pause", systemImage: rest.isPaused ? "play.fill" : "pause.fill") {
-                if rest.isPaused { rest.resume() } else { rest.pause() }
-            }
-            .labelStyle(.iconOnly)
-            .contentTransition(.symbolEffect(.replace))
-            .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
-            Button("Skip") { rest.stop() }
-                .buttonStyle(OOButtonStyle(kind: .primary, shape: .pill, height: 42, fullWidth: true))
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
+            HStack(spacing: 6) { timeButtons }
+            HStack(spacing: 6) { pauseAndSkip }
         }
+        .lineLimit(1)
+    }
+
+    @ViewBuilder private var timeButtons: some View {
+        Button("−15") { adjust(by: -15) }
+            .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
+            .accessibilityLabel("15 seconds less")
+        Button("+15") { adjust(by: 15) }
+            .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
+            .accessibilityLabel("15 seconds more")
+        Button("+30") { adjust(by: 30) }
+            .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
+            .accessibilityLabel("30 seconds more")
+    }
+
+    @ViewBuilder private var pauseAndSkip: some View {
+        Button(rest.isPaused ? "Resume" : "Pause", systemImage: rest.isPaused ? "play.fill" : "pause.fill") {
+            if rest.isPaused { rest.resume() } else { rest.pause() }
+        }
+        .labelStyle(.iconOnly)
+        .contentTransition(.symbolEffect(.replace))
+        .buttonStyle(OOButtonStyle(kind: .outline, shape: .pill, height: 42, fullWidth: true))
+        Button("Skip") { rest.stop() }
+            .buttonStyle(OOButtonStyle(kind: .primary, shape: .pill, height: 42, fullWidth: true))
     }
 
     private func adjust(by seconds: Int) {
