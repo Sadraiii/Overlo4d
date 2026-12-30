@@ -123,6 +123,7 @@ struct Overlo4dApp: App {
         case "picker":
             gym.startWorkout(from: plan)
             _ = gym.finishWorkout(gym.activeWorkout.map { w in var w = w; w.exercises[0].sets[0].isDone = true; return w }!)
+            gym.isPresentingWorkout = false
             showPicker = true
         default: break
         }

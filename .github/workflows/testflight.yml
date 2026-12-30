@@ -23,11 +23,11 @@ jobs:
           rm -rf "$APP/PlugIns"
           mkdir -p shots
           for SIZE in large accessibility-large; do
-            for SHOT in workout summary picker home; do
+            for SHOT in workout picker search; do
               xcrun simctl uninstall "$UDID" com.mahmud.plusultra || true
               xcrun simctl install "$UDID" "$APP"
               xcrun simctl ui "$UDID" content_size "$SIZE"
-              SIMCTL_CHILD_SHOT=$SHOT xcrun simctl launch "$UDID" com.mahmud.plusultra
+              SIMCTL_CHILD_SEARCH=$([ "$SHOT" = search ] && echo "db rdl") SIMCTL_CHILD_SHOT=${SHOT/search/picker} xcrun simctl launch "$UDID" com.mahmud.plusultra
               sleep 25
               xcrun simctl io "$UDID" screenshot "shots/$SHOT-$SIZE.png"
             done

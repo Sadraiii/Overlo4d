@@ -11,7 +11,7 @@ struct ExercisePicker: View {
     var single = false
     let onAdd: ([ExerciseDef]) -> Void
 
-    @State private var search = ""
+    @State private var search = ProcessInfo.processInfo.environment["SEARCH"] ?? ""
     @State private var selected: [UUID] = []
     @State private var showingCreate = false
 
