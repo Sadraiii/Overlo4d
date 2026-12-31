@@ -151,6 +151,17 @@ public struct DayKey: Codable, Hashable, Comparable, Sendable, CustomStringConve
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) ?? .distantPast
     }
 
+    /// Every day of `interval`, oldest first. The interval's end is not included.
+    public static func days(in interval: DateInterval, calendar: Calendar = .current) -> [DayKey] {
+        var days: [DayKey] = []
+        var day = DayKey(interval.start, calendar: calendar)
+        while day.date(calendar: calendar) < interval.end {
+            days.append(day)
+            day = day.adding(days: 1, calendar: calendar)
+        }
+        return days
+    }
+
     public func adding(days: Int, calendar: Calendar = .current) -> DayKey {
         DayKey(calendar.date(byAdding: .day, value: days, to: date(calendar: calendar)) ?? .distantPast, calendar: calendar)
     }

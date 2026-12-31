@@ -125,6 +125,36 @@ final class HealthManager {
         bodyReadings = await body
     }
 
+    /// Steps and active energy for each of the last `days` days, today included. Empty when Health
+    /// isn't connected.
+    func activity(days: Int) async -> [DayKey: DailyMetrics.Activity] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        guard isAvailable, isConnected, let start = calendar.date(byAdding: .day, value: 1 - days, to: today) else { return [:] }
+        async let steps = Self.dailySums(.stepCount, unit: .count(), since: start, store: store)
+        async let energy = Self.dailySums(.activeEnergyBurned, unit: .kilocalorie(), since: start, store: store)
+        var result: [DayKey: DailyMetrics.Activity] = [:]
+        for (day, value) in await steps { result[day, default: .init()].steps = value }
+        for (day, value) in await energy { result[day, default: .init()].activeEnergy = value }
+        return result
+    }
+
+    private nonisolated static func dailySums(
+        _ id: HKQuantityTypeIdentifier, unit: HKUnit, since start: Date, store: HKHealthStore
+    ) async -> [DayKey: Double] {
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: start, end: nil)),
+            options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1)
+        )
+        // No permission or no data both mean nothing to show.
+        guard let collection = try? await descriptor.result(for: store) else { return [:] }
+        var sums: [DayKey: Double] = [:]
+        for statistics in collection.statistics() {
+            if let sum = statistics.sumQuantity() { sums[DayKey(statistics.startDate)] = sum.doubleValue(for: unit) }
+        }
+        return sums
+    }
+
     /// Energy and heart rate recorded between `start` and `end`, if Health has any. Cached by `key`.
     func health(from start: Date, to end: Date, key: UUID) async -> WorkoutHealth? {
         guard isAvailable, isConnected else { return nil }

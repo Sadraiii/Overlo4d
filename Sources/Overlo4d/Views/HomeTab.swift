@@ -123,6 +123,7 @@ struct HomeTab: View {
             .navigationDestination(isPresented: $ui.showingSleep) { SleepView() }
             .navigationDestination(isPresented: $ui.showingRecovery) { RecoveryView() }
             .navigationDestination(for: RecapRoute.self) { RecapView(weekStart: $0.weekStart) }
+            .navigationDestination(for: MonthRoute.self) { MonthlyReportView(month: $0.month) }
             .navigationDestination(for: TrainingLoadRoute.self) { _ in TrainingLoadView() }
             .navigationDestination(for: SleepRoute.self) { _ in SleepView() }
             .navigationDestination(for: BodyRoute.self) { _ in BodyView() }

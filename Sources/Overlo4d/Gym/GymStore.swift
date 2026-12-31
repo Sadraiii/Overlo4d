@@ -43,6 +43,8 @@ final class GymStore {
     private(set) var exerciseNotes: [UUID: String]
     /// Cardio sessions logged by hand, newest first.
     var cardio: [CardioSession]
+    /// Weights to work up to, one per exercise.
+    private(set) var liftGoals: [LiftGoal] = []
     /// When the running (or last) deload week was started.
     var deloadStart: Date? {
         didSet { UserDefaults.standard.set(deloadStart?.timeIntervalSince1970 ?? 0, forKey: "deload.start") }
@@ -74,6 +76,7 @@ final class GymStore {
         workouts = data.workouts.sorted { $0.startedAt > $1.startedAt }
         plans = data.plans
         activeWorkout = data.activeWorkout
+        liftGoals = data.liftGoals ?? []
         exerciseNotes = Dictionary(uniqueKeysWithValues: (data.exerciseNotes ?? [:]).compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
         cardio = (data.cardio ?? []).sorted { $0.start > $1.start }
         let deload = UserDefaults.standard.double(forKey: "deload.start")
@@ -94,7 +97,7 @@ final class GymStore {
     func save() {
         pendingSave?.cancel()
         pendingSave = nil
-        let data = GymData(exercises: exercises, workouts: workouts, plans: plans, activeWorkout: activeWorkout, exerciseNotes: exerciseNotes.isEmpty ? nil : Dictionary(uniqueKeysWithValues: exerciseNotes.map { ($0.key.uuidString, $0.value) }), cardio: cardio.isEmpty ? nil : cardio)
+        let data = GymData(exercises: exercises, workouts: workouts, plans: plans, activeWorkout: activeWorkout, exerciseNotes: exerciseNotes.isEmpty ? nil : Dictionary(uniqueKeysWithValues: exerciseNotes.map { ($0.key.uuidString, $0.value) }), cardio: cardio.isEmpty ? nil : cardio, liftGoals: liftGoals.isEmpty ? nil : liftGoals)
         DataWriter.write(data, to: fileURL)
     }
 
@@ -190,6 +193,34 @@ final class GymStore {
 
     func deleteExercise(_ exercise: ExerciseDef) {
         exercises.removeAll { $0.id == exercise.id }
+        liftGoals.removeAll { $0.exerciseID == exercise.id }
+        save()
+    }
+
+    // MARK: Goals
+
+    func liftGoal(for exerciseID: UUID) -> LiftGoal? {
+        liftGoals.first { $0.exerciseID == exerciseID }
+    }
+
+    /// The heaviest weight lifted, warm-ups left out. 0 before the first set.
+    func heaviestLift(for exerciseID: UUID) -> Double {
+        sessions(for: exerciseID)
+            .flatMap(\.sets)
+            .filter { $0.type != .warmup && ($0.reps ?? 0) > 0 }
+            .compactMap(\.weight)
+            .max() ?? 0
+    }
+
+    func setLiftGoal(for exerciseID: UUID, targetKg: Double) {
+        let start = liftGoal(for: exerciseID)?.startKg ?? heaviestLift(for: exerciseID)
+        removeLiftGoal(for: exerciseID)
+        liftGoals.append(LiftGoal(exerciseID: exerciseID, targetKg: targetKg, startKg: start))
+        save()
+    }
+
+    func removeLiftGoal(for exerciseID: UUID) {
+        liftGoals.removeAll { $0.exerciseID == exerciseID }
         save()
     }
 
@@ -698,6 +729,20 @@ final class GymStore {
             counts.merge(muscleSets(in: workout), uniquingKeysWith: +)
         }
         return MuscleVolume.perWeek(counts, over: interval.duration)
+    }
+
+    /// Days in `interval` on which each muscle was a main mover.
+    func muscleTrainingDays(in interval: DateInterval) -> [Muscle: Int] {
+        var days: [Muscle: Set<Date>] = [:]
+        for workout in workouts where workout.startedAt >= interval.start && workout.startedAt < interval.end {
+            let day = Calendar.current.startOfDay(for: workout.startedAt)
+            for exercise in workout.exercises where exercise.sets.contains(where: { $0.isDone && $0.type != .warmup }) {
+                for muscle in self.exercise(exercise.exerciseID)?.primary ?? [] {
+                    days[muscle, default: []].insert(day)
+                }
+            }
+        }
+        return days.mapValues(\.count)
     }
 
     // MARK: Recovery and milestones
