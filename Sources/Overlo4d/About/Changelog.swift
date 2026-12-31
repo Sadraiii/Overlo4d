@@ -28,6 +28,17 @@ enum Changelog {
     }
 
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.35", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
+            "All reminders are in one place: Settings › Reminders › Notifications. Tapping one opens the right screen.",
+            "New reminders, all off until you switch them on: water, protein, keeping your streak and a workout left running.",
+            "Training days can each have their own time and plan, and can be added to your calendar.",
+            "Meal reminders skip meals you already logged, and quiet hours keep the app's own nudges away at night.",
+            "New widgets: Today, Recovery, Sleep, Daily dashboard, Milestones and Water.",
+            "Apple Watch app: start a plan, tick sets, feel when rest is over, see your heart rate, and add a watch face complication (TestFlight and App Store).",
+            "A water button on the widget, Siri phrases and Control Center buttons (TestFlight and App Store).",
+            "Built-in exercises keep the same identity on every phone, failed saves are reported, and share images leave Apple Health numbers off unless you switch them on.",
+            "The weight chart includes weights you log in the app, and scanned barcodes work offline afterwards.",
+        ]),
         ChangelogEntry(version: "0.34", date: DateComponents(year: 2026, month: 12, day: 30), changes: [
             "The screen stays awake during a workout. Turn it off in Settings › Training.",
             "After a workout from a plan, Update plan saves what you changed.",

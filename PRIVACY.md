@@ -1,6 +1,6 @@
 # Overlo4d privacy policy
 
-Last updated 30 December 2026.
+Last updated 31 December 2026.
 
 Overlo4d has no account, no server, no ads and no analytics. The developer does not receive your data.
 
@@ -11,6 +11,10 @@ Workouts, plans, food, sleep, body measurements, progress photos and settings ar
 ## Apple Health
 
 If you allow it, Overlo4d reads steps, active energy, exercise minutes, heart rate, workouts, body weight, body fat, waist, sleep and food from Apple Health, and saves finished workouts, cardio, food, weight, body fat and waist to it. Health data is not used for advertising and is not sent to anyone. You can change access in the Health app.
+
+## Apple Watch, widgets, Siri and reminders
+
+Your plans are sent between your iPhone and your Apple Watch, and finished Watch workouts back again, using Apple's connection between the two. The Watch app reads your heart rate during a workout and saves the workout to Apple Health if you allow it. Widgets, Siri actions and reminders work on your devices; reminders are scheduled on the iPhone, not sent from a server. Overlo4d can add training days to your calendar through the system's event screen, and never reads your calendar.
 
 ## Camera and photos
 
