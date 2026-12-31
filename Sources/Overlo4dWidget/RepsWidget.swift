@@ -165,14 +165,21 @@ struct RepsWidgetView: View {
         }
     }
 
+    /// The large widget's height differs between iPhones, so it lists as many exercises as fit.
     private var large: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach([6, 5, 4, 3], id: \.self) { large(rows: $0) }
+        }
+    }
+
+    private func large(rows: Int) -> some View {
         let most = max(entry.rows.map(\.reps).max() ?? 0, 1)
         return VStack(alignment: .leading, spacing: 8) {
             WidgetHeader(title: "Reps today", symbol: "figure.strengthtraining.functional", note: goalNote)
             total(size: 62)
             progress(height: 18)
             VStack(spacing: 10) {
-                ForEach(entry.rows.prefix(6)) { row in
+                ForEach(entry.rows.prefix(rows)) { row in
                     VStack(spacing: 5) {
                         exerciseRow(row)
                         Meter(progress: Double(row.reps) / Double(most), height: 5)
