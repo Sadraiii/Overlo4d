@@ -30,8 +30,7 @@ final class FoodStore {
     }
 
     private func save() {
-        guard let encoded = try? JSONEncoder().encode(diary) else { return }
-        try? encoded.write(to: Self.fileURL, options: .atomic)
+        DataWriter.write(diary, to: Self.fileURL)
     }
 
     private func change(_ body: (inout FoodDiary) -> Void) {
@@ -180,6 +179,7 @@ final class FoodStore {
     func saveCustom(_ food: Food) { change { $0.save(custom: food) } }
     func deleteCustom(_ id: String) { change { $0.deleteCustom(id) } }
     func knownFood(barcode: String) -> Food? { diary.food(barcode: barcode) }
+    func rememberScanned(_ found: Food) { change { $0.rememberScanned(found) } }
 
     var profile: NutritionProfile? {
         get { diary.profile }

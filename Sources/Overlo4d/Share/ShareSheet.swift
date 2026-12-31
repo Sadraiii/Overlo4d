@@ -40,7 +40,7 @@ struct ShareSheet: View {
     @State private var format = Format.story
     @State private var paletteID = "night"
     @State private var sticker = StickerColor.white
-    @State private var hidden: Set<SharePart> = []
+    @State private var hidden: Set<SharePart> = [.health]
     @State private var photo: UIImage?
     @State private var photoItem: PhotosPickerItem?
     @State private var photoVersion = 0
@@ -54,12 +54,18 @@ struct ShareSheet: View {
         paletteID == "photo" ? .photo(accent: accent) : palettes.first { $0.id == paletteID } ?? palettes[0]
     }
 
+    /// What gets drawn, copied and shared.
+    private var shared: ShareModel {
+        hidden.contains(.health) ? model.withoutHealthNumbers : model
+    }
+
     /// Parts that exist for this content.
     private var parts: [SharePart] {
         SharePart.allCases.filter { part in
             switch part {
             case .hero: model.hero != nil
             case .stats: !model.stats.isEmpty
+            case .health: model.stats.contains(where: \.isFromHealth)
             case .days: model.days != nil
             case .lines: !model.lines.isEmpty
             default: true
@@ -95,7 +101,7 @@ struct ShareSheet: View {
                     Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc", action: copy)
                         .buttonStyle(OOButtonStyle(kind: copied ? .done : .outline, shape: .pill, height: 58))
                     if format == .text {
-                        ShareLink(item: model.plainText, subject: Text(model.title)) {
+                        ShareLink(item: shared.plainText, subject: Text(model.title)) {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(.bigPrimary)
@@ -127,7 +133,7 @@ struct ShareSheet: View {
     @ViewBuilder
     private var preview: some View {
         if format == .text {
-            Text(model.plainText)
+            Text(shared.plainText)
                 .font(.system(size: 12.5, design: .monospaced))
                 .foregroundStyle(Theme.ink)
                 .textSelection(.enabled)
@@ -263,12 +269,12 @@ struct ShareSheet: View {
     private func render() {
         switch format {
         case .story:
-            let renderer = ImageRenderer(content: StoryCard(model: model, palette: palette, photo: paletteID == "photo" ? photo : nil, hidden: hidden))
+            let renderer = ImageRenderer(content: StoryCard(model: shared, palette: palette, photo: paletteID == "photo" ? photo : nil, hidden: hidden))
             renderer.proposedSize = ProposedViewSize(width: 1080, height: 1920)
             renderer.scale = 1
             image = renderer.uiImage
         case .sticker:
-            let renderer = ImageRenderer(content: StickerCard(model: model, color: sticker, hidden: hidden))
+            let renderer = ImageRenderer(content: StickerCard(model: shared, color: sticker, hidden: hidden))
             renderer.proposedSize = ProposedViewSize(width: 1080, height: nil)
             renderer.scale = 1
             renderer.isOpaque = false
@@ -280,7 +286,7 @@ struct ShareSheet: View {
 
     private func copy() {
         if format == .text {
-            UIPasteboard.general.string = model.plainText
+            UIPasteboard.general.string = shared.plainText
         } else {
             guard let data = image?.pngData() else { return }
             UIPasteboard.general.setItems([[UTType.png.identifier: data]])

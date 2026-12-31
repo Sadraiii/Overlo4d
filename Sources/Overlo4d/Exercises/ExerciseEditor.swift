@@ -1,5 +1,6 @@
-import SwiftUI
+import Overlo4dCore
 import Overlo4dKit
+import SwiftUI
 
 /// Create or edit a custom exercise. Muscles are picked by tapping the body figure.
 struct ExerciseEditor: View {

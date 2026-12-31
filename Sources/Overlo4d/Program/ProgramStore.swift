@@ -2,13 +2,6 @@ import Foundation
 import Observation
 import Overlo4dCore
 
-/// Which program day a workout was started from. Weeks and days are 0-based.
-struct ProgramDayRef: Codable, Hashable, Sendable {
-    var programID: UUID
-    var week: Int
-    var day: Int
-}
-
 /// The user's strength programs. Progress comes from the workouts started from them, so nothing
 /// here changes when a workout is finished or deleted.
 @MainActor
@@ -36,8 +29,7 @@ final class ProgramStore {
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(Saved(programs: programs)) else { return }
-        try? data.write(to: Self.fileURL, options: .atomic)
+        DataWriter.write(Saved(programs: programs), to: Self.fileURL)
     }
 
     func program(_ id: UUID) -> StrengthProgram? {

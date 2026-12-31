@@ -396,6 +396,7 @@ struct AddFoodSheet: View {
             do {
                 let found = try await FoodAPI.product(barcode: code)
                 guard !Task.isCancelled else { return }
+                food.rememberScanned(found)
                 path.append(.amount(found))
             } catch FoodAPI.Failure.notFound {
                 guard !Task.isCancelled else { return }

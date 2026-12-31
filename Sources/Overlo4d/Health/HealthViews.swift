@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import Overlo4dCore
 import Overlo4dKit
 
 /// Today's steps, energy and exercise minutes on Home, or a prompt to connect.
@@ -77,15 +78,18 @@ struct WorkoutHealthTiles: View {
 }
 
 /// Body weight from Health over the last six months.
-struct HealthWeightCard: View {
+struct BodyWeightCard: View {
+    @Environment(FoodStore.self) private var food
     @Environment(HealthManager.self) private var health
 
     var body: some View {
-        if let latest = health.weights.last {
-            let monthAgo = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
-            let reference = health.weights.first { $0.date >= monthAgo }
+        // Weights logged in the app and read from Health, one per day.
+        let weights = food.weights
+        if let latest = weights.last {
+            let monthAgo = food.today.adding(days: -30)
+            let reference = weights.first { $0.day >= monthAgo }
             let change = reference.map { latest.kg - $0.kg }
-            let kgs = health.weights.map(\.kg)
+            let kgs = weights.map(\.kg)
             let low = (kgs.min() ?? latest.kg) - 1
             let high = (kgs.max() ?? latest.kg) + 1
 
@@ -93,21 +97,21 @@ struct HealthWeightCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Body weight").display(16)
                     Spacer()
-                    Text("Apple Health").font(Typo.body(12.5)).foregroundStyle(Theme.ink3)
+                    Text(health.weights.isEmpty ? "Your log" : "Your log and Apple Health").font(Typo.body(12.5)).foregroundStyle(Theme.ink3)
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     Text(Fmt.weight(latest.kg)).font(Typo.display(44)).monospacedDigit()
                     Text("kg").eyebrow(12)
                     Spacer()
-                    if let change, abs(change) >= 0.05, health.weights.count > 1 {
+                    if let change, abs(change) >= 0.05, weights.count > 1 {
                         Text("\(change > 0 ? "+" : "−")\(Fmt.weight(abs(change))) kg in 30 days")
                             .font(Typo.body(13, .semibold))
                             .foregroundStyle(Theme.ink2)
                     }
                 }
-                if health.weights.count > 1 {
-                    Chart(health.weights) { weight in
-                        LineMark(x: .value("Date", weight.date), y: .value("kg", weight.kg))
+                if weights.count > 1 {
+                    Chart(weights, id: \.day) { weight in
+                        LineMark(x: .value("Date", weight.day.date()), y: .value("kg", weight.kg))
                             .interpolationMethod(.monotone)
                             .foregroundStyle(Theme.accent)
                             .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))

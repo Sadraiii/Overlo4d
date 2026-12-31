@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import Overlo4dCore
 import Overlo4dKit
 
 /// Starts, updates and ends the workout Live Activity (lock screen + Dynamic Island).
