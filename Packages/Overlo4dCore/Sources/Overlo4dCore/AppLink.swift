@@ -27,6 +27,8 @@ public enum AppLink: Equatable, Sendable {
     case history
     case sleep
     case recovery
+    /// A shared plan or program carried in the link itself, as made for its QR code.
+    case importRoutine(payload: String)
 
     public static let scheme = "overlo4d"
     /// The scheme from when the app was called Tally. Still opens the app, so old shortcuts keep working.
@@ -83,6 +85,9 @@ public enum AppLink: Equatable, Sendable {
         case "history": return .history
         case "sleep": return .sleep
         case "recovery": return .recovery
+        case "import":
+            guard let payload = value("d"), !payload.isEmpty else { return nil }
+            return .importRoutine(payload: payload)
         default: return nil
         }
     }
@@ -137,6 +142,7 @@ public enum AppLink: Equatable, Sendable {
         case .history: return URL(string: "overlo4d://history")
         case .sleep: return URL(string: "overlo4d://sleep")
         case .recovery: return URL(string: "overlo4d://recovery")
+        case .importRoutine(let payload): return Self.link("import", [URLQueryItem(name: "d", value: payload)])
         }
     }
 

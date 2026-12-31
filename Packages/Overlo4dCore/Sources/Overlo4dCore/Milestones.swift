@@ -12,8 +12,21 @@ public struct MilestoneStats: Sendable, Equatable {
     public var records: Int
     /// Working sets, all time.
     public var sets: Int
+    /// Longest runs of days in a row with food logged, the protein goal reached, the water goal
+    /// reached and the sleep goal slept.
+    public var foodStreak: Int
+    public var proteinStreak: Int
+    public var waterStreak: Int
+    public var sleepStreak: Int
 
-    public init(workouts: Int = 0, volume: Double = 0, hours: Double = 0, bestStreak: Int = 0, records: Int = 0, sets: Int = 0) {
+    public init(
+        workouts: Int = 0, volume: Double = 0, hours: Double = 0, bestStreak: Int = 0, records: Int = 0, sets: Int = 0,
+        foodStreak: Int = 0, proteinStreak: Int = 0, waterStreak: Int = 0, sleepStreak: Int = 0
+    ) {
+        self.foodStreak = foodStreak
+        self.proteinStreak = proteinStreak
+        self.waterStreak = waterStreak
+        self.sleepStreak = sleepStreak
         self.sets = sets
         self.workouts = workouts
         self.volume = volume
@@ -25,6 +38,15 @@ public struct MilestoneStats: Sendable, Equatable {
 
 public enum MilestoneKind: String, CaseIterable, Sendable {
     case workouts, sets, volume, hours, streak, records
+    case foodStreak, proteinStreak, waterStreak, sleepStreak
+
+    /// Food, water and sleep habits, which only show once they've been used.
+    public var isHabit: Bool {
+        switch self {
+        case .workouts, .sets, .volume, .hours, .streak, .records: false
+        case .foodStreak, .proteinStreak, .waterStreak, .sleepStreak: true
+        }
+    }
 
     /// The values each level is reached at.
     public var tiers: [Double] {
@@ -35,6 +57,7 @@ public enum MilestoneKind: String, CaseIterable, Sendable {
         case .hours: [1, 10, 25, 50, 100, 250, 500, 1000]
         case .streak: [2, 4, 8, 12, 26, 52, 104]
         case .records: [1, 10, 25, 50, 100, 250, 500]
+        case .foodStreak, .proteinStreak, .waterStreak, .sleepStreak: [3, 7, 14, 30, 60, 100, 365]
         }
     }
 
@@ -46,6 +69,10 @@ public enum MilestoneKind: String, CaseIterable, Sendable {
         case .hours: stats.hours
         case .streak: Double(stats.bestStreak)
         case .records: Double(stats.records)
+        case .foodStreak: Double(stats.foodStreak)
+        case .proteinStreak: Double(stats.proteinStreak)
+        case .waterStreak: Double(stats.waterStreak)
+        case .sleepStreak: Double(stats.sleepStreak)
         }
     }
 }
@@ -97,6 +124,17 @@ public enum Milestones {
 }
 
 public enum Streaks {
+    /// The longest run of consecutive days in `days`.
+    public static func longestDayRun(_ days: Set<DayKey>, calendar: Calendar = .current) -> Int {
+        var best = 0
+        for day in days where !days.contains(day.adding(days: -1, calendar: calendar)) {
+            var length = 1
+            while days.contains(day.adding(days: length, calendar: calendar)) { length += 1 }
+            best = max(best, length)
+        }
+        return best
+    }
+
     /// The longest run of consecutive weeks containing at least one of `dates`.
     public static func longestWeekRun(_ dates: [Date], calendar: Calendar = .current) -> Int {
         let weeks = Set(dates.compactMap { calendar.dateInterval(of: .weekOfYear, for: $0)?.start })

@@ -9,6 +9,8 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     public var recents: [Food] = []
     /// Foods found by barcode, newest first, so scanning them again works offline.
     public var scanned: [Food] = []
+    /// Foods starred for quick logging, newest first.
+    public var favorites: [Food] = []
     /// Glasses of water per day.
     public var water: [DayKey: Int] = [:]
     /// Active energy from Apple Health per day, kept so past days show what was burned.
@@ -49,7 +51,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case entries, customFoods, recents, scanned, water, exercise, profile, customKcal, waterGoal, countsExercise
         case savedMeals, weights, savesToHealth, remindsMeals, danishProducts, fasting
-        case trainingKcal, dayGoals, recipes
+        case trainingKcal, dayGoals, recipes, favorites
     }
 
     public init(from decoder: Decoder) throws {
@@ -58,6 +60,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         customFoods = try container.decodeIfPresent([Food].self, forKey: .customFoods) ?? []
         recents = try container.decodeIfPresent([Food].self, forKey: .recents) ?? []
         scanned = try container.decodeIfPresent([Food].self, forKey: .scanned) ?? []
+        favorites = try container.decodeIfPresent([Food].self, forKey: .favorites) ?? []
         water = try container.decodeIfPresent([String: Int].self, forKey: .water)?.mapKeys() ?? [:]
         exercise = try container.decodeIfPresent([String: Double].self, forKey: .exercise)?.mapKeys() ?? [:]
         profile = try container.decodeIfPresent(NutritionProfile.self, forKey: .profile)
@@ -81,6 +84,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         try container.encode(customFoods, forKey: .customFoods)
         try container.encode(recents, forKey: .recents)
         try container.encode(scanned, forKey: .scanned)
+        try container.encode(favorites, forKey: .favorites)
         // String keys so the JSON is an object, not an array of pairs.
         try container.encode(Dictionary(uniqueKeysWithValues: water.map { ($0.key.rawValue, $0.value) }), forKey: .water)
         try container.encode(Dictionary(uniqueKeysWithValues: exercise.map { ($0.key.rawValue, $0.value) }), forKey: .exercise)
@@ -200,6 +204,20 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         Self.run(endingOn: today) { water[$0] ?? 0 >= waterGoal }
     }
 
+    /// The longest runs ever, for milestones. Days are judged by their own goal.
+    public func bestStreaks(today: DayKey) -> (logged: Int, protein: Int, water: Int) {
+        let byDay = Dictionary(grouping: entries, by: \.day)
+        let protein = byDay.filter { day, entries in
+            entries.reduce(0) { $0 + $1.nutrients.protein } >= goal(for: day, today: today).protein * Self.proteinHitShare
+        }
+        let water = self.water.filter { $0.value >= waterGoal }
+        return (
+            Streaks.longestDayRun(Set(byDay.keys)),
+            Streaks.longestDayRun(Set(protein.keys)),
+            Streaks.longestDayRun(Set(water.keys))
+        )
+    }
+
     /// Consecutive days meeting `met`. Today doesn't break the run while it isn't over.
     private static func run(endingOn today: DayKey, _ met: (DayKey) -> Bool) -> Int {
         var day = met(today) ? today : today.adding(days: -1)
@@ -308,7 +326,19 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     /// A food you already have with this barcode (your own, a recent one or an earlier scan), so scanning
     /// works offline the second time.
     public func food(barcode: String) -> Food? {
-        (customFoods + recents + scanned).first { $0.barcode == barcode }
+        (customFoods + favorites + recents + scanned).first { $0.barcode == barcode }
+    }
+
+    public func isFavorite(_ food: Food) -> Bool {
+        favorites.contains { $0.id == food.id }
+    }
+
+    public mutating func toggleFavorite(_ food: Food) {
+        if isFavorite(food) {
+            favorites.removeAll { $0.id == food.id }
+        } else {
+            favorites.insert(food, at: 0)
+        }
     }
 }
 

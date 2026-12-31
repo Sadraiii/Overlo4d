@@ -2,7 +2,7 @@ import Foundation
 
 /// Every reminder the planner can schedule.
 public enum ReminderKind: String, Sendable, CaseIterable {
-    case training, breakNudge, weeklyReport, unfinishedWorkout, streak
+    case training, breakNudge, weeklyReport, unfinishedWorkout, streak, recovery
     case breakfast, lunch, dinner, water, protein
     case windDown, bedtime, morningCheckIn, caffeine
 
@@ -10,7 +10,7 @@ public enum ReminderKind: String, Sendable, CaseIterable {
     /// These respect quiet hours and the daily limit.
     public var isNudge: Bool {
         switch self {
-        case .breakNudge, .streak, .water, .protein: true
+        case .breakNudge, .streak, .recovery, .water, .protein: true
         default: false
         }
     }
@@ -44,6 +44,11 @@ public struct ReminderPreferences: Codable, Sendable, Equatable {
     public var streakOn = false
     public var streakMinutes = 12 * 60
 
+    /// Says when the muscles trained last are ready again.
+    public var recoveryOn = false
+    /// Announces new records and milestones from a workout finished on the Watch.
+    public var achievementsOn = false
+
     public var quietHoursOn = true
     public var quietFromMinutes = 22 * 60
     public var quietUntilMinutes = 7 * 60
@@ -73,6 +78,8 @@ public struct ReminderPreferences: Codable, Sendable, Equatable {
         try read(.unfinishedWorkoutOn, into: &unfinishedWorkoutOn)
         try read(.streakOn, into: &streakOn)
         try read(.streakMinutes, into: &streakMinutes)
+        try read(.recoveryOn, into: &recoveryOn)
+        try read(.achievementsOn, into: &achievementsOn)
         try read(.quietHoursOn, into: &quietHoursOn)
         try read(.quietFromMinutes, into: &quietFromMinutes)
         try read(.quietUntilMinutes, into: &quietUntilMinutes)
@@ -118,6 +125,9 @@ public struct ReminderState: Sendable, Equatable {
     public var weekStreak = 0
     public var trainedThisWeek = false
     public var upNextPlan: String?
+    /// When the last muscle still recovering is ready, and the muscles that were recovering.
+    public var recoveredAt: Date?
+    public var recoveringMuscles: [String] = []
     public var planNames: [UUID: String] = [:]
     public var isDeloading = false
     /// When the workout in progress last changed (a set ticked, or its start); nil when none runs.
@@ -177,7 +187,7 @@ public enum NotificationPlanner {
         let context = Context(preferences: preferences, state: state, now: now, calendar: calendar)
         let repeating = sleep(context) + weeklyReport(context)
         let dated = training(context) + unfinished(context) + meals(context)
-            + limited(breakNudge(context) + streak(context) + protein(context) + water(context), context)
+            + limited(breakNudge(context) + streak(context) + recovery(context) + protein(context) + water(context), context)
         let soonest = dated.sorted { ($0.date, $0.item.id) < ($1.date, $1.item.id) }.map(\.item)
         return Array((repeating + soonest).prefix(max(budget, 0)))
     }
@@ -260,6 +270,18 @@ public enum NotificationPlanner {
         let weeks = state.weekStreak == 1 ? "1 week" : "\(state.weekStreak) weeks"
         return [dated(.streak, date, suffix: "0", title: "Keep your streak",
                       body: "Train today to make it more than \(weeks) in a row.", link: .train)]
+    }
+
+    /// Once, when everything trained has recovered. Training days already have their reminder.
+    private static func recovery(_ context: Context) -> [Dated] {
+        let state = context.state
+        guard context.preferences.recoveryOn, state.activeWorkoutLastActivity == nil,
+              let date = state.recoveredAt, date > context.now, !state.recoveringMuscles.isEmpty,
+              state.schedule.slot(on: date, calendar: context.calendar) == nil
+        else { return [] }
+        let muscles = state.recoveringMuscles.prefix(3).joined(separator: ", ")
+        return [dated(.recovery, date, suffix: "0", title: "Recovered",
+                      body: "By the app's estimate, \(muscles) can be trained again.", link: .recovery)]
     }
 
     private static func unfinished(_ context: Context) -> [Dated] {
