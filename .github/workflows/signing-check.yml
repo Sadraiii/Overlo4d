@@ -23,6 +23,8 @@ jobs:
           DEV_CERT_P12_BASE64=$(cat "$SIGNING_DIR/development.p12.base64") \
           DEV_CERT_PASSWORD=$(cat "$SIGNING_DIR/password.txt") \
             bash scripts/signing/import-certificate.sh
+          # Only the stand-in needs this: Apple's real certificates are already trusted.
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$SIGNING_DIR/development.pem"
           security find-identity -p codesigning | tee identities.txt
           IDENTITY=$(awk '/Overlo4d CI/ {print $2; exit}' identities.txt)
           cp /bin/ls "$RUNNER_TEMP/signed"
