@@ -32,8 +32,7 @@ final class BodyStore {
     }
 
     private func save() {
-        guard let encoded = try? JSONEncoder().encode(log) else { return }
-        try? encoded.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
+        DataWriter.write(log, to: Self.fileURL, options: [.atomic, .completeFileProtection])
     }
 
     private func change(_ body: (inout BodyLog) -> Void) {

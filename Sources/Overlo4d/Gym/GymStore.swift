@@ -95,8 +95,7 @@ final class GymStore {
         pendingSave?.cancel()
         pendingSave = nil
         let data = GymData(exercises: exercises, workouts: workouts, plans: plans, activeWorkout: activeWorkout, exerciseNotes: exerciseNotes.isEmpty ? nil : Dictionary(uniqueKeysWithValues: exerciseNotes.map { ($0.key.uuidString, $0.value) }), cardio: cardio.isEmpty ? nil : cardio)
-        guard let encoded = try? JSONEncoder().encode(data) else { return }
-        try? encoded.write(to: fileURL, options: .atomic)
+        DataWriter.write(data, to: fileURL)
     }
 
     /// Saves shortly, so typing in a workout doesn't rewrite the whole log on every keystroke.

@@ -29,8 +29,7 @@ final class ProgramStore {
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(Saved(programs: programs)) else { return }
-        try? data.write(to: Self.fileURL, options: .atomic)
+        DataWriter.write(Saved(programs: programs), to: Self.fileURL)
     }
 
     func program(_ id: UUID) -> StrengthProgram? {

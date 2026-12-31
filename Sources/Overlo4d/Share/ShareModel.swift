@@ -8,6 +8,8 @@ struct ShareModel {
         let label: String
         let value: String
         var unit = ""
+        /// Read from Apple Health: left off a share until switched on.
+        var isFromHealth = false
     }
 
     struct Line: Hashable {
@@ -28,6 +30,12 @@ struct ShareModel {
     var fileName: String
     /// Set-by-set text for workouts; other content is described from the parts above.
     var log: String?
+
+    var withoutHealthNumbers: ShareModel {
+        var copy = self
+        copy.stats.removeAll(where: \.isFromHealth)
+        return copy
+    }
 
     /// The same content as plain text, for Notes or Messages.
     var plainText: String {
@@ -70,8 +78,8 @@ extension ShareModel {
         }
         stats.append(Stat(label: "Sets", value: "\(workout.completedSets.count)"))
         if records > 0 { stats.append(Stat(label: "Records", value: "\(records)")) }
-        if let kcal = health?.activeEnergy, kcal >= 1 { stats.append(Stat(label: "Energy", value: "\(Int(kcal.rounded()))", unit: "kcal")) }
-        if let bpm = health?.averageHeartRate { stats.append(Stat(label: "Avg HR", value: "\(Int(bpm.rounded()))", unit: "bpm")) }
+        if let kcal = health?.activeEnergy, kcal >= 1 { stats.append(Stat(label: "Energy", value: "\(Int(kcal.rounded()))", unit: "kcal", isFromHealth: true)) }
+        if let bpm = health?.averageHeartRate { stats.append(Stat(label: "Avg HR", value: "\(Int(bpm.rounded()))", unit: "bpm", isFromHealth: true)) }
 
         let lines = workout.exercises.map { exercise -> Line in
             let def = gym.exercise(exercise.exerciseID)

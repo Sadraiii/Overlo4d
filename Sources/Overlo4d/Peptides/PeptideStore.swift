@@ -26,8 +26,7 @@ final class PeptideStore {
     }
 
     private func save() {
-        guard let encoded = try? data.encoded() else { return }
-        try? encoded.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
+        DataWriter.write(to: Self.fileURL, options: [.atomic, .completeFileProtection]) { try data.encoded() }
     }
 
     private func change(_ body: (inout PeptideData) -> Void) {

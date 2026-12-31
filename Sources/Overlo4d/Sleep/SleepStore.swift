@@ -290,8 +290,7 @@ final class SleepStore {
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(file) else { return }
-        try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
+        DataWriter.write(file, to: Self.fileURL, options: [.atomic, .completeFileProtection])
     }
 }
 

@@ -75,7 +75,7 @@ enum StickerColor: String, CaseIterable, Identifiable {
 }
 
 enum SharePart: String, CaseIterable, Identifiable {
-    case meta, title, hero, stats, days, lines, logo
+    case meta, title, hero, stats, health, days, lines, logo
 
     var id: String { rawValue }
 
@@ -85,6 +85,7 @@ enum SharePart: String, CaseIterable, Identifiable {
         case .title: "Title"
         case .hero: "Main number"
         case .stats: "Stats"
+        case .health: "Health numbers"
         case .days: "Week"
         case .lines: "Exercises"
         case .logo: "Logo"

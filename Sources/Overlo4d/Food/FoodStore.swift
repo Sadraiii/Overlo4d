@@ -30,8 +30,7 @@ final class FoodStore {
     }
 
     private func save() {
-        guard let encoded = try? JSONEncoder().encode(diary) else { return }
-        try? encoded.write(to: Self.fileURL, options: .atomic)
+        DataWriter.write(diary, to: Self.fileURL)
     }
 
     private func change(_ body: (inout FoodDiary) -> Void) {
