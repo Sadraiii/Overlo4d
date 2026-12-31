@@ -16,6 +16,7 @@ struct AddFoodSheet: View {
         case common = "Common"
         case meals = "Meals"
         case mine = "My foods"
+        case recipes = "Recipes"
         var id: String { rawValue }
     }
 
@@ -41,6 +42,8 @@ struct AddFoodSheet: View {
     @State private var addedCount = 0
     @State private var toast: String? = nil
     @State private var editingCustom: Food? = nil
+    @State private var editingMeal: SavedMeal? = nil
+    @State private var editingRecipe: HomeRecipe? = nil
 
     init(meal: Meal, day: DayKey) {
         _meal = State(initialValue: meal)
@@ -129,6 +132,8 @@ struct AddFoodSheet: View {
                     lookUp(code)
                 }
             }
+            .sheet(item: $editingMeal) { SavedMealEditor(meal: $0) }
+            .sheet(item: $editingRecipe) { RecipeEditor(recipe: $0) }
             .sheet(item: $editingCustom) { item in
                 NavigationStack {
                     CustomFoodEditor(food: item) { _ in editingCustom = nil }
@@ -198,6 +203,7 @@ struct AddFoodSheet: View {
                         .cardRow()
                         .swipeActions {
                             Button("Delete", systemImage: "trash", role: .destructive) { food.deleteSavedMeal(saved.id) }
+                            Button("Edit", systemImage: "pencil") { editingMeal = saved }
                         }
                     }
                 }
@@ -216,11 +222,27 @@ struct AddFoodSheet: View {
                     }
                 }
             }
+        case .recipes:
+            Section {
+                ForEach(food.diary.recipes.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { recipe in
+                    if let item = recipe.food {
+                        row(item)
+                            .swipeActions {
+                                Button("Delete", systemImage: "trash", role: .destructive) { food.deleteRecipe(recipe.id) }
+                                Button("Edit", systemImage: "pencil") { editingRecipe = recipe }
+                            }
+                    }
+                }
+                Button("New recipe", systemImage: "plus") { editingRecipe = HomeRecipe(name: "") }
+                    .cardRow()
+            } footer: {
+                Text("Build a recipe from its ingredients once, then log it by the serving. It works without a connection.")
+            }
         }
     }
 
     @ViewBuilder private var searchContent: some View {
-        let local = food.localResults(trimmedQuery)
+        let local = FoodSearch.filter(food.diary.recipes.compactMap(\.food), query: trimmedQuery) + food.localResults(trimmedQuery)
         if !local.isEmpty {
             Section {
                 rows(Array(local.prefix(15)))
@@ -523,6 +545,8 @@ struct FoodAmountView: View {
 
     let food: Food
     let confirmTitle: String
+    /// Off when the food is going into a meal or recipe rather than the diary.
+    let picksMeal: Bool
     let onConfirm: (Double, Meal) -> Void
     var onDelete: (() -> Void)?
 
@@ -530,9 +554,10 @@ struct FoodAmountView: View {
     @State private var unit: Unit
     @State private var amount: Double?
 
-    init(food: Food, meal: Meal, grams: Double? = nil, confirmTitle: String, onDelete: (() -> Void)? = nil, onConfirm: @escaping (Double, Meal) -> Void) {
+    init(food: Food, meal: Meal, grams: Double? = nil, confirmTitle: String, picksMeal: Bool = true, onDelete: (() -> Void)? = nil, onConfirm: @escaping (Double, Meal) -> Void) {
         self.food = food
         self.confirmTitle = confirmTitle
+        self.picksMeal = picksMeal
         self.onConfirm = onConfirm
         self.onDelete = onDelete
         _meal = State(initialValue: meal)
@@ -624,12 +649,14 @@ struct FoodAmountView: View {
                     .minimumScaleFactor(0.7)
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Meal").eyebrow(11.5)
-                    Picker("Meal", selection: $meal) {
-                        ForEach(Meal.allCases) { Text($0.label).tag($0) }
+                if picksMeal {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Meal").eyebrow(11.5)
+                        Picker("Meal", selection: $meal) {
+                            ForEach(Meal.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
                 }
 
                 Button(confirmTitle) { onConfirm(grams, meal) }

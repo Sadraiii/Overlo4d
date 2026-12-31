@@ -107,6 +107,7 @@ struct Overlo4dApp: App {
         _food = State(initialValue: food)
         _sleep = State(initialValue: sleep)
         _reps = State(initialValue: reps)
+        food.gym = gym
         // Here rather than in a view: a Lock Screen button can launch the app without showing one.
         connectLockScreenControls(gym: gym, rest: rest)
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
@@ -180,6 +181,7 @@ struct Overlo4dApp: App {
                     connectWatch()
                 }
                 .onChange(of: ui.dataVersion) { reloadData() }
+                .onChange(of: gym.workouts.count) { food.refreshGoals() }
                 .onChange(of: accent) { WidgetCenter.shared.reloadAllTimelines() }
                 .onChange(of: health.isConnected) {
                     Task {
@@ -194,7 +196,10 @@ struct Overlo4dApp: App {
             #endif
             // Anything typed in the last moment is written before the app can be suspended.
             if phase != .active { gym.flush() }
-            if phase != .inactive { ReminderScheduler.shared.refresh() }
+            if phase != .inactive {
+                food.refreshGoals()
+                ReminderScheduler.shared.refresh()
+            }
             if phase == .background {
                 backup.backUpIfChanged()
                 #if !APP_STORE
@@ -230,6 +235,7 @@ struct Overlo4dApp: App {
         gym = GymStore()
         connectLockScreenControls(gym: gym, rest: rest)
         food = FoodStore()
+        food.gym = gym
         sleep = SleepStore()
         bodyStore = BodyStore()
         programs = ProgramStore()

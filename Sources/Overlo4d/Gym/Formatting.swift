@@ -38,6 +38,21 @@ enum Fmt {
         "\(Int(Units.weight.fromKg(kg).rounded()).formatted()) \(unit)"
     }
 
+    /// Body weight in the chosen unit, to one decimal: "81.6" or "180".
+    static func bodyValue(_ kg: Double) -> String {
+        Units.weight.fromKg(kg).formatted(.number.precision(.fractionLength(0...1)))
+    }
+
+    /// "81.6 kg" or "180 lb".
+    static func body(_ kg: Double) -> String {
+        "\(bodyValue(kg)) \(unit)"
+    }
+
+    /// Body weight as typed into a field: in the chosen unit, to one decimal.
+    static func bodyInput(_ kg: Double) -> Double {
+        (Units.weight.fromKg(kg) * 10).rounded() / 10
+    }
+
     static func seconds(_ total: Int) -> String {
         TimeEntry.format(total)
     }

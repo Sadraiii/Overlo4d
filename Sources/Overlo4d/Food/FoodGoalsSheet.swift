@@ -11,9 +11,12 @@ struct FoodGoalsSheet: View {
     @State private var profile: NutritionProfile
     @State private var age: Int?
     @State private var height: Double?
+    /// Body weights are typed in the chosen unit.
     @State private var weight: Double?
     @State private var usesCustom: Bool
     @State private var customKcal: Double? = nil
+    @State private var usesTrainingGoal = false
+    @State private var trainingKcal: Double? = nil
     @State private var waterGoal: Int
     @State private var countsExercise: Bool
     @State private var target: Double? = nil
@@ -26,7 +29,7 @@ struct FoodGoalsSheet: View {
         _profile = State(initialValue: profile)
         _age = State(initialValue: profile.age)
         _height = State(initialValue: profile.heightCm)
-        _weight = State(initialValue: profile.weightKg)
+        _weight = State(initialValue: Fmt.bodyInput(profile.weightKg))
         _usesCustom = State(initialValue: false)
         _waterGoal = State(initialValue: Water.defaultGoalGlasses)
         _countsExercise = State(initialValue: true)
@@ -36,10 +39,13 @@ struct FoodGoalsSheet: View {
         var draft = profile
         draft.age = min(max(age ?? profile.age, 14), 100)
         draft.heightCm = min(max(height ?? profile.heightCm, 120), 230)
-        draft.weightKg = min(max(weight ?? profile.weightKg, 35), 250)
-        draft.targetKg = profile.goal == .maintain ? nil : target.flatMap { (35...250).contains($0) ? $0 : nil }
+        draft.weightKg = min(max(weight.map(Units.weight.toKg) ?? profile.weightKg, 35), 250)
+        draft.targetKg = profile.goal == .maintain ? nil : target.map(Units.weight.toKg).flatMap { (35...250).contains($0) ? $0 : nil }
         return draft
     }
+
+    /// Suggested on top of the everyday goal for a day with a workout.
+    private static let trainingExtraKcal = 250
 
     private var goalKcal: Double {
         usesCustom ? (customKcal ?? draft.dailyKcal) : draft.dailyKcal
@@ -88,10 +94,10 @@ struct FoodGoalsSheet: View {
                     .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
                     if profile.goal != .maintain {
                         Picker("Per week", selection: $profile.weeklyRateKg) {
-                            ForEach(NutritionProfile.weeklyRates, id: \.self) { Text("\($0.formatted()) kg").tag($0) }
+                            ForEach(NutritionProfile.weeklyRates, id: \.self) { Text(Fmt.body($0)).tag($0) }
                         }
                         .font(Typo.body(16))
-                        LabeledNumber(label: "Goal weight", unit: "kg", value: $target, placeholder: "–")
+                        LabeledNumber(label: "Goal weight", unit: Fmt.unit, value: $target, placeholder: "–")
                     }
                 } header: {
                     Text("Goal").eyebrow(11)
@@ -101,7 +107,7 @@ struct FoodGoalsSheet: View {
                             Text(planText)
                         }
                         if profile.goal == .lose && profile.weeklyRateKg > 0.75 {
-                            Text("Losing more than 0.75 kg a week makes it hard to keep muscle. Keep protein high.")
+                            Text("Losing more than \(Fmt.body(0.75)) a week makes it hard to keep muscle. Keep protein high.")
                         }
                     }
                     .font(Typo.body(12.5))
@@ -117,9 +123,9 @@ struct FoodGoalsSheet: View {
                     .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
                     LabeledNumberInt(label: "Age", unit: "yrs", value: $age)
                     LabeledNumber(label: "Height", unit: "cm", value: $height)
-                    LabeledNumber(label: "Weight", unit: "kg", value: $weight)
+                    LabeledNumber(label: "Weight", unit: Fmt.unit, value: $weight)
                     if let latest = health.weights.last {
-                        Button("Use \(Fmt.weight(latest.kg)) kg from Apple Health") { weight = (latest.kg * 10).rounded() / 10 }
+                        Button("Use \(Fmt.body(latest.kg)) from Apple Health") { weight = Fmt.bodyInput(latest.kg) }
                             .font(Typo.body(14, .semibold))
                     }
                 } header: {
@@ -170,7 +176,7 @@ struct FoodGoalsSheet: View {
                 } header: {
                     Text("Macros").eyebrow(11)
                 } footer: {
-                    Text("For building muscle, aim for about 1.6–2.2 g of protein per kg of body weight: \(Int(draft.weightKg * 1.6))–\(Int(draft.weightKg * 2.2)) g for you.")
+                    Text("For building muscle, aim for about \(Units.weight == .kg ? "1.6–2.2 g of protein per kg" : "0.7–1 g of protein per lb") of body weight: \(Int(draft.weightKg * 1.6))–\(Int(draft.weightKg * 2.2)) g for you.")
                         .font(Typo.body(12.5))
                         .foregroundStyle(Theme.ink3)
                 }
@@ -186,6 +192,14 @@ struct FoodGoalsSheet: View {
                                 .font(Typo.body(12.5))
                                 .foregroundStyle(Theme.danger)
                         }
+                    }
+                    Toggle("Different goal on training days", isOn: $usesTrainingGoal.animation(.snappy))
+                        .font(Typo.body(16))
+                    if usesTrainingGoal {
+                        LabeledNumber(label: "Training days", unit: "kcal", value: $trainingKcal, placeholder: "\(Int(goalKcal) + Self.trainingExtraKcal)")
+                        Text("Days with a workout, or with a session in your training schedule. Other days keep the goal above.")
+                            .font(Typo.body(12.5))
+                            .foregroundStyle(Theme.ink3)
                     }
                     Toggle("Add exercise calories", isOn: $countsExercise)
                         .font(Typo.body(16))
@@ -262,10 +276,10 @@ struct FoodGoalsSheet: View {
         let change = Int(abs(plan.dailyChangeKcal).rounded())
         var text = "That's \(change.formatted()) kcal a day \(plan.dailyChangeKcal < 0 ? "under" : "over") maintenance."
         if plan.isAtFloor {
-            text += " Held at the safe minimum, so expect about \(plan.effectiveWeeklyRateKg.formatted(.number.precision(.fractionLength(1)))) kg a week."
+            text += " Held at the safe minimum, so expect about \(Fmt.body(plan.effectiveWeeklyRateKg)) a week."
         }
         if let date = plan.targetDate(from: .now), let target = plan.targetKg {
-            text += " You'd reach \(target.formatted()) kg around \(date.formatted(.dateTime.day().month(.abbreviated).year()))."
+            text += " You'd reach \(Fmt.body(target)) around \(date.formatted(.dateTime.day().month(.abbreviated).year()))."
         }
         return text
     }
@@ -278,12 +292,14 @@ struct FoodGoalsSheet: View {
         self.profile = profile
         age = profile.age
         height = profile.heightCm
-        weight = profile.weightKg
+        weight = Fmt.bodyInput(profile.weightKg)
         usesCustom = store.customKcal != nil
         customKcal = store.customKcal
+        usesTrainingGoal = store.trainingKcal != nil
+        trainingKcal = store.trainingKcal
         waterGoal = store.waterGoal
         countsExercise = store.countsExercise
-        target = profile.targetKg
+        target = profile.targetKg.map(Fmt.bodyInput)
         savesToHealth = store.savesToHealth
         remindsMeals = store.remindsMeals
     }
@@ -291,6 +307,9 @@ struct FoodGoalsSheet: View {
     private func save() {
         store.profile = draft
         store.customKcal = usesCustom ? customKcal.flatMap { $0 >= 800 ? $0.rounded() : nil } : nil
+        store.trainingKcal = usesTrainingGoal
+            ? trainingKcal.flatMap { $0 >= 800 ? $0.rounded() : nil } ?? goalKcal + Double(Self.trainingExtraKcal)
+            : nil
         store.waterGoal = waterGoal
         store.countsExercise = countsExercise
         // Not connected (e.g. just restored): keep the choice rather than turning it off.

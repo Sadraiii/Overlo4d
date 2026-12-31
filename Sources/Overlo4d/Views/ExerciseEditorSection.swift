@@ -169,7 +169,7 @@ struct ExerciseEditorSection: View {
             }
             .pinnedNoteEditor(for: exercise.exerciseID, isPresented: $editingPin)
             .sheet(isPresented: $replacing) {
-                ExercisePicker(single: true) { picked in
+                ExercisePicker(single: true, replacing: def) { picked in
                     if let replacement = picked.first { replace(with: replacement) }
                 }
             }
@@ -256,12 +256,14 @@ struct ExerciseEditorSection: View {
         Motion.animate { exercise.sets.insert(drop, at: index + 1) }
     }
 
-    /// Swaps in another exercise (e.g. the machine is taken), keeping the number and types of sets.
+    /// Swaps in another exercise (e.g. the machine is taken), keeping the number of sets and their
+    /// rep targets. Weights don't carry over between exercises.
     private func replace(with replacement: ExerciseDef) {
         guard replacement.id != exercise.exerciseID else { return }
         let count = max(exercise.sets.filter { $0.type != .warmup }.count, 1)
         exercise.exerciseID = replacement.id
-        exercise.sets = (0..<count).map { _ in WorkoutSet() }
+        let reps = exercise.sets.filter { $0.type != .warmup }.map(\.reps)
+        exercise.sets = (0..<count).map { WorkoutSet(reps: $0 < reps.count ? reps[$0] : nil) }
         if replacement.kind == .duration || replacement.kind == .distanceDuration {
             exercise.restSeconds = min(exercise.restSeconds, 60)
         }

@@ -90,8 +90,8 @@ struct BodyWeightCard: View {
             let reference = weights.first { $0.day >= monthAgo }
             let change = reference.map { latest.kg - $0.kg }
             let kgs = weights.map(\.kg)
-            let low = (kgs.min() ?? latest.kg) - 1
-            let high = (kgs.max() ?? latest.kg) + 1
+            let low = Units.weight.fromKg((kgs.min() ?? latest.kg) - 1)
+            let high = Units.weight.fromKg((kgs.max() ?? latest.kg) + 1)
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
@@ -100,18 +100,18 @@ struct BodyWeightCard: View {
                     Text(health.weights.isEmpty ? "Your log" : "Your log and Apple Health").font(Typo.body(12.5)).foregroundStyle(Theme.ink3)
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    Text(Fmt.weight(latest.kg)).font(Typo.display(44)).monospacedDigit()
-                    Text("kg").eyebrow(12)
+                    Text(Fmt.bodyValue(latest.kg)).font(Typo.display(44)).monospacedDigit()
+                    Text(Fmt.unit).eyebrow(12)
                     Spacer()
                     if let change, abs(change) >= 0.05, weights.count > 1 {
-                        Text("\(change > 0 ? "+" : "−")\(Fmt.weight(abs(change))) kg in 30 days")
+                        Text("\(change > 0 ? "+" : "−")\(Fmt.body(abs(change))) in 30 days")
                             .font(Typo.body(13, .semibold))
                             .foregroundStyle(Theme.ink2)
                     }
                 }
                 if weights.count > 1 {
                     Chart(weights, id: \.day) { weight in
-                        LineMark(x: .value("Date", weight.day.date()), y: .value("kg", weight.kg))
+                        LineMark(x: .value("Date", weight.day.date()), y: .value(Fmt.unit, Units.weight.fromKg(weight.kg)))
                             .interpolationMethod(.monotone)
                             .foregroundStyle(Theme.accent)
                             .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))

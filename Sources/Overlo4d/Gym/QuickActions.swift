@@ -35,7 +35,7 @@ struct QuickActions {
             return .done("Water: \(total) of \(food.waterGoal) glasses")
         case .weight(let kg):
             food.logWeight(kg, on: food.today)
-            return .done("Weight logged: \(kg.formatted(.number.precision(.fractionLength(0...1)))) kg")
+            return .done("Weight logged: \(Fmt.body(kg))")
         case .rest(let seconds):
             // With the default rest set to Off, asking for a rest still starts one.
             let length = seconds ?? (gym.defaultRestSeconds > 0 ? gym.defaultRestSeconds : 90)
