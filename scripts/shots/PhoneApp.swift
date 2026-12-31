@@ -154,14 +154,19 @@ struct Page: View {
         }
     }
 
+    private func resting(from state: WorkoutActivityAttributes.ContentState) -> WorkoutActivityAttributes.ContentState {
+        var resting = state
+        resting.restStartedAt = now.addingTimeInterval(-30)
+        resting.restEndsAt = now.addingTimeInterval(90)
+        return resting
+    }
+
     @ViewBuilder
     private var live: some View {
         let attributes = WorkoutActivityAttributes(workoutName: "Push day", startedAt: now.addingTimeInterval(-1425))
         let training = WorkoutActivityAttributes.ContentState(
             exerciseName: "Bench press", nextSet: "Set 3 of 4", nextTarget: "80 kg × 8", setsDone: 7, setsTotal: 18, restEndsAt: nil)
-        var resting = training
-        resting.restStartedAt = now.addingTimeInterval(-30)
-        resting.restEndsAt = now.addingTimeInterval(90)
+        let resting = resting(from: training)
         ForEach(Array([("During a set", training), ("Resting", resting)].enumerated()), id: \.offset) { _, item in
             let phase = item.1.phase(isStale: false)
             VStack(spacing: 5) {
