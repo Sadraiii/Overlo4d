@@ -253,7 +253,7 @@ struct ProgressOverview: View {
             }
             .card(padding: 14, cornerRadius: 20)
 
-            HealthWeightCard()
+            BodyWeightCard()
 
             // Averaged over the last 4 weeks, or since the first workout for newer users.
             let fourWeeksAgo = Calendar.current.date(byAdding: .day, value: -28, to: .now) ?? .now

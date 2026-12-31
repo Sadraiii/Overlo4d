@@ -177,6 +177,7 @@ final class FoodStore {
     func saveCustom(_ food: Food) { change { $0.save(custom: food) } }
     func deleteCustom(_ id: String) { change { $0.deleteCustom(id) } }
     func knownFood(barcode: String) -> Food? { diary.food(barcode: barcode) }
+    func rememberScanned(_ found: Food) { change { $0.rememberScanned(found) } }
 
     var profile: NutritionProfile? {
         get { diary.profile }
