@@ -17,6 +17,9 @@ final class AppUI {
     var showingReps = false
     /// The food diary, pushed on Home.
     var showingFood = false
+    /// Sleep and muscle recovery, pushed on Home.
+    var showingSleep = false
+    var showingRecovery = false
     /// Bumped after a backup is restored, so the stores reload their files.
     var dataVersion = 0
     /// A sheet opened from anywhere: a Home shortcut, a overlo4d:// link or the Home Screen menu.
@@ -39,6 +42,11 @@ final class LinkInbox {
 
 /// Start workout, Log cardio and Rep counter when the app icon is held on the Home Screen.
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        NotificationDelegate.shared.install()
+        return true
+    }
+
     func application(
         _ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
@@ -66,14 +74,14 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 @main
 struct Overlo4dApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var reps = RepModel()
+    @State private var reps: RepModel
     @State private var gym: GymStore
     @State private var rest: RestTimer
     @State private var ui = AppUI()
     @State private var health = HealthManager()
     @State private var clock = IntervalClock()
-    @State private var food = FoodStore()
-    @State private var sleep = SleepStore()
+    @State private var food: FoodStore
+    @State private var sleep: SleepStore
     @State private var bodyStore = BodyStore()
     @State private var programs = ProgramStore()
     @State private var backup = BackupStore()
@@ -88,10 +96,44 @@ struct Overlo4dApp: App {
         RetiredData.remove()
         let gym = GymStore()
         let rest = RestTimer()
+        let food = FoodStore()
+        let sleep = SleepStore()
+        let reps = RepModel()
         _gym = State(initialValue: gym)
         _rest = State(initialValue: rest)
+        _food = State(initialValue: food)
+        _sleep = State(initialValue: sleep)
+        _reps = State(initialValue: reps)
         // Here rather than in a view: a Lock Screen button can launch the app without showing one.
         connectLockScreenControls(gym: gym, rest: rest)
+        connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
+    }
+
+    private func connectIntents(_ actions: QuickActions) {
+        #if APP_STORE
+        QuickIntentHandler.run = { link in
+            guard let url = URL(string: link), let parsed = AppLink.parse(url) else { return "" }
+            guard let result = actions.perform(parsed) else {
+                // It opens a screen: leave it for the interface to pick up.
+                LinkInbox.shared.link = parsed
+                return ""
+            }
+            ReminderScheduler.shared.refresh()
+            switch result {
+            case .done(let message), .failed(let message): return message
+            }
+        }
+        #endif
+    }
+
+    private func connectReminders(gym: GymStore, food: FoodStore, sleep: SleepStore, rest: RestTimer, reps: RepModel) {
+        ReminderScheduler.shared.connect(gym: gym, food: food, sleep: sleep)
+        let actions = QuickActions(gym: gym, food: food, rest: rest, reps: reps)
+        connectIntents(actions)
+        NotificationDelegate.shared.logWater = {
+            _ = actions.perform(.water(glasses: 1))
+            ReminderScheduler.shared.refresh()
+        }
     }
 
     private func connectLockScreenControls(gym: GymStore, rest: RestTimer) {
@@ -123,10 +165,8 @@ struct Overlo4dApp: App {
                         .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
                 .preferredColorScheme(AppearanceMode(rawValue: appearance)?.colorScheme)
                 .onAppear {
-                    rest.requestPermission()
                     food.health = health
                     bodyStore.health = health
-                    food.scheduleMealReminders()
                 }
                 .onChange(of: ui.dataVersion) { reloadData() }
                 .onChange(of: accent) { WidgetCenter.shared.reloadAllTimelines() }
@@ -140,13 +180,14 @@ struct Overlo4dApp: App {
         .onChange(of: scenePhase) { _, phase in
             // Anything typed in the last moment is written before the app can be suspended.
             if phase != .active { gym.flush() }
-            if phase != .inactive { TrainingReminders.reschedule(gym: gym) }
+            if phase != .inactive { ReminderScheduler.shared.refresh() }
             if phase == .background {
                 backup.backUpIfChanged()
                 #if !APP_STORE
                 PeptideReminders.refreshFromDisk()
                 #endif
                 // Leave the widgets showing exactly what the app last showed.
+                DaySnapshotWriter.write(gym: gym, sleep: sleep)
                 WidgetCenter.shared.reloadAllTimelines()
             }
             // Pick up the new day (and any widget-side changes) when returning to the app.
@@ -157,6 +198,8 @@ struct Overlo4dApp: App {
                 await HealthSync.refresh(gym: gym, health: health)
                 sleep.updateContext(gym: gym, food: food)
                 await sleep.refresh(health: health)
+                DaySnapshotWriter.write(gym: gym, sleep: sleep)
+                WidgetCenter.shared.reloadAllTimelines()
             }
         }
     }
@@ -173,10 +216,10 @@ struct Overlo4dApp: App {
         reps.reload()
         food.health = health
         bodyStore.health = health
-        food.scheduleMealReminders()
         food.scheduleFastNotification()
-        sleep.scheduleReminders()
-        TrainingReminders.reschedule(gym: gym)
+        connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
+        ReminderScheduler.shared.refresh()
+        DaySnapshotWriter.write(gym: gym, sleep: sleep)
         WidgetCenter.shared.reloadAllTimelines()
         Task {
             await HealthSync.refresh(gym: gym, health: health)
@@ -351,36 +394,19 @@ struct RootView: View {
 
     @discardableResult
     private func open(_ link: AppLink) -> LinkOutcome {
+        if let result = QuickActions(gym: gym, food: food, rest: rest, reps: reps).perform(link) {
+            switch result {
+            case .done(let message): return .done(message)
+            case .failed(let message): return .failed(message)
+            }
+        }
         switch link {
         case .reps:
             tab = .home
             ui.showingReps = true
-        case .addReps(let count, let name):
-            let names = reps.exercises.map(\.name)
-            let index = name.map { AppLink.match(plan: $0, in: names) } ?? (names.isEmpty ? nil : 0)
-            guard let index else {
-                return .failed(name.map { "No rep counter exercise called \($0)" } ?? "Add an exercise to the rep counter first")
-            }
-            let exercise = reps.exercises[index]
-            reps.add(count, to: exercise)
-            return .done("+\(count) \(exercise.name) · \(reps.repsToday(for: exercise)) today")
-        case .water(let glasses):
-            let day = food.today
-            let total = min(food.water(day) + glasses, 30)
-            food.setWater(total, on: day)
-            return .done("Water: \(total) of \(food.waterGoal) glasses")
-        case .weight(let kg):
-            food.logWeight(kg, on: food.today)
-            return .done("Weight logged: \(kg.formatted(.number.precision(.fractionLength(0...1)))) kg")
-        case .rest(let seconds):
-            // With the default rest set to Off, asking for a rest still starts one.
-            let length = seconds ?? (gym.defaultRestSeconds > 0 ? gym.defaultRestSeconds : 90)
-            rest.start(seconds: length)
-            // The Lock Screen and Dynamic Island follow, even if the workout screen isn't open.
-            if let workout = gym.activeWorkout {
-                gym.updateActive(workout, rest: rest.interval)
-            }
-            return .done("Rest: \(Duration.seconds(length).formatted(.time(pattern: .minuteSecond)))")
+        case .addReps, .water, .weight, .rest:
+            // Handled by QuickActions above.
+            break
         case .food:
             tab = .home
             ui.showingFood = true
@@ -390,6 +416,12 @@ struct RootView: View {
             if gym.activeWorkout != nil { gym.isPresentingWorkout = true } else { tab = .home }
         case .history:
             tab = .history
+        case .sleep:
+            tab = .home
+            ui.showingSleep = true
+        case .recovery:
+            tab = .home
+            ui.showingRecovery = true
         case .start(let plan):
             if gym.activeWorkout != nil {
                 gym.isPresentingWorkout = true

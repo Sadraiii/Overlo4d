@@ -25,6 +25,8 @@ public enum AppLink: Equatable, Sendable {
     case timer
     case report
     case history
+    case sleep
+    case recovery
 
     public static let scheme = "overlo4d"
     /// The scheme from when the app was called Tally. Still opens the app, so old shortcuts keep working.
@@ -79,6 +81,8 @@ public enum AppLink: Equatable, Sendable {
         case "timer": return .timer
         case "report": return .report
         case "history": return .history
+        case "sleep": return .sleep
+        case "recovery": return .recovery
         default: return nil
         }
     }
@@ -131,6 +135,8 @@ public enum AppLink: Equatable, Sendable {
         case .timer: return URL(string: "overlo4d://timer")
         case .report: return URL(string: "overlo4d://report")
         case .history: return URL(string: "overlo4d://history")
+        case .sleep: return URL(string: "overlo4d://sleep")
+        case .recovery: return URL(string: "overlo4d://recovery")
         }
     }
 

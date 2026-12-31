@@ -59,7 +59,7 @@ final class BackupStore {
     private static let settingsKeys = [
         "defaultRestSeconds", "rest.autoStart", "rest.sound", "liveActivity.enabled", "recap.dismissedWeek", "changelog.seenVersion",
         "training.weeklyGoal", "workout.keepAwake", "progression.enabled", "progression.step", "home.layout",
-        "reminders.enabled", "reminders.days", "reminders.minutes", "reminders.nudgeDays", "reminders.weeklyReport", "deload.start", "deload.end",
+        "reminders.enabled", "reminders.days", "reminders.minutes", "reminders.nudgeDays", "reminders.weeklyReport", "reminders.preferences", "deload.start", "deload.end",
         "sleep.goalHours", "sleep.wakeMinutes", "sleep.reminders", "sleep.windDownMinutes", "sleep.morningCheckIn", "sleep.caffeineCutoff",
         "clock.mode", "clock.work", "clock.rest", "clock.rounds", "clock.countdown", "clock.minutes",
         "exerciseDemo.body", "deload.snoozedUntil",

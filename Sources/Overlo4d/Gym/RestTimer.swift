@@ -109,6 +109,8 @@ final class RestTimer {
         pausedRemaining = nil
         endDate = .now.addingTimeInterval(total)
         persist()
+        // Asked here, the first time it is needed; a no-op once answered.
+        requestPermission()
         scheduleNotification()
         scheduleFinish()
     }

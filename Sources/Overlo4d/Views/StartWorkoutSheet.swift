@@ -274,7 +274,7 @@ struct SettingsSheet: View {
 
                     RestSettingsSection()
 
-                    ReminderSettingsSection()
+                    NotificationSettingsLink()
 
                     HealthSettingsSection()
 

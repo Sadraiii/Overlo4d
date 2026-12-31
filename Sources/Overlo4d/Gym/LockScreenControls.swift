@@ -24,6 +24,7 @@ extension GymStore {
             rest.stop()
         }
         updateActive(workout, rest: rest.interval, restPaused: rest.pausedRemaining)
+        ReminderScheduler.shared.refresh()
         // The app may be suspended again as soon as this returns.
         await LiveActivityManager.shared.waitForUpdate()
     }

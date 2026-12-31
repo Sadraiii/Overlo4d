@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import Overlo4dCore
-import UserNotifications
 
 /// How a night felt and what happened that evening, for any night (Health or hand-logged).
 struct SleepCheckIn: Codable, Equatable {
@@ -71,33 +70,29 @@ final class SleepStore {
     private(set) var sessions: [SleepTraining.Session] = []
 
     var goalHours: Double = UserDefaults.standard.object(forKey: "sleep.goalHours") as? Double ?? 8 {
-        didSet { UserDefaults.standard.set(goalHours, forKey: "sleep.goalHours"); scheduleReminders() }
+        didSet { UserDefaults.standard.set(goalHours, forKey: "sleep.goalHours"); remindersChanged() }
     }
     /// Alarm time in minutes after midnight.
     var wakeMinutes: Int = UserDefaults.standard.object(forKey: "sleep.wakeMinutes") as? Int ?? 7 * 60 {
-        didSet { UserDefaults.standard.set(wakeMinutes, forKey: "sleep.wakeMinutes"); scheduleReminders() }
+        didSet { UserDefaults.standard.set(wakeMinutes, forKey: "sleep.wakeMinutes"); remindersChanged() }
     }
     var remindersOn: Bool = UserDefaults.standard.bool(forKey: "sleep.reminders") {
-        didSet { UserDefaults.standard.set(remindersOn, forKey: "sleep.reminders"); scheduleReminders() }
+        didSet { UserDefaults.standard.set(remindersOn, forKey: "sleep.reminders"); remindersChanged() }
     }
     /// How long before bedtime the wind-down reminder comes.
     var windDownMinutes: Int = UserDefaults.standard.object(forKey: "sleep.windDownMinutes") as? Int ?? 45 {
-        didSet { UserDefaults.standard.set(windDownMinutes, forKey: "sleep.windDownMinutes"); scheduleReminders() }
+        didSet { UserDefaults.standard.set(windDownMinutes, forKey: "sleep.windDownMinutes"); remindersChanged() }
     }
     /// "How did you sleep?" half an hour after the alarm.
     var morningCheckInOn: Bool = UserDefaults.standard.bool(forKey: "sleep.morningCheckIn") {
-        didSet { UserDefaults.standard.set(morningCheckInOn, forKey: "sleep.morningCheckIn"); scheduleReminders() }
+        didSet { UserDefaults.standard.set(morningCheckInOn, forKey: "sleep.morningCheckIn"); remindersChanged() }
     }
     /// "Last call for caffeine" 8 hours before bedtime.
     var caffeineReminderOn: Bool = UserDefaults.standard.bool(forKey: "sleep.caffeineCutoff") {
-        didSet { UserDefaults.standard.set(caffeineReminderOn, forKey: "sleep.caffeineCutoff"); scheduleReminders() }
+        didSet { UserDefaults.standard.set(caffeineReminderOn, forKey: "sleep.caffeineCutoff"); remindersChanged() }
     }
 
     private static let fileURL = URL.documentsDirectory.appending(path: "sleep.json")
-    private static let windDownID = "sleep.windDown"
-    private static let bedtimeID = "sleep.bedtime"
-    private static let morningID = "sleep.morning"
-    private static let caffeineID = "sleep.caffeine"
 
     init() {
         var file = File()
@@ -275,58 +270,9 @@ final class SleepStore {
 
     // MARK: Reminders
 
-    /// Two daily notifications: start winding down, then go to bed.
-    func scheduleReminders() {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.windDownID, Self.bedtimeID, Self.morningID, Self.caffeineID])
-        guard remindersOn || morningCheckInOn || caffeineReminderOn else { return }
-        Task {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-        }
-        if morningCheckInOn {
-            let content = UNMutableNotificationContent()
-            content.title = "How did you sleep?"
-            content.body = "Rate last night and tag what happened. It shows what helps you sleep."
-            add(Self.morningID, content, at: wakeMinutes + 30)
-        }
-        if caffeineReminderOn {
-            let content = UNMutableNotificationContent()
-            content.title = "Last call for caffeine"
-            content.body = "Coffee after now can still keep you up at your \(Self.clock(bedtimeMinutes)) bedtime."
-            add(Self.caffeineID, content, at: bedtimeMinutes - 8 * 60)
-        }
-        guard remindersOn else { return }
-        let bedtime = SleepClock.timeOfDay(minutes: Double(bedtimeMinutes))
-        let windDown = SleepClock.timeOfDay(minutes: Double(windDownStartMinutes))
-
-        let windDownContent = UNMutableNotificationContent()
-        windDownContent.title = "Time to wind down"
-        windDownContent.body = "Bed at \(Self.clock(bedtimeMinutes)). Lights down, phone away."
-        center.add(UNNotificationRequest(
-            identifier: Self.windDownID,
-            content: windDownContent,
-            trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: windDown.hour, minute: windDown.minute), repeats: true)
-        ))
-
-        let bedtimeContent = UNMutableNotificationContent()
-        bedtimeContent.title = "Bedtime"
-        bedtimeContent.body = "In bed now for \(Fmt.sleep(goal)) before your \(Self.clock(wakeMinutes)) alarm."
-        bedtimeContent.sound = .default
-        center.add(UNNotificationRequest(
-            identifier: Self.bedtimeID,
-            content: bedtimeContent,
-            trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: bedtime.hour, minute: bedtime.minute), repeats: true)
-        ))
-    }
-
-    /// A daily notification at `minutes` after midnight (any value; wraps round the day).
-    private func add(_ id: String, _ content: UNMutableNotificationContent, at minutes: Int) {
-        let time = SleepClock.timeOfDay(minutes: Double(minutes))
-        UNUserNotificationCenter.current().add(UNNotificationRequest(
-            identifier: id,
-            content: content,
-            trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: time.hour, minute: time.minute), repeats: true)
-        ))
+    private func remindersChanged() {
+        if remindersOn || morningCheckInOn || caffeineReminderOn { ReminderSettings.requestPermission() }
+        ReminderScheduler.shared.refresh()
     }
 
     // MARK: Helpers
