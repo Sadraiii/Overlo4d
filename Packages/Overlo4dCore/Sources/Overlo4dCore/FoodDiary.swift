@@ -7,6 +7,8 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     public var customFoods: [Food] = []
     /// Recently logged foods, newest first.
     public var recents: [Food] = []
+    /// Foods found by barcode, newest first, so scanning them again works offline.
+    public var scanned: [Food] = []
     /// Glasses of water per day.
     public var water: [DayKey: Int] = [:]
     /// Active energy from Apple Health per day, kept so past days show what was burned.
@@ -30,6 +32,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     public var fasting = FastingLog()
 
     public static let maxRecents = 40
+    public static let maxScanned = 500
 
     static var isDanishPhone: Bool { Locale.current.region?.identifier == "DK" }
 
@@ -37,7 +40,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
 
     // Missing keys decode to defaults so the file can grow without breaking old saves.
     private enum CodingKeys: String, CodingKey {
-        case entries, customFoods, recents, water, exercise, profile, customKcal, waterGoal, countsExercise
+        case entries, customFoods, recents, scanned, water, exercise, profile, customKcal, waterGoal, countsExercise
         case savedMeals, weights, savesToHealth, remindsMeals, danishProducts, fasting
     }
 
@@ -46,6 +49,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         entries = try container.decodeIfPresent([FoodEntry].self, forKey: .entries) ?? []
         customFoods = try container.decodeIfPresent([Food].self, forKey: .customFoods) ?? []
         recents = try container.decodeIfPresent([Food].self, forKey: .recents) ?? []
+        scanned = try container.decodeIfPresent([Food].self, forKey: .scanned) ?? []
         water = try container.decodeIfPresent([String: Int].self, forKey: .water)?.mapKeys() ?? [:]
         exercise = try container.decodeIfPresent([String: Double].self, forKey: .exercise)?.mapKeys() ?? [:]
         profile = try container.decodeIfPresent(NutritionProfile.self, forKey: .profile)
@@ -65,6 +69,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         try container.encode(entries, forKey: .entries)
         try container.encode(customFoods, forKey: .customFoods)
         try container.encode(recents, forKey: .recents)
+        try container.encode(scanned, forKey: .scanned)
         // String keys so the JSON is an object, not an array of pairs.
         try container.encode(Dictionary(uniqueKeysWithValues: water.map { ($0.key.rawValue, $0.value) }), forKey: .water)
         try container.encode(Dictionary(uniqueKeysWithValues: exercise.map { ($0.key.rawValue, $0.value) }), forKey: .exercise)
@@ -192,6 +197,14 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         if recents.count > Self.maxRecents { recents.removeLast(recents.count - Self.maxRecents) }
     }
 
+    /// Keeps a food looked up by barcode for offline rescans.
+    public mutating func rememberScanned(_ food: Food) {
+        guard let barcode = food.barcode else { return }
+        scanned.removeAll { $0.barcode == barcode }
+        scanned.insert(food, at: 0)
+        if scanned.count > Self.maxScanned { scanned.removeLast(scanned.count - Self.maxScanned) }
+    }
+
     public mutating func save(custom food: Food) {
         if let index = customFoods.firstIndex(where: { $0.id == food.id }) {
             customFoods[index] = food
@@ -206,9 +219,10 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         recents.removeAll { $0.id == id }
     }
 
-    /// A food you already have with this barcode (custom or recent), so scanning works offline the second time.
+    /// A food you already have with this barcode (your own, a recent one or an earlier scan), so scanning
+    /// works offline the second time.
     public func food(barcode: String) -> Food? {
-        (customFoods + recents).first { $0.barcode == barcode }
+        (customFoods + recents + scanned).first { $0.barcode == barcode }
     }
 }
 
