@@ -14,12 +14,19 @@ final class PhoneWatchBridge: NSObject {
     private weak var gym: GymStore?
     private weak var health: HealthManager?
     private weak var sleep: SleepStore?
+    /// Workouts that arrived while the workout log couldn't be read, added once it has been.
+    private var waiting: [WatchSession] = []
 
     /// Call at launch and again when the stores are reloaded.
     func connect(gym: GymStore, health: HealthManager, sleep: SleepStore) {
         self.gym = gym
         self.health = health
         self.sleep = sleep
+        if !gym.isUnreadable {
+            let arrived = waiting
+            waiting = []
+            arrived.forEach(add)
+        }
         guard WCSession.isSupported(), WCSession.default.delegate == nil else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -28,19 +35,21 @@ final class PhoneWatchBridge: NSObject {
     /// Replaces the Watch's plans with the current ones.
     func send() {
         let session = WCSession.default
-        guard let gym, WCSession.isSupported(), session.activationState == .activated, session.isWatchAppInstalled
+        guard let gym, !gym.isUnreadable, WCSession.isSupported(), session.activationState == .activated, session.isWatchAppInstalled
         else { return }
         let plans = gym.plans.map { plan in
             WatchPlan(id: plan.id, name: plan.name, exercises: plan.exercises.compactMap { row in
                 guard let exercise = gym.exercise(row.exerciseID) else { return nil }
                 // The plan's own values, or what was lifted last time where it has none.
                 let previous = gym.previousSets(for: row.exerciseID)
-                let sets = row.sets.enumerated().map { index, set in
+                let sets = gym.deloaded(row.sets).enumerated().map { index, set in
                     let last = index < previous.count ? previous[index] : previous.last
                     return WatchSet(type: set.type.rawValue, weight: set.weight ?? last?.weight,
-                                    reps: set.reps ?? last?.reps, seconds: set.seconds ?? last?.seconds)
+                                    reps: set.reps ?? last?.reps, seconds: set.seconds ?? last?.seconds,
+                                    assistance: set.assistance ?? last?.assistance, meters: set.meters ?? last?.meters)
                 }
-                return WatchExercise(exerciseID: row.exerciseID, name: exercise.name, restSeconds: row.restSeconds, sets: sets)
+                return WatchExercise(exerciseID: row.exerciseID, name: exercise.name, restSeconds: row.restSeconds,
+                                     sets: sets, kind: exercise.kind)
             })
         }
         let state = WatchState(plans: plans, upNextID: gym.upNext()?.plan.id, unit: SharedUnit.label)
@@ -49,7 +58,12 @@ final class PhoneWatchBridge: NSObject {
     }
 
     private func add(_ done: WatchSession) {
-        guard let gym, !gym.workouts.contains(where: { $0.id == done.id }) else { return }
+        guard let gym else { return }
+        guard !gym.isUnreadable else {
+            waiting.append(done)
+            return
+        }
+        guard !gym.workouts.contains(where: { $0.id == done.id }) else { return }
         let exercises = done.exercises.compactMap { row -> WorkoutExercise? in
             let sets = row.sets.filter(\.isDone).map { set in
                 var result = WorkoutSet()
@@ -57,6 +71,8 @@ final class PhoneWatchBridge: NSObject {
                 result.weight = set.weight
                 result.reps = set.reps
                 result.seconds = set.seconds
+                result.assistance = set.assistance
+                result.meters = set.meters
                 result.isDone = true
                 return result
             }

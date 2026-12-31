@@ -1,4 +1,5 @@
 import AppIntents
+import Overlo4dKit
 
 /// Actions for Siri, Shortcuts, widget buttons and Control Center. Store build only, like the Lock
 /// Screen buttons. Each one is an overlo4d:// link handed to the app, which already knows what to do
@@ -26,12 +27,18 @@ struct LogWaterIntent: LiveActivityIntent {
 struct LogWeightIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Log body weight"
 
-    @Parameter(title: "Weight in kg", inclusiveRange: (20, 400)) var kilograms: Double
+    /// In the unit chosen in Settings, so Siri's question names it.
+    @Parameter(title: "Weight") var weight: Double?
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let message = await QuickIntentHandler.perform("overlo4d://weight?kg=\(kilograms)")
-        return .result(dialog: "\(message)")
+        let unit = SharedUnit.label
+        guard let weight else {
+            throw $weight.needsValueError("What's your weight in \(unit == "lb" ? "pounds" : "kilograms")?")
+        }
+        // The link takes either unit and refuses a weight that can't be right.
+        let message = await QuickIntentHandler.perform("overlo4d://weight?\(unit)=\(weight)")
+        return .result(dialog: "\(message.isEmpty ? "That weight doesn't look right." : message)")
     }
 }
 

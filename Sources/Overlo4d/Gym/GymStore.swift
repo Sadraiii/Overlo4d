@@ -55,18 +55,17 @@ final class GymStore {
     }
 
     private let fileURL = URL.documentsDirectory.appending(path: "gym.json")
+    /// The file couldn't be read at launch, so nothing is saved until the store is loaded again.
+    @ObservationIgnored private(set) var isUnreadable = false
     /// A write waiting for typing to settle (see `saveSoon`).
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     init() {
         var data = GymData()
-        if let raw = try? Data(contentsOf: fileURL) {
-            if let decoded = try? JSONDecoder().decode(GymData.self, from: raw) {
-                data = decoded
-            } else {
-                // Keep what couldn't be read instead of overwriting it with an empty store.
-                StoreFile.setAside(fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
-            }
+        switch StoreFile.load(GymData.self, from: fileURL) {
+        case .value(let saved): data = saved
+        case .empty: break
+        case .unreadable: isUnreadable = true
         }
         // One copy from before 0.6 rewrites the file, in case the update has to be undone.
         StoreFile.backUpOnce(fileURL, to: URL.documentsDirectory.appending(path: "gym-before-0.6.json"))
@@ -86,10 +85,10 @@ final class GymStore {
         let migrated = migrateAssistedSets()
         if exercises != data.exercises || migrated { save() }
         recomputeRecords()
-        writeSnapshot()
+        if !isUnreadable { writeSnapshot() }
         if let activeWorkout {
             LiveActivityManager.shared.resume(for: activeWorkout, exercises: exercise(_:))
-        } else {
+        } else if !isUnreadable {
             LiveActivityManager.shared.endLeftovers()
         }
     }
@@ -97,6 +96,7 @@ final class GymStore {
     func save() {
         pendingSave?.cancel()
         pendingSave = nil
+        guard !isUnreadable else { return }
         let data = GymData(exercises: exercises, workouts: workouts, plans: plans, activeWorkout: activeWorkout, exerciseNotes: exerciseNotes.isEmpty ? nil : Dictionary(uniqueKeysWithValues: exerciseNotes.map { ($0.key.uuidString, $0.value) }), cardio: cardio.isEmpty ? nil : cardio, liftGoals: liftGoals.isEmpty ? nil : liftGoals)
         DataWriter.write(data, to: fileURL)
     }
@@ -728,7 +728,9 @@ final class GymStore {
         for workout in workouts where workout.startedAt >= interval.start && workout.startedAt < interval.end {
             counts.merge(muscleSets(in: workout), uniquingKeysWith: +)
         }
-        return MuscleVolume.perWeek(counts, over: interval.duration)
+        // A month still running is averaged over the part that has passed.
+        let elapsed = min(interval.end, .now).timeIntervalSince(interval.start)
+        return MuscleVolume.perWeek(counts, over: elapsed)
     }
 
     /// Days in `interval` on which each muscle was a main mover.

@@ -1,7 +1,29 @@
 import Foundation
 
-/// Safety copies of the app's data file.
+/// Reading the app's data files, and safety copies of them.
 public enum StoreFile {
+    public enum Loaded<Value> {
+        case value(Value)
+        /// No file yet, or one that isn't valid and has been set aside.
+        case empty
+        /// The file is there but can't be read right now, as when the phone is locked. It must not be
+        /// overwritten; read it again later.
+        case unreadable
+    }
+
+    public static func load<Value: Decodable>(_ type: Value.Type, from file: URL) -> Loaded<Value> {
+        let raw: Data
+        do {
+            raw = try Data(contentsOf: file)
+        } catch {
+            return FileManager.default.fileExists(atPath: file.path) ? .unreadable : .empty
+        }
+        if let value = try? JSONDecoder().decode(type, from: raw) { return .value(value) }
+        // Kept for recovery instead of being overwritten by the next save.
+        setAside(file, stamp: String(Int(Date.now.timeIntervalSince1970)))
+        return .empty
+    }
+
     /// Copies `file` to `backup` unless the backup already exists. Returns whether a copy was made.
     @discardableResult
     public static func backUpOnce(_ file: URL, to backup: URL) -> Bool {

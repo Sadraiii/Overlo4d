@@ -10,16 +10,49 @@ public struct WatchSet: Codable, Sendable, Equatable, Identifiable {
     public var reps: Int?
     public var seconds: Int?
     public var isDone: Bool
+    public var assistance: Double?
+    public var meters: Double?
 
     public init(id: UUID = UUID(), type: String = "normal", weight: Double? = nil, reps: Int? = nil,
-                seconds: Int? = nil, isDone: Bool = false) {
+                seconds: Int? = nil, isDone: Bool = false, assistance: Double? = nil, meters: Double? = nil) {
         self.id = id
         self.type = type
         self.weight = weight
         self.reps = reps
         self.seconds = seconds
         self.isDone = isDone
+        self.assistance = assistance
+        self.meters = meters
     }
+
+    /// Weights in kg, distance in meters.
+    public func value(of field: WatchField) -> Double? {
+        switch field {
+        case .weight: weight
+        case .assistance: assistance
+        case .reps: reps.map(Double.init)
+        case .seconds: seconds.map(Double.init)
+        case .meters: meters
+        }
+    }
+
+    public mutating func set(_ field: WatchField, to value: Double) {
+        let value = max(0, value)
+        switch field {
+        case .weight: weight = value
+        case .assistance: assistance = value
+        case .reps: reps = Int(value.rounded())
+        case .seconds: seconds = Int(value.rounded())
+        case .meters: meters = value
+        }
+    }
+}
+
+/// A number logged with a set.
+public enum WatchField: String, Sendable, CaseIterable, Identifiable {
+    case weight, assistance, reps, seconds, meters
+
+    public var id: String { rawValue }
 }
 
 public struct WatchExercise: Codable, Sendable, Equatable, Identifiable {
@@ -28,13 +61,29 @@ public struct WatchExercise: Codable, Sendable, Equatable, Identifiable {
     public var name: String
     public var restSeconds: Int
     public var sets: [WatchSet]
+    /// Says which numbers a set takes. Nil in workouts saved before the Watch knew it.
+    public var kind: ExerciseKind?
 
-    public init(id: UUID = UUID(), exerciseID: UUID, name: String, restSeconds: Int, sets: [WatchSet]) {
+    public init(id: UUID = UUID(), exerciseID: UUID, name: String, restSeconds: Int, sets: [WatchSet],
+                kind: ExerciseKind? = nil) {
         self.id = id
         self.exerciseID = exerciseID
         self.name = name
         self.restSeconds = restSeconds
         self.sets = sets
+        self.kind = kind
+    }
+
+    /// The numbers to show for `set`, whether or not it has them yet.
+    public func fields(for set: WatchSet) -> [WatchField] {
+        switch kind {
+        case .weightReps, .weightedBodyweight: [.weight, .reps]
+        case .assistedBodyweight: [.assistance, .reps]
+        case .repsOnly: [.reps]
+        case .duration: [.seconds]
+        case .distanceDuration: [.meters, .seconds]
+        case nil: WatchField.allCases.filter { set.value(of: $0) != nil }
+        }
     }
 }
 
@@ -126,15 +175,14 @@ public struct WatchSession: Codable, Sendable, Equatable, Identifiable {
         }
     }
 
-    /// Changes the next set's weight or reps, and the sets after it that had the same value.
-    public mutating func adjustNext(weight: Double? = nil, reps: Int? = nil) {
+    /// Changes one of the next set's numbers, and the same one on later sets that had the same value.
+    public mutating func adjustNext(_ field: WatchField, to value: Double) {
         guard let next else { return }
-        let current = exercises[next.exercise].sets[next.set]
+        let current = exercises[next.exercise].sets[next.set].value(of: field)
         for index in exercises[next.exercise].sets.indices where index >= next.set {
-            var set = exercises[next.exercise].sets[index]
-            if let weight, set.weight == current.weight { set.weight = max(0, weight) }
-            if let reps, set.reps == current.reps { set.reps = max(0, reps) }
-            exercises[next.exercise].sets[index] = set
+            if exercises[next.exercise].sets[index].value(of: field) == current {
+                exercises[next.exercise].sets[index].set(field, to: value)
+            }
         }
     }
 }

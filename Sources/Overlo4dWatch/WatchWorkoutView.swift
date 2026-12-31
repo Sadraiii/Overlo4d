@@ -19,14 +19,10 @@ struct WatchWorkoutView: View {
 private struct SetView: View {
     @Environment(WatchModel.self) private var model
     let session: WatchSession
-    @State private var editing: Edit?
-
-    private enum Edit: String, Identifiable {
-        case weight, reps
-        var id: String { rawValue }
-    }
+    @State private var editing: WatchField?
 
     private static let poundsPerKilo = 2.2046226218
+    private static let metersPerKilometer = 1000.0
     private var usesPounds: Bool { model.state.unit == "lb" }
 
     var body: some View {
@@ -45,7 +41,7 @@ private struct SetView: View {
                 let set = exercise.sets[next.set]
                 Text(exercise.name).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
                 Text("Set \(next.set + 1) of \(exercise.sets.count)").font(.caption2).foregroundStyle(.secondary)
-                values(of: set)
+                values(of: set, in: exercise)
                 if let end = model.restEnds {
                     rest(until: end)
                 } else {
@@ -61,40 +57,62 @@ private struct SetView: View {
                 Spacer()
             }
         }
-        .sheet(item: $editing) { edit in
+        .sheet(item: $editing) { field in
             if let next = session.next {
                 let set = session.exercises[next.exercise].sets[next.set]
-                switch edit {
-                case .weight:
-                    ValueEditor(title: usesPounds ? "lb" : "kg", value: shown(set.weight ?? 0), step: usesPounds ? 5 : 2.5) {
-                        model.adjust(weight: usesPounds ? $0 / Self.poundsPerKilo : $0)
-                    }
-                case .reps:
-                    ValueEditor(title: "reps", value: Double(set.reps ?? 0), step: 1) { model.adjust(reps: Int($0)) }
+                ValueEditor(title: unit(of: field), value: shown(set.value(of: field) ?? 0, field), step: step(of: field)) {
+                    model.adjust(field, to: stored($0, field))
                 }
             }
         }
     }
 
-    private func shown(_ kilograms: Double) -> Double {
-        let value = usesPounds ? kilograms * Self.poundsPerKilo : kilograms
-        return (value * 10).rounded() / 10
+    private func unit(of field: WatchField) -> String {
+        switch field {
+        case .weight: usesPounds ? "lb" : "kg"
+        case .assistance: usesPounds ? "lb assist" : "kg assist"
+        case .reps: "reps"
+        case .seconds: "s"
+        case .meters: "km"
+        }
     }
 
-    @ViewBuilder
-    private func values(of set: WatchSet) -> some View {
+    private func step(of field: WatchField) -> Double {
+        switch field {
+        case .weight, .assistance: usesPounds ? 5 : 2.5
+        case .reps: 1
+        case .seconds: 5
+        case .meters: 0.1
+        }
+    }
+
+    /// How many shown units make one stored unit (kg, meters, reps, seconds).
+    private func scale(of field: WatchField) -> Double {
+        switch field {
+        case .weight, .assistance: usesPounds ? Self.poundsPerKilo : 1
+        case .meters: 1 / Self.metersPerKilometer
+        case .reps, .seconds: 1
+        }
+    }
+
+    private func shown(_ value: Double, _ field: WatchField) -> Double {
+        (value * scale(of: field) * 100).rounded() / 100
+    }
+
+    private func stored(_ value: Double, _ field: WatchField) -> Double {
+        value / scale(of: field)
+    }
+
+    private func values(of set: WatchSet, in exercise: WatchExercise) -> some View {
         HStack {
-            if let weight = set.weight {
-                Button("\(shown(weight).formatted()) \(usesPounds ? "lb" : "kg")") { editing = .weight }
-            }
-            if let reps = set.reps {
-                Button("\(reps) reps") { editing = .reps }
-            }
-            if let seconds = set.seconds {
-                Text("\(seconds) s")
+            ForEach(exercise.fields(for: set)) { field in
+                let number = set.value(of: field).map { shown($0, field).formatted() } ?? "–"
+                Button("\(number) \(unit(of: field))") { editing = field }
             }
         }
         .font(.title3.bold())
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
 
     private func rest(until end: Date) -> some View {

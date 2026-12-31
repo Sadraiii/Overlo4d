@@ -53,8 +53,8 @@ final class WatchModel: NSObject {
         startRest(seconds: 0)
     }
 
-    func adjust(weight: Double? = nil, reps: Int? = nil) {
-        session?.adjustNext(weight: weight, reps: reps)
+    func adjust(_ field: WatchField, to value: Double) {
+        session?.adjustNext(field, to: value)
         saveSession()
     }
 
