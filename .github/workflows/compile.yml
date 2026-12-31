@@ -52,3 +52,10 @@ jobs:
             grep -n -B3 -A12 -E "error:|Stack dump|unable to type-check|Command SwiftCompile failed" store.log | head -300
             exit 1
           fi
+
+      # A missing embed would still compile, and only show up as a Watch with no app on it.
+      - name: Check the Watch app is inside the iPhone app
+        run: |
+          find ~/Library/Developer/Xcode/DerivedData -path '*Release-iphoneos/Overlo4d.app/*' -name '*.app*' -o \
+            -path '*Release-iphoneos/Overlo4d.app/*' -name '*.appex' | tee embedded.log
+          grep -q 'Watch/Overlo4dWatch.app/PlugIns/Overlo4dWatchWidget.appex' embedded.log
