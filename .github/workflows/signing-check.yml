@@ -11,6 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Sign a file with a stand-in certificate through the real scripts
         run: |
+          # rerun
           export SIGNING_DIR="$RUNNER_TEMP/signing"
           openssl version
           bash scripts/signing/dev-certificate.sh request > /dev/null 2>&1
