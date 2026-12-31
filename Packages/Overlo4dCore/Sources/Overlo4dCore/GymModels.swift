@@ -258,10 +258,12 @@ public struct GymData: Codable, Sendable {
     public var exerciseNotes: [String: String]?
     /// Cardio logged by hand (runs, rides…), apart from lifting workouts.
     public var cardio: [CardioSession]?
+    /// Weights to work up to, one per exercise.
+    public var liftGoals: [LiftGoal]?
 
     public init(
         exercises: [ExerciseDef] = [], workouts: [Workout] = [], plans: [Plan] = [], activeWorkout: Workout? = nil,
-        exerciseNotes: [String: String]? = nil, cardio: [CardioSession]? = nil
+        exerciseNotes: [String: String]? = nil, cardio: [CardioSession]? = nil, liftGoals: [LiftGoal]? = nil
     ) {
         self.exercises = exercises
         self.workouts = workouts
@@ -269,11 +271,12 @@ public struct GymData: Codable, Sendable {
         self.activeWorkout = activeWorkout
         self.exerciseNotes = exerciseNotes
         self.cardio = cardio
+        self.liftGoals = liftGoals
     }
 
     // Plans were called routines in earlier versions; keep the stored key.
     enum CodingKeys: String, CodingKey {
-        case exercises, workouts, activeWorkout, exerciseNotes, cardio
+        case exercises, workouts, activeWorkout, exerciseNotes, cardio, liftGoals
         case plans = "routines"
     }
 }

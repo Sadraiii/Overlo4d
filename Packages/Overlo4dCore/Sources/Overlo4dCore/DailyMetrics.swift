@@ -16,6 +16,20 @@ public struct DailyMetrics: Equatable, Sendable, Identifiable {
     public var waterGlasses: Int?
     public var sleep: TimeInterval?
     public var weightKg: Double?
+    /// From Apple Health.
+    public var steps: Double?
+    public var activeEnergy: Double?
+
+    /// One day's activity as Apple Health has it.
+    public struct Activity: Equatable, Sendable {
+        public var steps: Double?
+        public var activeEnergy: Double?
+
+        public init(steps: Double? = nil, activeEnergy: Double? = nil) {
+            self.steps = steps
+            self.activeEnergy = activeEnergy
+        }
+    }
 
     public init(day: DayKey) {
         self.day = day
@@ -28,16 +42,18 @@ public struct DailyMetrics: Equatable, Sendable, Identifiable {
         public var diary: FoodDiary
         public var nights: [SleepNight]
         public var weights: [WeightPoint]
+        public var activity: [DayKey: Activity]
 
         public init(
             workouts: [Workout] = [], cardio: [CardioSession] = [], diary: FoodDiary = FoodDiary(),
-            nights: [SleepNight] = [], weights: [WeightPoint] = []
+            nights: [SleepNight] = [], weights: [WeightPoint] = [], activity: [DayKey: Activity] = [:]
         ) {
             self.workouts = workouts
             self.cardio = cardio
             self.diary = diary
             self.nights = nights
             self.weights = weights
+            self.activity = activity
         }
     }
 
@@ -68,6 +84,8 @@ public struct DailyMetrics: Equatable, Sendable, Identifiable {
             metrics.waterGlasses = sources.diary.water[day]
             metrics.sleep = sleep[day]
             metrics.weightKg = weights[day]
+            metrics.steps = sources.activity[day]?.steps
+            metrics.activeEnergy = sources.activity[day]?.activeEnergy
             return metrics
         }
     }

@@ -30,6 +30,13 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     /// Packaged-food search shows products sold in Denmark, with Danish names. On by default on Danish phones.
     public var danishProducts = FoodDiary.isDanishPhone
     public var fasting = FastingLog()
+    /// Calories for days with a workout; nil means every day has the same goal.
+    public var trainingKcal: Double?
+    /// The goal each day was eaten against, so changing goals later leaves past days as they were.
+    public var dayGoals: [DayKey: Nutrients] = [:]
+    public var recipes: [HomeRecipe] = []
+    /// Days with a workout, filled in by the app from the workout log. Not saved.
+    public var trainingDays: Set<DayKey> = []
 
     public static let maxRecents = 40
     public static let maxScanned = 500
@@ -42,6 +49,7 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case entries, customFoods, recents, scanned, water, exercise, profile, customKcal, waterGoal, countsExercise
         case savedMeals, weights, savesToHealth, remindsMeals, danishProducts, fasting
+        case trainingKcal, dayGoals, recipes
     }
 
     public init(from decoder: Decoder) throws {
@@ -62,6 +70,9 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         remindsMeals = try container.decodeIfPresent(Bool.self, forKey: .remindsMeals) ?? false
         danishProducts = try container.decodeIfPresent(Bool.self, forKey: .danishProducts) ?? Self.isDanishPhone
         fasting = try container.decodeIfPresent(FastingLog.self, forKey: .fasting) ?? FastingLog()
+        trainingKcal = try container.decodeIfPresent(Double.self, forKey: .trainingKcal)
+        dayGoals = try container.decodeIfPresent([String: Nutrients].self, forKey: .dayGoals)?.mapKeys() ?? [:]
+        recipes = try container.decodeIfPresent([HomeRecipe].self, forKey: .recipes) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -83,6 +94,9 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         try container.encode(remindsMeals, forKey: .remindsMeals)
         try container.encode(danishProducts, forKey: .danishProducts)
         try container.encode(fasting, forKey: .fasting)
+        try container.encodeIfPresent(trainingKcal, forKey: .trainingKcal)
+        try container.encode(Dictionary(uniqueKeysWithValues: dayGoals.map { ($0.key.rawValue, $0.value) }), forKey: .dayGoals)
+        try container.encode(recipes, forKey: .recipes)
     }
 
     // MARK: Goals
@@ -94,8 +108,22 @@ public struct FoodDiary: Codable, Equatable, Sendable {
         return profile?.dailyGoal ?? split.goal(kcal: 2000)
     }
 
-    public func summary(for day: DayKey) -> DaySummary {
-        DaySummary(entries: entries(on: day), goal: goal, exercise: countsExercise ? exercise[day] ?? 0 : 0)
+    /// The goal for one day: what was in force if the day is over, else today's settings.
+    public func goal(for day: DayKey, today: DayKey = DayKey(.now)) -> Nutrients {
+        if day < today, let saved = dayGoals[day] { return saved }
+        guard let trainingKcal, trainingDays.contains(day) else { return goal }
+        return (profile?.macros ?? .balanced).goal(kcal: trainingKcal)
+    }
+
+    /// Records today's goal, to be read back once the day is over. Without a goal of your own there is
+    /// nothing to keep.
+    public mutating func stampGoal(today: DayKey) {
+        guard profile != nil || customKcal != nil else { return }
+        dayGoals[today] = goal(for: today, today: today)
+    }
+
+    public func summary(for day: DayKey, today: DayKey = DayKey(.now)) -> DaySummary {
+        DaySummary(entries: entries(on: day), goal: goal(for: day, today: today), exercise: countsExercise ? exercise[day] ?? 0 : 0)
     }
 
     // MARK: Log
@@ -151,13 +179,42 @@ public struct FoodDiary: Codable, Equatable, Sendable {
     /// Days in a row, ending today or yesterday, with at least one food logged.
     public func streak(today: DayKey) -> Int {
         let logged = Set(entries.map(\.day))
-        var day = logged.contains(today) ? today : today.adding(days: -1)
+        return Self.run(endingOn: today) { logged.contains($0) }
+    }
+
+    /// The share of the protein goal that counts as hitting it.
+    public static let proteinHitShare = 0.9
+
+    /// Days in a row the protein goal was reached.
+    public func proteinStreak(today: DayKey) -> Int {
+        let byDay = Dictionary(grouping: entries, by: \.day)
+        return Self.run(endingOn: today) { day in
+            guard let entries = byDay[day] else { return false }
+            let protein = entries.reduce(0) { $0 + $1.nutrients.protein }
+            return protein >= goal(for: day, today: today).protein * Self.proteinHitShare
+        }
+    }
+
+    /// Days in a row the water goal was reached.
+    public func waterStreak(today: DayKey) -> Int {
+        Self.run(endingOn: today) { water[$0] ?? 0 >= waterGoal }
+    }
+
+    /// Consecutive days meeting `met`. Today doesn't break the run while it isn't over.
+    private static func run(endingOn today: DayKey, _ met: (DayKey) -> Bool) -> Int {
+        var day = met(today) ? today : today.adding(days: -1)
         var count = 0
-        while logged.contains(day) {
+        while met(day) {
             count += 1
             day = day.adding(days: -1)
         }
         return count
+    }
+
+    /// Earlier days that have something logged at `meal`, newest first.
+    public func days(with meal: Meal, excluding day: DayKey, limit: Int = 30) -> [DayKey] {
+        let days = Set(entries.filter { $0.meal == meal && $0.day != day }.map(\.day))
+        return Array(days.sorted(by: >).prefix(limit))
     }
 
     // MARK: Saved meals
@@ -185,6 +242,35 @@ public struct FoodDiary: Codable, Equatable, Sendable {
 
     public mutating func deleteSavedMeal(_ id: UUID) {
         savedMeals.removeAll { $0.id == id }
+    }
+
+    /// Replaces a saved meal after editing. One left with no foods is deleted, and a blank name
+    /// keeps the old one.
+    public mutating func update(_ saved: SavedMeal) {
+        guard let index = savedMeals.firstIndex(where: { $0.id == saved.id }) else { return }
+        guard !saved.items.isEmpty else { return deleteSavedMeal(saved.id) }
+        var saved = saved
+        let trimmed = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        saved.name = trimmed.isEmpty ? savedMeals[index].name : trimmed
+        savedMeals[index] = saved
+    }
+
+    // MARK: Recipes
+
+    /// Adds or replaces a recipe. Food already logged from it keeps the values it was logged with.
+    public mutating func save(_ recipe: HomeRecipe) {
+        if let index = recipes.firstIndex(where: { $0.id == recipe.id }) {
+            recipes[index] = recipe
+        } else {
+            recipes.append(recipe)
+        }
+        if let food = recipe.food, let index = recents.firstIndex(where: { $0.id == food.id }) { recents[index] = food }
+    }
+
+    public mutating func deleteRecipe(_ id: UUID) {
+        guard let recipe = recipes.first(where: { $0.id == id }) else { return }
+        recipes.removeAll { $0.id == id }
+        recents.removeAll { $0.id == recipe.foodID }
     }
 
     // MARK: Foods
