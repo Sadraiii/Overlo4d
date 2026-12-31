@@ -3,6 +3,7 @@ import Foundation
 import Overlo4dCore
 import Overlo4dKit
 import WatchConnectivity
+import WidgetKit
 
 /// Sends plans to the Apple Watch app and adds the workouts done on it. Store build only: the xtool
 /// build has no Watch app.
@@ -12,11 +13,13 @@ final class PhoneWatchBridge: NSObject {
 
     private weak var gym: GymStore?
     private weak var health: HealthManager?
+    private weak var sleep: SleepStore?
 
     /// Call at launch and again when the stores are reloaded.
-    func connect(gym: GymStore, health: HealthManager) {
+    func connect(gym: GymStore, health: HealthManager, sleep: SleepStore) {
         self.gym = gym
         self.health = health
+        self.sleep = sleep
         guard WCSession.isSupported(), WCSession.default.delegate == nil else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -70,6 +73,8 @@ final class PhoneWatchBridge: NSObject {
         workout.savedHealthID = done.healthID
         gym.addImported(workouts: [workout], exercises: [])
         ReminderScheduler.shared.refresh()
+        if let sleep { DaySnapshotWriter.write(gym: gym, sleep: sleep) }
+        WidgetCenter.shared.reloadAllTimelines()
         send()
         if done.healthID == nil, let health {
             Task { await HealthSync.finished(workout, gym: gym, health: health) }

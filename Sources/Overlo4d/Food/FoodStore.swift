@@ -65,7 +65,9 @@ final class FoodStore {
         guard snapshot != lastSnapshot else { return }
         lastSnapshot = snapshot
         snapshot.save()
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.food)
+        for kind in [WidgetKind.food, WidgetKind.water, WidgetKind.dashboard] {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
     }
 
     /// Mirrors added, changed and removed entries to Apple Health. Changed entries are replaced.

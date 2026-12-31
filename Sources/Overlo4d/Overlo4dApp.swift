@@ -100,6 +100,7 @@ struct Overlo4dApp: App {
         let sleep = SleepStore()
         let reps = RepModel()
         let health = HealthManager()
+        food.health = health
         _health = State(initialValue: health)
         _gym = State(initialValue: gym)
         _rest = State(initialValue: rest)
@@ -110,7 +111,7 @@ struct Overlo4dApp: App {
         connectLockScreenControls(gym: gym, rest: rest)
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
         #if APP_STORE
-        PhoneWatchBridge.shared.connect(gym: gym, health: health)
+        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep)
         #endif
     }
 
@@ -120,7 +121,11 @@ struct Overlo4dApp: App {
             guard let url = URL(string: link), let parsed = AppLink.parse(url) else { return "" }
             guard let result = actions.perform(parsed) else {
                 // It opens a screen: leave it for the interface to pick up.
-                LinkInbox.shared.link = parsed
+                if case .start(plan: nil) = parsed {
+                    LinkInbox.shared.link = .start(plan: actions.gym.upNext()?.plan.name)
+                } else {
+                    LinkInbox.shared.link = parsed
+                }
                 return ""
             }
             ReminderScheduler.shared.refresh()
@@ -215,7 +220,7 @@ struct Overlo4dApp: App {
 
     private func connectWatch() {
         #if APP_STORE
-        PhoneWatchBridge.shared.connect(gym: gym, health: health)
+        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep)
         #endif
     }
 

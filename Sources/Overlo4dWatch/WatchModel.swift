@@ -20,6 +20,8 @@ final class WatchModel: NSObject {
     private enum Keys {
         static let state = "watch.state"
         static let session = "watch.session"
+        /// A finished workout not yet handed to the system for delivery.
+        static let pending = "watch.pending"
     }
 
     override init() {
@@ -76,6 +78,8 @@ final class WatchModel: NSObject {
         guard var finished = session else { return }
         finished.endedAt = .now
         startRest(seconds: 0)
+        // Kept until it is queued, so closing the app while Health saves can't lose it.
+        if finished.setsDone > 0 { save(finished, Keys.pending) }
         session = nil
         saveSession()
         guard finished.setsDone > 0 else {
@@ -83,8 +87,17 @@ final class WatchModel: NSObject {
             return
         }
         finished.healthID = await recorder.finish(id: finished.id)
-        // Queued by the system and delivered even if the phone is out of reach now.
+        send(finished)
+    }
+
+    /// Queued by the system and delivered even if the phone is out of reach now.
+    private func send(_ finished: WatchSession) {
         WCSession.default.transferUserInfo(WatchMessage.encode(finished))
+        UserDefaults.standard.removeObject(forKey: Keys.pending)
+    }
+
+    private func sendPending() {
+        if let pending: WatchSession = Self.load(Keys.pending) { send(pending) }
     }
 
     func discard() {
@@ -119,8 +132,11 @@ final class WatchModel: NSObject {
 
 extension WatchModel: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        guard let state = WatchMessage.state(from: session.receivedApplicationContext) else { return }
-        Task { @MainActor in receive(state) }
+        let state = WatchMessage.state(from: session.receivedApplicationContext)
+        Task { @MainActor in
+            sendPending()
+            if let state { receive(state) }
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
