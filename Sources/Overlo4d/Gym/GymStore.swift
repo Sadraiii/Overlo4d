@@ -45,7 +45,13 @@ final class GymStore {
     var cardio: [CardioSession]
     /// Weights to work up to, one per exercise.
     private(set) var liftGoals: [LiftGoal] = []
-    /// When the running (or last) deload week was started.
+    /// Weekly sets to aim for, by muscle.
+    private(set) var muscleTargets: [String: Int] = [:]
+    /// A deload week chosen for a later day.
+    var deloadPlanned: Date? {
+        didSet { UserDefaults.standard.set(deloadPlanned?.timeIntervalSince1970 ?? 0, forKey: "deload.planned") }
+    }
+    /// When the running (or last) deload week was started by hand.
     var deloadStart: Date? {
         didSet { UserDefaults.standard.set(deloadStart?.timeIntervalSince1970 ?? 0, forKey: "deload.start") }
     }
@@ -76,10 +82,13 @@ final class GymStore {
         plans = data.plans
         activeWorkout = data.activeWorkout
         liftGoals = data.liftGoals ?? []
+        muscleTargets = data.muscleTargets ?? [:]
         exerciseNotes = Dictionary(uniqueKeysWithValues: (data.exerciseNotes ?? [:]).compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
         cardio = (data.cardio ?? []).sorted { $0.start > $1.start }
         let deload = UserDefaults.standard.double(forKey: "deload.start")
         deloadStart = deload > 0 ? Date(timeIntervalSince1970: deload) : nil
+        let planned = UserDefaults.standard.double(forKey: "deload.planned")
+        deloadPlanned = planned > 0 ? Date(timeIntervalSince1970: planned) : nil
         let deloadStop = UserDefaults.standard.double(forKey: "deload.end")
         deloadEnd = deloadStop > 0 ? Date(timeIntervalSince1970: deloadStop) : nil
         let migrated = migrateAssistedSets()
@@ -97,7 +106,7 @@ final class GymStore {
         pendingSave?.cancel()
         pendingSave = nil
         guard !isUnreadable else { return }
-        let data = GymData(exercises: exercises, workouts: workouts, plans: plans, activeWorkout: activeWorkout, exerciseNotes: exerciseNotes.isEmpty ? nil : Dictionary(uniqueKeysWithValues: exerciseNotes.map { ($0.key.uuidString, $0.value) }), cardio: cardio.isEmpty ? nil : cardio, liftGoals: liftGoals.isEmpty ? nil : liftGoals)
+        let data = GymData(exercises: exercises, workouts: workouts, plans: plans, activeWorkout: activeWorkout, exerciseNotes: exerciseNotes.isEmpty ? nil : Dictionary(uniqueKeysWithValues: exerciseNotes.map { ($0.key.uuidString, $0.value) }), cardio: cardio.isEmpty ? nil : cardio, liftGoals: liftGoals.isEmpty ? nil : liftGoals, muscleTargets: muscleTargets.isEmpty ? nil : muscleTargets)
         DataWriter.write(data, to: fileURL)
     }
 
@@ -198,6 +207,12 @@ final class GymStore {
     }
 
     // MARK: Goals
+
+    /// Replaces the weekly set targets; zero means no target.
+    func setMuscleTargets(_ targets: [String: Int]) {
+        muscleTargets = targets.filter { $0.value > 0 }
+        save()
+    }
 
     func liftGoal(for exerciseID: UUID) -> LiftGoal? {
         liftGoals.first { $0.exerciseID == exerciseID }

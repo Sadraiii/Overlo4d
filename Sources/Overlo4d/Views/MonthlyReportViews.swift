@@ -32,6 +32,7 @@ struct MonthlyReportView: View {
     @Environment(GymStore.self) private var gym
     @Environment(FoodStore.self) private var food
     let month: Date
+    @State private var sharing = false
 
     var body: some View {
         ScrollView {
@@ -48,7 +49,8 @@ struct MonthlyReportView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let report = MonthlyReport(monthOf: month, sessions: gym.sessionSummaries) {
-                ShareLink(item: shareText(report))
+                Button("Share", systemImage: "square.and.arrow.up") { sharing = true }
+                    .sheet(isPresented: $sharing) { ShareSheet(model: .month(report, gym: gym)) }
             }
         }
     }
@@ -98,16 +100,6 @@ struct MonthlyReportView: View {
             }
             .card(padding: 14, cornerRadius: 20)
         }
-    }
-
-    private func shareText(_ report: MonthlyReport) -> String {
-        let now = report.totals
-        var lines = [
-            "My \(month.formatted(.dateTime.month(.wide))) with Overlo4d",
-            "\(now.workouts) workouts · \(Fmt.duration(now.duration)) · \(Fmt.volume(now.volume))",
-        ]
-        if now.records > 0 { lines.append("\(now.records) records") }
-        return lines.joined(separator: "\n")
     }
 }
 
