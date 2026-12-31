@@ -59,7 +59,7 @@ All JSON in the app's Documents folder unless noted. Every store loads at init a
 | `peptides.json` | `PeptideStore` (created only while the tracker is open) | peptide profiles + log; deliberately **not** in `BackupStore.documentFiles`, or widgets; own JSON export/import |
 | `reps.json`, `activity.json`, `food-widget.json` | App Group container (`SharedStorage`) | quick-rep counters and snapshots the widgets read |
 
-Core model (`Overlo4dCore/GymModels` and `Muscles`): `Workout` → `[WorkoutExercise]` (`exerciseID`, `restSeconds`, `notes`, `supersetID`) → `[WorkoutSet]` (`type` normal/warm-up/drop/failure, `weight`, `reps`, `seconds`, `assistance`, `meters`, `isDone`, `rpe`). `ExerciseDef` has `kind`, `equipment`, `primary/secondary/tertiaryMuscles`, `grip`, `force`. Weights are stored in kg (lb is a display setting). `Workout.programDay` links to a program day; `linkedHealthID/savedHealthID` link Apple Health.
+Core model (`Overlo4dCore/GymModels` and `Muscles`): `Workout` → `[WorkoutExercise]` (`exerciseID`, `restSeconds`, `notes`, `supersetID`) → `[WorkoutSet]` (`type` normal/warm-up/drop/failure, `weight`, `reps`, `seconds`, `assistance`, `meters`, `isDone`, `rpe`). `ExerciseDef` has `kind`, `equipment`, `primary/secondary/tertiaryMuscles`, `grip`, `force`. Weights are stored in kg (lb is a display setting, body weight included: `Fmt.body`). `Workout.programDay` links to a program day; `linkedHealthID/savedHealthID` link Apple Health.
 
 **Adding a field to a Codable model: make it optional**, or decode it with `decodeIfPresent` in a hand-written `init(from:)` (as `FoodDiary` does). Swift's synthesized decoding ignores default values, so a missing non-optional field fails the whole file, which is then set aside and the app starts empty.
 
@@ -96,7 +96,11 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 
 **Daily summary** (`Overlo4dCore/DailyMetrics`): one row per day (training, cardio, food, water, sleep, weight), nil where nothing was recorded. Use it for anything that compares or charts days.
 
-**Food** (`Food/*`; Overlo4dCore `FoodDiary`, `Nutrition*`, `Fasting`, `CommonFoods`, `OpenFoodFacts`, `OnlineFoodSources`): Lifesum-style diary, calorie/macro goals from body+activity, barcode scan (`BarcodeScanner`), search Open Food Facts (no key), USDA FoodData Central and Spoonacular recipes (user's free keys), offline common foods (`CommonFoodsData.swift`, generated from USDA SR Legacy by `python3 -I scripts/foods/catalog.py <csv folder>`; edit the script's list, never the Swift file; ids are saved in food logs, so never change one), water, fasting timer, nutrition rating, weight log.
+**Health page** (`Dashboard/HealthPage`, Progress › Health; Overlo4dCore `Dashboard`): one card per `DashboardMetric` over 7/30/90 days against the stretch before, built on `DailyMetrics`; steps and active energy come from `HealthManager.activity(days:)`. Order and hidden cards in `dashboard.layout`. Charts use `Views/TrendChart`, empty states `Views/EmptyState`.
+
+**Goals and reports**: lift goals (`LiftGoal` in `gym.json`, `Views/LiftGoalViews`), monthly report and food in the weekly recap (Overlo4dCore `PeriodReport`, `Views/MonthlyReportViews`), sets per muscle over time (`MuscleTrendCard`), stand-ins on Replace exercise (`ExerciseSubstitutes`).
+
+**Food** (`Food/*`; Overlo4dCore `FoodDiary`, `Nutrition*`, `Fasting`, `CommonFoods`, `OpenFoodFacts`, `OnlineFoodSources`): Lifesum-style diary, calorie/macro goals from body+activity, barcode scan (`BarcodeScanner`), search Open Food Facts (no key), USDA FoodData Central and Spoonacular recipes (user's free keys), offline common foods (`CommonFoodsData.swift`, generated from USDA SR Legacy by `python3 -I scripts/foods/catalog.py <csv folder>`; edit the script's list, never the Swift file; ids are saved in food logs, so never change one), water, fasting timer, nutrition rating, weight log. Own recipes (`HomeRecipe`, `Food/FoodItemsEditor`) and saved meals are in `food.json`. Training days can have their own calories (`trainingKcal`); `dayGoals` keeps the goal each past day had, so read a day's goal with `goal(for:)`, not `goal`. `FoodStore.diary` fills in the training days.
 
 **Sleep** (`Sleep/*`; Overlo4dCore `Sleep`, `SleepInsights`, `SleepLinks`): Health stages + manual logging, sleep score, wind-down/bedtime reminders, caffeine cutoff, "Good night" buttons, tags linked to workouts/food.
 
@@ -133,7 +137,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.35 / 35.
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.36 / 36.
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.

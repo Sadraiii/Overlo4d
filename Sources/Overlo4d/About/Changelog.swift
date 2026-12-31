@@ -28,6 +28,16 @@ enum Changelog {
     }
 
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.36", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
+            "Progress has a new Health page: training, food, water, sleep, weight and activity over 7, 30 or 90 days. Choose what it shows.",
+            "Body weight can be shown in pounds. It follows the weight unit in Settings.",
+            "Food goals can give training days their own calories, and past days keep the goal they had.",
+            "Build your own recipes and log them by the serving. Saved meals can be edited.",
+            "Copy a meal from any earlier day, and see streaks for protein and water.",
+            "Set a target weight for an exercise and follow it on Progress.",
+            "Monthly reports, food in the weekly recap, sets per muscle over 12 weeks and an effort (RPE) chart.",
+            "Replace exercise suggests similar ones first and keeps your rep targets.",
+        ]),
         ChangelogEntry(version: "0.35", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
             "All reminders are in one place: Settings › Reminders › Notifications. Tapping one opens the right screen.",
             "New reminders, all off until you switch them on: water, protein, keeping your streak and a workout left running.",
