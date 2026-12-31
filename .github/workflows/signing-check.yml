@@ -15,7 +15,7 @@ jobs:
           export SIGNING_DIR="$RUNNER_TEMP/signing"
           openssl version
           bash scripts/signing/dev-certificate.sh request > /dev/null 2>&1
-          echo "extendedKeyUsage=codeSigning" > "$RUNNER_TEMP/ext.cnf"
+          printf "keyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n" > "$RUNNER_TEMP/ext.cnf"
           openssl x509 -req -in "$SIGNING_DIR/development.csr" -signkey "$SIGNING_DIR/development.key" \
             -extfile "$RUNNER_TEMP/ext.cnf" -days 1 -outform der -out "$SIGNING_DIR/fake.cer"
           # macOS may ship an openssl without -legacy; the script is meant for Linux, so use Homebrew's.
