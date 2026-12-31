@@ -9,8 +9,14 @@ struct DeloadCard: View {
     @AppStorage("deload.snoozedUntil") private var snoozedUntil = 0.0
 
     var body: some View {
-        if gym.isDeloading, let start = gym.deloadStart {
+        if gym.isDeloading, let start = gym.currentDeloadStart {
             running(daysLeft: Deload.daysLeft(start: start, now: .now))
+        } else if let planned = gym.upcomingDeload {
+            Label("Deload week starts \(planned.formatted(.dateTime.weekday(.wide).day().month()))", systemImage: "leaf.fill")
+                .font(Typo.body(14, .semibold))
+                .foregroundStyle(Theme.ink2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(padding: 14, cornerRadius: 20)
         } else if Date.now.timeIntervalSince1970 >= snoozedUntil, let advice = gym.deloadAdvice() {
             suggestion(advice)
         }
@@ -71,6 +77,40 @@ struct DeloadCard: View {
                     withAnimation(.snappy) { snoozedUntil = Date.now.addingTimeInterval(7 * 86_400).timeIntervalSince1970 }
                 }
                 .buttonStyle(.smallOutline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 14, cornerRadius: 20)
+    }
+}
+
+/// Choosing a day for a deload week ahead of time.
+struct DeloadPlanCard: View {
+    @Environment(GymStore.self) private var gym
+    @State private var day = Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now
+
+    /// How far ahead a week can be planned.
+    private static let monthsAhead = 3
+
+    private var range: ClosedRange<Date> {
+        let calendar = Calendar.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: .now)) ?? .now
+        return tomorrow...(calendar.date(byAdding: .month, value: Self.monthsAhead, to: tomorrow) ?? tomorrow)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let planned = gym.upcomingDeload {
+                Text("Starts \(planned.formatted(.dateTime.weekday(.wide).day().month(.wide))) and lasts \(Deload.days) days.")
+                    .font(Typo.body(14))
+                    .foregroundStyle(Theme.ink2)
+                Button("Cancel planned week") { gym.planDeload(on: nil) }
+                    .buttonStyle(.smallOutline)
+            } else {
+                DatePicker("First day", selection: $day, in: range, displayedComponents: .date)
+                    .font(Typo.body(15, .semibold))
+                Button("Plan deload week") { gym.planDeload(on: day) }
+                    .buttonStyle(.smallPrimary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

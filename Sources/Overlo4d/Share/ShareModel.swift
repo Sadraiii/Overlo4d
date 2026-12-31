@@ -164,3 +164,64 @@ extension ShareModel {
         )
     }
 }
+
+extension ShareModel {
+    private static func longDate(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.wide).year())
+    }
+
+    /// An exercise's all-time bests. Nil before there is a record.
+    @MainActor
+    static func records(for exercise: ExerciseDef, gym: GymStore) -> ShareModel? {
+        let bests = gym.bests(for: exercise)
+        guard let first = bests.first, let latest = bests.map(\.date).max() else { return nil }
+        func stat(_ best: (kind: RecordKind, value: Double, date: Date)) -> Stat {
+            Stat(label: best.kind.label, value: Fmt.record(best.value, kind: best.kind, exercise: exercise.kind))
+        }
+        return ShareModel(
+            eyebrow: "Personal record · \(shortDate(latest))",
+            title: exercise.name,
+            hero: stat(first),
+            stats: bests.dropFirst().map(stat),
+            lines: [],
+            footer: longDate(latest),
+            fileName: "Overlo4d \(exercise.name) record"
+        )
+    }
+
+    static func milestone(_ milestone: Milestone) -> ShareModel {
+        let kind = milestone.kind
+        return ShareModel(
+            eyebrow: "Milestone · level \(milestone.level) of \(milestone.maxLevel)",
+            title: kind.title,
+            hero: Stat(label: kind.title, value: kind.format(milestone.reached ?? milestone.value)),
+            stats: [Stat(label: "Now", value: kind.format(milestone.value))],
+            lines: [],
+            footer: longDate(.now),
+            fileName: "Overlo4d milestone"
+        )
+    }
+
+    @MainActor
+    static func month(_ report: MonthlyReport, gym: GymStore) -> ShareModel {
+        let totals = report.totals
+        let name = report.month.start.formatted(.dateTime.month(.wide).year())
+        var stats = [
+            duration(totals.duration),
+            Stat(label: "Sets", value: "\(totals.sets)"),
+            Stat(label: "Active days", value: "\(report.activeDays)"),
+        ]
+        if totals.records > 0 { stats.append(Stat(label: "Records", value: "\(totals.records)")) }
+        return ShareModel(
+            eyebrow: "Month · \(name)",
+            title: "My month",
+            hero: Stat(label: "Workouts", value: "\(totals.workouts)"),
+            stats: stats,
+            lines: report.improvements.map {
+                Line(lead: "+\(Fmt.mass($0.change))", text: gym.name(of: $0.exerciseID))
+            },
+            footer: name,
+            fileName: "Overlo4d \(name)"
+        )
+    }
+}

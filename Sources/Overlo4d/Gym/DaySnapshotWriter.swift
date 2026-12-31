@@ -9,7 +9,7 @@ enum DaySnapshotWriter {
     private static let nightCount = 7
     private static let milestoneCount = 4
 
-    static func write(gym: GymStore, sleep: SleepStore, now: Date = .now) {
+    static func write(gym: GymStore, sleep: SleepStore, food: FoodStore, now: Date = .now) {
         let upNext = gym.upNext(now: now)?.plan
         let planNames = Dictionary(gym.plans.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let schedule = UserDefaults.standard.bool(forKey: ReminderSettings.Keys.trainingOn)
@@ -35,14 +35,14 @@ enum DaySnapshotWriter {
                 DaySnapshot.Night(day: $0.day, score: sleep.score($0, report: report), asleep: $0.asleep)
             },
             sleepGoal: sleep.goal,
-            milestones: nextMilestones(gym.milestoneStats)
+            milestones: nextMilestones(gym.milestoneStats(food: food, sleep: sleep))
         ).save()
     }
 
     /// The milestones closest to their next level.
     private static func nextMilestones(_ stats: MilestoneStats) -> [DaySnapshot.Goal] {
         Milestones.all(stats)
-            .filter { $0.next != nil }
+            .filter { $0.next != nil && (!$0.kind.isHabit || $0.value > 0) }
             .sorted { $0.progress > $1.progress }
             .prefix(milestoneCount)
             .map { milestone in

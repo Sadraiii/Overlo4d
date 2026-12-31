@@ -139,6 +139,14 @@ struct NotificationSettingsView: View {
             ReminderToggle(title: "Unfinished workout", detail: "If a workout is left running for 45 minutes.",
                            isOn: preference(\.unfinishedWorkoutOn))
             ReminderDivider()
+            ReminderToggle(title: "Recovered", detail: "When the muscles you trained are estimated to be ready again.",
+                           isOn: preference(\.recoveryOn))
+            ReminderDivider()
+            #if APP_STORE
+            ReminderToggle(title: "Records from your Watch", detail: "New records and milestones from workouts finished on the Watch.",
+                           isOn: preference(\.achievementsOn))
+            ReminderDivider()
+            #endif
             ReminderToggle(title: "Weekly report", detail: "A note when last week's report is ready.", isOn: $weeklyReport)
         }
     }

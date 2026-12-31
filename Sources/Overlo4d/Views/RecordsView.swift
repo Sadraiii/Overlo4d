@@ -7,6 +7,7 @@ struct RecordsView: View {
     @Environment(GymStore.self) private var gym
     @State private var search = ""
     @State private var muscle: MuscleGroup?
+    @State private var sharing: ExerciseDef?
 
     private struct Entry: Identifiable {
         var id: UUID { exercise.id }
@@ -96,6 +97,9 @@ struct RecordsView: View {
                         .card(padding: 12, cornerRadius: 18)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Share records", systemImage: "square.and.arrow.up") { sharing = entry.exercise }
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -104,6 +108,9 @@ struct RecordsView: View {
         .screenBackground()
         .navigationTitle("Records")
         .searchable(text: $search, prompt: "Search")
+        .sheet(item: $sharing) { exercise in
+            if let model = ShareModel.records(for: exercise, gym: gym) { ShareSheet(model: model) }
+        }
     }
 
     private func chip(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {

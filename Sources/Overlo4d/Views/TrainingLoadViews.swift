@@ -56,6 +56,7 @@ struct TrainingLoadCard: View {
 struct TrainingLoadView: View {
     @Environment(GymStore.self) private var gym
     @Environment(SleepStore.self) private var sleep
+    @State private var editingTargets = false
 
     var body: some View {
         let report = gym.loadReport()
@@ -95,9 +96,22 @@ struct TrainingLoadView: View {
                     .card(padding: 0, cornerRadius: 18)
                 }
 
-                if !report.lastWeek.isEmpty {
-                    SectionHead("Sets in 7 days")
-                    WeeklySetsCard(report: report)
+                SectionHead("Sets in 7 days") {
+                    Button("Targets") { editingTargets = true }
+                }
+                if report.lastWeek.isEmpty && gym.muscleTargets.isEmpty {
+                    Text("No sets in the last 7 days.")
+                        .font(Typo.body(14))
+                        .foregroundStyle(Theme.ink3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card(padding: 14, cornerRadius: 20)
+                } else {
+                    WeeklySetsCard(report: report, targets: gym.muscleTargets)
+                }
+
+                if !gym.isDeloading {
+                    SectionHead("Plan a deload")
+                    DeloadPlanCard()
                 }
             }
             .padding(.horizontal, 16)
@@ -105,6 +119,7 @@ struct TrainingLoadView: View {
         }
         .screenBackground()
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $editingTargets) { MuscleTargetsSheet(targets: gym.muscleTargets) }
     }
 }
 
@@ -137,23 +152,27 @@ struct LoadFlagRow: View {
 /// Hard sets per muscle in the last 7 days against the 10–20 range most people grow in.
 struct WeeklySetsCard: View {
     let report: LoadReport
+    var targets: [String: Int] = [:]
 
     var body: some View {
-        let rows = report.lastWeek.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-        let scale = max(TrainingLoad.highSets * 1.25, rows.first?.value ?? 0)
+        let rows = TrainingLoad.rows(sets: report.lastWeek, targets: targets)
+        let scale = max(TrainingLoad.highSets * 1.25, rows.first?.sets ?? 0, Double(targets.values.max() ?? 0))
 
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(rows, id: \.key) { row in
-                let color = row.value > TrainingLoad.highSets ? Theme.danger
-                    : row.value >= TrainingLoad.productiveSets ? Theme.good : Theme.ink3
+            ForEach(rows, id: \.muscle) { row in
+                // A target of your own replaces the general range.
+                let reached = row.target.map { row.sets >= Double($0) }
+                let color = row.sets > TrainingLoad.highSets ? Theme.danger
+                    : (reached ?? (row.sets >= TrainingLoad.productiveSets)) ? Theme.good : Theme.ink3
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(Muscle.label(row.key)).font(Typo.body(14, .semibold))
+                        Text(Muscle.label(row.muscle)).font(Typo.body(14, .semibold))
                         Spacer()
-                        if let usual = report.usualWeek[row.key] {
+                        if let usual = report.usualWeek[row.muscle] {
                             Text("usual \(Self.format(usual))").font(Typo.body(12)).foregroundStyle(Theme.ink3)
                         }
-                        Text(Self.format(row.value)).font(Typo.display(18)).monospacedDigit()
+                        Text(row.target.map { "\(Self.format(row.sets)) / \($0)" } ?? Self.format(row.sets))
+                            .font(Typo.display(18)).monospacedDigit()
                     }
                     GeometryReader { proxy in
                         let width = proxy.size.width
@@ -164,15 +183,18 @@ struct WeeklySetsCard: View {
                                 .fill(Theme.good.opacity(0.14))
                                 .frame(width: width * (TrainingLoad.highSets - TrainingLoad.productiveSets) / scale)
                                 .offset(x: width * TrainingLoad.productiveSets / scale)
-                            Capsule().fill(color).frame(width: max(6, width * min(row.value, scale) / scale))
+                            Capsule().fill(color).frame(width: row.sets > 0 ? max(6, width * min(row.sets, scale) / scale) : 0)
+                            if let target = row.target {
+                                Rectangle().fill(Theme.ink).frame(width: 2).offset(x: width * Double(target) / scale - 1)
+                            }
                         }
                     }
                     .frame(height: 8)
                     .clipShape(.capsule)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Muscle.label(row.key))
-                .accessibilityValue("\(Self.format(row.value)) sets")
+                .accessibilityLabel(Muscle.label(row.muscle))
+                .accessibilityValue("\(Self.format(row.sets)) sets" + (row.target.map { ", target \($0)" } ?? ""))
             }
             HStack(spacing: 14) {
                 legend(Theme.ink3, "Under 10")
@@ -196,5 +218,43 @@ struct WeeklySetsCard: View {
 
     private static func format(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...1)))
+    }
+}
+
+/// Weekly sets to aim for per muscle.
+struct MuscleTargetsSheet: View {
+    @Environment(GymStore.self) private var gym
+    @Environment(\.dismiss) private var dismiss
+    @State var targets: [String: Int]
+
+    private static let maximum = 40
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(Muscle.allCases, id: \.rawValue) { muscle in
+                        Stepper(value: Binding(get: { targets[muscle.rawValue] ?? 0 }, set: { targets[muscle.rawValue] = $0 }), in: 0...Self.maximum) {
+                            LabeledContent(muscle.label, value: targets[muscle.rawValue].flatMap { $0 > 0 ? "\($0) sets" : nil } ?? "None")
+                        }
+                    }
+                } footer: {
+                    Text("Sets per week. Around 10 to 20 suits most muscles.")
+                }
+            }
+            .navigationTitle("Weekly targets")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", systemImage: "checkmark") {
+                        gym.setMuscleTargets(targets)
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }

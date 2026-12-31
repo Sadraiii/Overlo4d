@@ -177,10 +177,24 @@ struct AddFoodSheet: View {
 
         switch shelf {
         case .recent:
-            if food.diary.recents.isEmpty {
+            if !food.diary.favorites.isEmpty {
+                Section {
+                    rows(food.diary.favorites)
+                } header: {
+                    Text("Favourites").eyebrow(11)
+                }
+            }
+            let recents = food.diary.recents.filter { !food.diary.isFavorite($0) }
+            if !recents.isEmpty {
+                Section {
+                    rows(recents)
+                } header: {
+                    Text("Recent").eyebrow(11)
+                } footer: {
+                    if food.diary.favorites.isEmpty { Text("Swipe a food to the right to keep it as a favourite.") }
+                }
+            } else if food.diary.favorites.isEmpty {
                 emptyRow("Foods you log show up here.")
-            } else {
-                Section { rows(food.diary.recents) }
             }
         case .common:
             ForEach(CommonFoods.sections) { group in
@@ -312,6 +326,13 @@ struct AddFoodSheet: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Choose an amount")
         .accessibilityAction { path.append(.amount(item)) }
+        .swipeActions(edge: .leading) {
+            let isFavorite = food.diary.isFavorite(item)
+            Button(isFavorite ? "Remove favourite" : "Favourite", systemImage: isFavorite ? "star.slash" : "star") {
+                food.toggleFavorite(item)
+            }
+            .tint(Theme.accent)
+        }
         .cardRow()
     }
 

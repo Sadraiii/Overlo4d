@@ -76,6 +76,11 @@ final class ReminderScheduler {
         // Sets carry no time of their own; planning happens as the app is left, so now is close.
         state.activeWorkoutLastActivity = gym.activeWorkout == nil ? nil : now
 
+        let recovering = gym.recovery(now: now).filter { $0.value.readyAt > now }
+        state.recoveredAt = recovering.values.map(\.readyAt).max()
+        // Longest wait first.
+        state.recoveringMuscles = recovering.sorted { $0.value.readyAt > $1.value.readyAt }.map(\.key.label)
+
         let today = food.today
         let summary = food.summary(today)
         state.mealRemindersOn = food.remindsMeals
@@ -95,6 +100,22 @@ final class ReminderScheduler {
         state.sleep.wakeText = SleepStore.clock(sleep.wakeMinutes)
         state.sleep.goalText = Fmt.sleep(sleep.goal)
         return state
+    }
+
+    /// Says which records and milestones a workout brought, when it was finished away from the phone.
+    func announceAchievements(of workout: Workout, gym: GymStore) {
+        guard ReminderSettings.preferences.achievementsOn else { return }
+        let records = gym.recordCount(in: workout)
+        var parts: [String] = []
+        if records > 0 { parts.append(records == 1 ? "1 new record" : "\(records) new records") }
+        parts += gym.milestonesReached(by: workout).map { "\($0.kind.title): \($0.kind.format($0.reached ?? $0.value))" }
+        guard !parts.isEmpty else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "\(workout.name) saved"
+        content.body = parts.joined(separator: " · ")
+        content.sound = .default
+        content.userInfo = AppLink.history.url.map { [Self.linkKey: $0.absoluteString] } ?? [:]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "achievement.\(workout.id)", content: content, trigger: nil))
     }
 
     private func request(for planned: PlannedNotification) -> UNNotificationRequest {

@@ -7,6 +7,11 @@ struct ProgramsSection: View {
     @Environment(ProgramStore.self) private var store
     let onOpen: (UUID) -> Void
     let onNew: () -> Void
+    @Environment(GymStore.self) private var gym
+
+    private func isOver(_ program: StrengthProgram) -> Bool {
+        program.isOver(logs: store.logs(for: program, gym: gym))
+    }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -42,8 +47,21 @@ struct ProgramsSection: View {
                 }
                 .buttonStyle(.plain)
             }
-            ForEach(store.programs) { program in
+            ForEach(store.programs.filter { !isOver($0) }) { program in
                 ProgramCard(program: program) { onOpen(program.id) }
+            }
+            let past = store.programs.filter(isOver)
+            if !past.isEmpty {
+                DisclosureGroup("Past programs (\(past.count))") {
+                    VStack(spacing: 10) {
+                        ForEach(past) { program in
+                            PastProgramRow(program: program) { onOpen(program.id) }
+                        }
+                    }
+                    .padding(.top, 10)
+                }
+                .font(Typo.body(15, .semibold))
+                .tint(Theme.ink2)
             }
             SectionHead("Plans")
         }
@@ -97,6 +115,38 @@ struct ProgramCard: View {
     }
 }
 
+/// A finished or stopped program: how much of it was done and what it added to each lift.
+struct PastProgramRow: View {
+    @Environment(ProgramStore.self) private var store
+    @Environment(GymStore.self) private var gym
+    let program: StrengthProgram
+    let onOpen: () -> Void
+
+    var body: some View {
+        let logs = store.logs(for: program, gym: gym)
+        let progress = program.progress(logs: logs)
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Started \(program.startDate.formatted(.dateTime.day().month().year()))").eyebrow(11)
+                Text(program.name).display(22).foregroundStyle(Theme.ink).lineLimit(2)
+                Text("\(progress.done) of \(progress.total) days done").font(Typo.body(13)).foregroundStyle(Theme.ink3)
+                ForEach(program.trainingMaxChanges(logs: logs), id: \.exercise) { change in
+                    HStack {
+                        Text(change.exercise).font(Typo.body(13))
+                        Spacer()
+                        Text("\(Fmt.mass(change.start)) → \(Fmt.mass(change.now))").font(Typo.body(13, .semibold)).monospacedDigit()
+                    }
+                    .foregroundStyle(Theme.ink2)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .card(padding: 14, cornerRadius: 18)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// A program week by week: training maxes, each day's sets with weights, and how to progress.
 struct ProgramDetailView: View {
     @Environment(ProgramStore.self) private var store
@@ -107,6 +157,7 @@ struct ProgramDetailView: View {
     @State private var week: Int?
     @State private var deleting = false
     @State private var editing: StrengthProgram?
+    @State private var sharing: RoutineToShare?
 
     var body: some View {
         Group {
@@ -120,10 +171,18 @@ struct ProgramDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let program = store.program(programID) {
+                Button("Share", systemImage: "qrcode") { sharing = RoutineToShare(name: program.name, program: program) }
                 Button("Edit", systemImage: "pencil") { editing = program }
             }
         }
+        .sheet(item: $sharing) { ShareRoutineSheet(item: $0) }
         .sheet(item: $editing) { ProgramEditor(program: $0) }
+    }
+
+    private func setEnded(_ program: StrengthProgram, _ date: Date?) {
+        var copy = program
+        copy.endedAt = date
+        store.update(copy)
     }
 
     private func content(_ program: StrengthProgram) -> some View {
@@ -231,6 +290,16 @@ struct ProgramDetailView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 14, cornerRadius: 20)
+                }
+
+                if program.endedAt != nil {
+                    Button("Continue this program", systemImage: "play") { setEnded(program, nil) }
+                        .buttonStyle(OOButtonStyle(kind: .outline, fullWidth: true))
+                        .padding(.top, 10)
+                } else if next != nil {
+                    Button("Stop and move to past programs", systemImage: "archivebox") { setEnded(program, .now) }
+                        .buttonStyle(OOButtonStyle(kind: .outline, fullWidth: true))
+                        .padding(.top, 10)
                 }
 
                 Button("Delete program", systemImage: "trash", role: .destructive) { deleting = true }

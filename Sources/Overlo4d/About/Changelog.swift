@@ -28,6 +28,18 @@ enum Changelog {
     }
 
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.38", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
+            "Share a plan or a program as a QR code or a file, and add ones sent to you. Your weights and notes stay out unless you switch them on.",
+            "Set weekly set targets for each muscle on the Training load screen.",
+            "Plan a deload week ahead of time.",
+            "Finished and stopped programs move to Past programs, with what they added to each lift.",
+            "New milestones for food, protein, water and sleep streaks.",
+            "Share your records, a milestone or a month as a picture.",
+            "Exercise charts can show 3 months, 1 year or everything, and you can touch them to read a day.",
+            "Swipe a food to the right to keep it as a favourite.",
+            "A new reminder for when your muscles have recovered, off until you switch it on.",
+            "Fixed: the title of the large Reps widget was cut off.",
+        ]),
         ChangelogEntry(version: "0.37", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
             "Fixed: sleep and body entries could be lost after the app was started in the background on a locked phone.",
             "Fixed: \"Workout still running\" could arrive while you were still ticking sets.",
