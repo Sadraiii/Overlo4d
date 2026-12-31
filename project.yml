@@ -131,6 +131,5 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.mahmud.plusultra.watchkitapp.widget
         TARGETED_DEVICE_FAMILY: "4"
         INFOPLIST_FILE: Support/Overlo4dWatchWidget-Info.plist
-        CODE_SIGN_ENTITLEMENTS: Support/Overlo4dWatchWidget.entitlements
         MARKETING_VERSION: "0.35"
         CURRENT_PROJECT_VERSION: "35"

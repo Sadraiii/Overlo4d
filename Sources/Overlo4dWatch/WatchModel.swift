@@ -3,7 +3,6 @@ import Observation
 import Overlo4dCore
 import WatchConnectivity
 import WatchKit
-import WidgetKit
 
 /// The plans received from the phone and the workout being done on the Watch. Both are kept on the
 /// Watch, so a workout works without the phone nearby and survives the app being closed.
@@ -110,10 +109,6 @@ final class WatchModel: NSObject {
     private func receive(_ newState: WatchState) {
         state = newState
         save(newState, Keys.state)
-        // For the watch face complication.
-        let upNext = newState.orderedPlans.first?.name
-        UserDefaults(suiteName: "group.com.mahmud.plusultra")?.set(upNext, forKey: "watch.upNext")
-        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func saveSession() {
