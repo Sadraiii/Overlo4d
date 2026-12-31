@@ -1,0 +1,48 @@
+name: Shots
+options:
+  deploymentTarget:
+    iOS: "26.1"
+packages:
+  Overlo4dCore:
+    path: Packages/Overlo4dCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  Overlo4dKit:
+    type: library.static
+    platform: iOS
+    sources: [Sources/Overlo4dKit]
+  PhoneShots:
+    type: application
+    platform: iOS
+    sources:
+      - shots-build
+      - scripts/shots/app
+      - Resources/Seal.png
+      - Resources/Glyph.png
+      - Support/Assets.xcassets
+      - path: Resources/Fonts
+        excludes: ["OFL-*.txt"]
+    dependencies:
+      - target: Overlo4dKit
+      - package: Overlo4dCore
+    scheme:
+      testTargets: [ShotsUITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.shots
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Overlo4d
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  ShotsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [scripts/shots/uitest]
+    dependencies:
+      - target: PhoneShots
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.shots.uitests
