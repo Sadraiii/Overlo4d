@@ -24,8 +24,23 @@ struct WatchLinkTests {
 
     @Test func adjustingCarriesToLaterSetsWithTheSameValue() {
         var session = WatchSession(plan: plan, startedAt: .now)
-        session.adjustNext(weight: 82.5)
+        session.adjustNext(.weight, to: 82.5)
         #expect(session.exercises[0].sets.map(\.weight) == [82.5, 82.5, 70])
+    }
+
+    @Test func aSetWithNoPlannedValuesCanStillBeFilledIn() {
+        let exercise = WatchExercise(exerciseID: UUID(), name: "Assisted pull-up", restSeconds: 60,
+                                     sets: [WatchSet(), WatchSet()], kind: .assistedBodyweight)
+        var session = WatchSession(plan: WatchPlan(id: UUID(), name: "Pull", exercises: [exercise]), startedAt: .now)
+        #expect(exercise.fields(for: exercise.sets[0]) == [.assistance, .reps])
+        session.adjustNext(.assistance, to: 20)
+        session.adjustNext(.reps, to: 8)
+        #expect(session.exercises[0].sets.map(\.assistance) == [20, 20])
+        #expect(session.exercises[0].sets.map(\.reps) == [8, 8])
+    }
+
+    @Test func withoutAKindOnlyTheValuesPresentAreShown() {
+        #expect(plan.exercises[1].fields(for: plan.exercises[1].sets[0]) == [.reps])
     }
 
     @Test func theUpNextPlanComesFirst() {

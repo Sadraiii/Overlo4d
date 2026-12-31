@@ -65,6 +65,8 @@ Core model (`Overlo4dCore/GymModels` and `Muscles`): `Workout` → `[WorkoutExer
 
 Data files are written with `Gym/DataWriter`, which warns the user when a write fails.
 
+The app can be launched in the background while the phone is locked (notification buttons, widgets, Siri, the Watch). `sleep.json` and `body.json` can't be read then. **A new store must load with `StoreFile.load`, save nothing while `isUnreadable`, and be listed in `Overlo4dApp.reloadUnreadableStores`.**
+
 UserDefaults settings (those that belong to the user are in `BackupStore.settingsKeys` and are backed up; add new ones there): `defaultRestSeconds`, `rest.autoStart`, `rest.sound`, `liveActivity.enabled`, `rest.endDate/total/pausedRemaining` (timer survives restarts), `training.weeklyGoal`, `progression.enabled`, `progression.step`, `home.layout`, `sleep.*`, `clock.*`, `exerciseDemo.body`, `backup.*`, `progress.range` (not backed up), `food.*`. Secrets (USDA/Spoonacular keys) live in the **Keychain** (`Gym/Keychain.swift`), are never committed and are not backed up.
 
 ## Features and where they live
@@ -137,7 +139,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.36 / 36.
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.37 / 37.
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.

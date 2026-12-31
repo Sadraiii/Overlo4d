@@ -20,6 +20,8 @@ struct HealthPage: View {
     @AppStorage("dashboard.span") private var spanRaw = Span.month.rawValue
     @State private var activity: [DayKey: DailyMetrics.Activity] = [:]
     @State private var editing = false
+    /// Fetched here because the sleep screen keeps fewer nights than the longest comparison needs.
+    @State private var healthNights: [SleepNight] = []
 
     private var span: Span { Span(rawValue: spanRaw) ?? .month }
 
@@ -27,7 +29,7 @@ struct HealthPage: View {
     private var days: [DailyMetrics] {
         DailyMetrics.days(endingOn: food.today, count: span.rawValue * 2, from: .init(
             workouts: gym.workouts, cardio: gym.cardio, diary: food.diary,
-            nights: sleep.nights, weights: food.weights, activity: activity
+            nights: sleep.nights(health: healthNights), weights: food.weights, activity: activity
         ))
     }
 
@@ -68,7 +70,10 @@ struct HealthPage: View {
         .animation(.snappy, value: span)
         .sheet(isPresented: $editing) { DashboardLayoutSheet(layoutRaw: $layoutRaw) }
         .task(id: "\(span.rawValue) \(health.isConnected)") {
-            activity = await health.activity(days: span.rawValue * 2)
+            let days = span.rawValue * 2
+            activity = await health.activity(days: days)
+            let since = Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .now
+            healthNights = SleepAnalysis.nights(from: await health.sleepSegments(since: since))
         }
     }
 

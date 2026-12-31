@@ -176,12 +176,15 @@ struct Overlo4dApp: App {
                         .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
                 .preferredColorScheme(AppearanceMode(rawValue: appearance)?.colorScheme)
                 .onAppear {
+                    reloadUnreadableStores()
                     food.health = health
                     bodyStore.health = health
                     connectWatch()
                 }
                 .onChange(of: ui.dataVersion) { reloadData() }
                 .onChange(of: gym.workouts.count) { food.refreshGoals() }
+                // Pushes "Workout still running" back after each set, and drops it once finished.
+                .onChange(of: gym.activeWorkout?.completedSets.count) { ReminderScheduler.shared.refresh() }
                 .onChange(of: accent) { WidgetCenter.shared.reloadAllTimelines() }
                 .onChange(of: health.isConnected) {
                     Task {
@@ -191,6 +194,7 @@ struct Overlo4dApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reloadUnreadableStores() }
             #if APP_STORE
             if phase != .inactive { PhoneWatchBridge.shared.send() }
             #endif
@@ -229,7 +233,16 @@ struct Overlo4dApp: App {
         #endif
     }
 
-    /// Reads every store's file again after a restore.
+    /// A launch in the background while the phone is locked (a notification button, a widget, the
+    /// Watch) can't read the protected files. Read them again before anything is shown or edited.
+    private func reloadUnreadableStores() {
+        guard UIApplication.shared.isProtectedDataAvailable,
+              gym.isUnreadable || food.isUnreadable || sleep.isUnreadable || bodyStore.isUnreadable || programs.isUnreadable
+        else { return }
+        reloadData()
+    }
+
+    /// Reads every store's file again, after a restore or once the phone is unlocked.
     private func reloadData() {
         gym.cancelPendingSave()
         gym = GymStore()

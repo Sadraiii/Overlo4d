@@ -28,6 +28,13 @@ enum Changelog {
     }
 
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.37", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
+            "Fixed: sleep and body entries could be lost after the app was started in the background on a locked phone.",
+            "Fixed: \"Workout still running\" could arrive while you were still ticking sets.",
+            "Apple Watch: assisted, timed and distance sets are saved properly, you can fill in sets that had no planned numbers, and deload weeks have fewer sets (TestFlight and App Store).",
+            "Siri asks for your weight in your own unit (TestFlight and App Store).",
+            "The monthly report's sets per week are right before the month ends, and the 90-day Health page includes older sleep.",
+        ]),
         ChangelogEntry(version: "0.36", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
             "Progress has a new Health page: training, food, water, sleep, weight and activity over 7, 30 or 90 days. Choose what it shows.",
             "Body weight can be shown in pounds. It follows the weight unit in Settings.",

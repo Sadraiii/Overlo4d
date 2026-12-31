@@ -22,19 +22,22 @@ final class FoodStore {
     @ObservationIgnored weak var health: HealthManager?
     @ObservationIgnored private var lastSnapshot: FoodSnapshot?
 
+    /// The file couldn't be read at launch, so nothing is saved until the store is loaded again.
+    @ObservationIgnored private(set) var isUnreadable = false
+
     private static let fileURL = URL.documentsDirectory.appending(path: "food.json")
 
     init() {
         var diary = FoodDiary()
-        if let raw = try? Data(contentsOf: Self.fileURL) {
-            if let decoded = try? JSONDecoder().decode(FoodDiary.self, from: raw) {
-                diary = decoded
-            } else {
-                StoreFile.setAside(Self.fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
-            }
+        var unreadable = false
+        switch StoreFile.load(FoodDiary.self, from: Self.fileURL) {
+        case .value(let saved): diary = saved
+        case .empty: break
+        case .unreadable: unreadable = true
         }
         stored = diary
-        writeSnapshot()
+        isUnreadable = unreadable
+        if !unreadable { writeSnapshot() }
     }
 
     /// Days with a workout, plus today when the training schedule has a session. Only worked out
@@ -61,6 +64,7 @@ final class FoodStore {
     }
 
     private func save() {
+        guard !isUnreadable else { return }
         DataWriter.write(stored, to: Self.fileURL)
     }
 

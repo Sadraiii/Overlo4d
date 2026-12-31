@@ -14,6 +14,9 @@ final class BodyStore {
     @ObservationIgnored weak var health: HealthManager?
     @ObservationIgnored private let thumbnails = NSCache<NSString, UIImage>()
 
+    /// The file couldn't be read at launch, so nothing is saved until the store is loaded again.
+    @ObservationIgnored private(set) var isUnreadable = false
+
     private static let fileURL = URL.documentsDirectory.appending(path: "body.json")
     static let photoFolder = URL.documentsDirectory.appending(path: "ProgressPhotos", directoryHint: .isDirectory)
     /// Long edge of saved photos, in pixels. Big enough to zoom in, small enough to keep hundreds.
@@ -21,17 +24,18 @@ final class BodyStore {
 
     init() {
         var log = BodyLog()
-        if let raw = try? Data(contentsOf: Self.fileURL) {
-            if let decoded = try? JSONDecoder().decode(BodyLog.self, from: raw) {
-                log = decoded
-            } else {
-                StoreFile.setAside(Self.fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
-            }
+        var unreadable = false
+        switch StoreFile.load(BodyLog.self, from: Self.fileURL) {
+        case .value(let saved): log = saved
+        case .empty: break
+        case .unreadable: unreadable = true
         }
         self.log = log
+        isUnreadable = unreadable
     }
 
     private func save() {
+        guard !isUnreadable else { return }
         DataWriter.write(log, to: Self.fileURL, options: [.atomic, .completeFileProtection])
     }
 

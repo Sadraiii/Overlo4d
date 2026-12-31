@@ -30,7 +30,8 @@ enum DaySnapshotWriter {
                 return DaySnapshot.Muscle(name: muscle.label, trainedAt: status.readyAt.addingTimeInterval(-total),
                                           readyAt: status.readyAt)
             },
-            nights: sleep.nights.prefix(nightCount).reversed().map {
+            // A locked phone can't read the sleep file: keep what the widget already shows.
+            nights: sleep.isUnreadable ? DaySnapshot.load().nights : sleep.nights.prefix(nightCount).reversed().map {
                 DaySnapshot.Night(day: $0.day, score: sleep.score($0, report: report), asleep: $0.asleep)
             },
             sleepGoal: sleep.goal,

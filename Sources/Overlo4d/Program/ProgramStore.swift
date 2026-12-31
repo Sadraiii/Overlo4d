@@ -13,22 +13,25 @@ final class ProgramStore {
 
     private(set) var programs: [StrengthProgram]
 
+    /// The file couldn't be read at launch, so nothing is saved until the store is loaded again.
+    @ObservationIgnored private(set) var isUnreadable = false
+
     private static let fileURL = URL.documentsDirectory.appending(path: "programs.json")
 
     init() {
         var programs: [StrengthProgram] = []
-        if let raw = try? Data(contentsOf: Self.fileURL) {
-            if let decoded = try? JSONDecoder().decode(Saved.self, from: raw) {
-                programs = decoded.programs
-            } else {
-                // Kept for recovery instead of being overwritten by the next save.
-                StoreFile.setAside(Self.fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
-            }
+        var unreadable = false
+        switch StoreFile.load(Saved.self, from: Self.fileURL) {
+        case .value(let saved): programs = saved.programs
+        case .empty: break
+        case .unreadable: unreadable = true
         }
         self.programs = programs
+        isUnreadable = unreadable
     }
 
     private func save() {
+        guard !isUnreadable else { return }
         DataWriter.write(Saved(programs: programs), to: Self.fileURL)
     }
 
