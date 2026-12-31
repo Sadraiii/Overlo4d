@@ -121,48 +121,49 @@ struct StoryCard: View {
     private func show(_ part: SharePart) -> Bool { !hidden.contains(part) }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            background
-
-            VStack(alignment: .leading, spacing: 0) {
-                if show(.logo) {
-                    HStack(spacing: 26) {
-                        if let seal = uiImage("Seal") {
-                            Image(uiImage: seal).resizable().frame(width: 110, height: 110)
-                        }
-                        Text("OVERLO4D")
-                            .font(Typo.display(64, black: true))
-                            .tracking(4)
+        // The background is drawn behind, not beside, the text: its oversized glyph must not widen the card.
+        VStack(alignment: .leading, spacing: 0) {
+            if show(.logo) {
+                HStack(spacing: 26) {
+                    if let seal = uiImage("Seal") {
+                        Image(uiImage: seal).resizable().frame(width: 110, height: 110)
                     }
-                }
-
-                ViewThatFits(in: .vertical) {
-                    content(maxLines: 5)
-                    content(maxLines: 4)
-                    content(maxLines: 3)
-                    content(maxLines: 2)
-                    content(maxLines: 0)
-                }
-                .padding(.top, 150)
-                .frame(maxHeight: .infinity, alignment: .top)
-
-                VStack(alignment: .leading, spacing: 14) {
-                    Rectangle().fill(palette.line).frame(height: 3)
-                    Text(model.footer)
-                        .font(Typo.body(40, .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .padding(.top, 40)
-                    Text("Logged with Overlo4d")
-                        .font(Typo.body(36))
-                        .foregroundStyle(palette.dim)
+                    Text("OVERLO4D")
+                        .font(Typo.display(64, black: true))
+                        .tracking(4)
                 }
             }
-            .padding(.horizontal, 84)
-            .padding(.top, 110)
-            .padding(.bottom, 110)
+
+            ViewThatFits(in: .vertical) {
+                content(maxLines: 5)
+                content(maxLines: 4)
+                content(maxLines: 3)
+                content(maxLines: 2)
+                content(maxLines: 0)
+            }
+            .padding(.top, 150)
+            .frame(maxHeight: .infinity, alignment: .top)
+
+            VStack(alignment: .leading, spacing: 14) {
+                Rectangle().fill(palette.line).frame(height: 3)
+                Text(model.footer)
+                    .font(Typo.body(40, .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.top, 40)
+                Text("Logged with Overlo4d")
+                    .font(Typo.body(36))
+                    .foregroundStyle(palette.dim)
+            }
         }
+        .padding(.horizontal, 84)
+        .padding(.top, 110)
+        .padding(.bottom, 110)
         .frame(width: 1080, height: 1920)
+        .background(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) { background }
+        }
+        .clipped()
         .foregroundStyle(palette.fg)
     }
 
