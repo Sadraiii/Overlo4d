@@ -194,49 +194,8 @@ enum ExerciseLibrary {
         e("Farmer's Walk", .fullBody, .dumbbell, [.forearms, .traps], [.abs, .quads], kind: .duration, tertiary: [.calves, .obliques], grip: .neutral, force: .hold),
     ]
 
-    /// Kind changes that keep stored sets meaningful. (Weight → assistance is moved by `GymStore` on load.)
-    static func canChangeKind(from old: ExerciseKind, to new: ExerciseKind) -> Bool {
-        (old == .duration && new == .distanceDuration) || (old == .weightReps && new == .assistedBodyweight)
-    }
-
-    /// Adds library exercises missing from saved data and refreshes equipment, muscles, grip and force on
-    /// built-in ones.
-    /// Matching is by name so exercises saved by earlier versions keep their IDs (and their history).
-    /// A custom exercise with a built-in's name stands in for it, so the name never shows twice.
+    /// The built-ins merged into the saved library; see `ExerciseMerge`.
     static func merge(into saved: [ExerciseDef]) -> [ExerciseDef] {
-        var result = saved
-        // Looked up by name once: the library is large, and this runs at every launch.
-        let lowered = saved.map { $0.name.lowercased() }
-        let builtInIndex = Dictionary(saved.indices.filter { !saved[$0].isCustom }.map { (lowered[$0], $0) }, uniquingKeysWith: { first, _ in first })
-        let anyIndex = Dictionary(saved.indices.map { (lowered[$0], $0) }, uniquingKeysWith: { first, _ in first })
-        for builtIn in defaults {
-            let name = builtIn.name.lowercased()
-            if let index = builtInIndex[name] {
-                result[index].equipment = builtIn.equipment
-                result[index].primaryMuscles = builtIn.primaryMuscles
-                result[index].secondaryMuscles = builtIn.secondaryMuscles
-                result[index].tertiaryMuscles = builtIn.tertiaryMuscles
-                result[index].grip = builtIn.grip
-                result[index].force = builtIn.force
-                if canChangeKind(from: result[index].kind, to: builtIn.kind) {
-                    result[index].kind = builtIn.kind
-                }
-            } else if let index = anyIndex[name] {
-                // One added by an import or a program has no muscles yet: borrow them. Its kind stays,
-                // so the sets logged with it keep their meaning.
-                if result[index].muscle == .other, (result[index].primaryMuscles ?? []).isEmpty {
-                    result[index].muscle = builtIn.muscle
-                    result[index].equipment = builtIn.equipment
-                    result[index].primaryMuscles = builtIn.primaryMuscles
-                    result[index].secondaryMuscles = builtIn.secondaryMuscles
-                    result[index].tertiaryMuscles = builtIn.tertiaryMuscles
-                    result[index].grip = builtIn.grip
-                    result[index].force = builtIn.force
-                }
-            } else {
-                result.append(builtIn)
-            }
-        }
-        return result
+        ExerciseMerge.merge(builtIns: defaults, into: saved)
     }
 }

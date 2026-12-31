@@ -1,4 +1,5 @@
 import Foundation
+import Overlo4dCore
 import Overlo4dKit
 
 /// The content of a share image, independent of its layout.
