@@ -9,35 +9,74 @@ import WidgetKit
 @MainActor
 @Observable
 final class FoodStore {
-    private(set) var diary: FoodDiary
+    /// What is saved. Read it through `diary`, which also knows the training days.
+    private var stored: FoodDiary
+    var diary: FoodDiary {
+        var diary = stored
+        diary.trainingDays = trainingDays
+        return diary
+    }
+    /// Set at launch, to know which days have a workout.
+    @ObservationIgnored weak var gym: GymStore?
     /// Set at launch. Used for body weight and, when turned on, to save food to Apple Health.
     @ObservationIgnored weak var health: HealthManager?
     @ObservationIgnored private var lastSnapshot: FoodSnapshot?
+
+    /// The file couldn't be read at launch, so nothing is saved until the store is loaded again.
+    @ObservationIgnored private(set) var isUnreadable = false
 
     private static let fileURL = URL.documentsDirectory.appending(path: "food.json")
 
     init() {
         var diary = FoodDiary()
-        if let raw = try? Data(contentsOf: Self.fileURL) {
-            if let decoded = try? JSONDecoder().decode(FoodDiary.self, from: raw) {
-                diary = decoded
-            } else {
-                StoreFile.setAside(Self.fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
-            }
+        var unreadable = false
+        switch StoreFile.load(FoodDiary.self, from: Self.fileURL) {
+        case .value(let saved): diary = saved
+        case .empty: break
+        case .unreadable: unreadable = true
         }
-        self.diary = diary
+        stored = diary
+        isUnreadable = unreadable
+        if !unreadable { writeSnapshot() }
+    }
+
+    /// Days with a workout, plus today when the training schedule has a session. Only worked out
+    /// when training days have a goal of their own.
+    private var trainingDays: Set<DayKey> {
+        guard stored.trainingKcal != nil, let gym else { return [] }
+        var days = Set(gym.workouts.map { DayKey($0.startedAt) })
+        if let active = gym.activeWorkout { days.insert(DayKey(active.startedAt)) }
+        if UserDefaults.standard.bool(forKey: ReminderSettings.Keys.trainingOn),
+           !ReminderSettings.schedule.upcoming(now: Calendar.current.startOfDay(for: .now), trainedToday: false, horizonDays: 1).isEmpty {
+            days.insert(today)
+        }
+        return days
+    }
+
+    /// Call after a workout or the schedule changes, and when the app comes and goes, so today's
+    /// goal is recorded and the widget shows it.
+    func refreshGoals() {
+        let before = stored.dayGoals
+        stored.trainingDays = trainingDays
+        stored.stampGoal(today: today)
+        if stored.dayGoals != before { save() }
         writeSnapshot()
     }
 
     private func save() {
-        DataWriter.write(diary, to: Self.fileURL)
+        guard !isUnreadable else { return }
+        DataWriter.write(stored, to: Self.fileURL)
     }
 
     private func change(_ body: (inout FoodDiary) -> Void) {
-        let before = diary.entries
-        body(&diary)
+        let before = stored.entries
+        stored.trainingDays = trainingDays
+        body(&stored)
+        // Settings may have changed which days count, so look again before recording today's goal.
+        stored.trainingDays = trainingDays
+        stored.stampGoal(today: today)
         save()
-        syncHealth(from: before, to: diary.entries)
+        syncHealth(from: before, to: stored.entries)
         writeSnapshot()
     }
 
@@ -64,7 +103,9 @@ final class FoodStore {
         guard snapshot != lastSnapshot else { return }
         lastSnapshot = snapshot
         snapshot.save()
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.food)
+        for kind in [WidgetKind.food, WidgetKind.water, WidgetKind.dashboard] {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
     }
 
     /// Mirrors added, changed and removed entries to Apple Health. Changed entries are replaced.
@@ -83,7 +124,8 @@ final class FoodStore {
     // MARK: Reading
 
     var today: DayKey { DayKey(.now) }
-    var goal: Nutrients { diary.goal }
+    /// Today's goal.
+    var goal: Nutrients { diary.goal(for: today) }
     var hasGoal: Bool { diary.profile != nil || diary.customKcal != nil }
 
     func summary(_ day: DayKey) -> DaySummary { diary.summary(for: day) }
@@ -147,6 +189,17 @@ final class FoodStore {
     }
 
     func deleteSavedMeal(_ id: UUID) { change { $0.deleteSavedMeal(id) } }
+    func update(_ saved: SavedMeal) { change { $0.update(saved) } }
+
+    // MARK: Recipes
+
+    func save(_ recipe: HomeRecipe) { change { $0.save(recipe) } }
+    func deleteRecipe(_ id: UUID) { change { $0.deleteRecipe(id) } }
+
+    var trainingKcal: Double? {
+        get { stored.trainingKcal }
+        set { change { $0.trainingKcal = newValue } }
+    }
 
     // MARK: Weight
 
@@ -157,7 +210,7 @@ final class FoodStore {
 
     /// Logs today's weight, and saves it to Apple Health when connected.
     func logWeight(_ kg: Double, on day: DayKey) {
-        change { $0.weights[day] = (kg * 10).rounded() / 10 }
+        change { $0.weights[day] = (kg * 100).rounded() / 100 }
         guard let health else { return }
         Task { await health.saveWeight(kg, date: day == today ? .now : day.date()) }
     }

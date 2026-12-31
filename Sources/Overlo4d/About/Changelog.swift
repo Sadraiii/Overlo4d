@@ -28,6 +28,34 @@ enum Changelog {
     }
 
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "0.37", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
+            "Fixed: sleep and body entries could be lost after the app was started in the background on a locked phone.",
+            "Fixed: \"Workout still running\" could arrive while you were still ticking sets.",
+            "Apple Watch: assisted, timed and distance sets are saved properly, you can fill in sets that had no planned numbers, and deload weeks have fewer sets (TestFlight and App Store).",
+            "Siri asks for your weight in your own unit (TestFlight and App Store).",
+            "The monthly report's sets per week are right before the month ends, and the 90-day Health page includes older sleep.",
+        ]),
+        ChangelogEntry(version: "0.36", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
+            "Progress has a new Health page: training, food, water, sleep, weight and activity over 7, 30 or 90 days. Choose what it shows.",
+            "Body weight can be shown in pounds. It follows the weight unit in Settings.",
+            "Food goals can give training days their own calories, and past days keep the goal they had.",
+            "Build your own recipes and log them by the serving. Saved meals can be edited.",
+            "Copy a meal from any earlier day, and see streaks for protein and water.",
+            "Set a target weight for an exercise and follow it on Progress.",
+            "Monthly reports, food in the weekly recap, sets per muscle over 12 weeks and an effort (RPE) chart.",
+            "Replace exercise suggests similar ones first and keeps your rep targets.",
+        ]),
+        ChangelogEntry(version: "0.35", date: DateComponents(year: 2026, month: 12, day: 31), changes: [
+            "All reminders are in one place: Settings › Reminders › Notifications. Tapping one opens the right screen.",
+            "New reminders, all off until you switch them on: water, protein, keeping your streak and a workout left running.",
+            "Training days can each have their own time and plan, and can be added to your calendar.",
+            "Meal reminders skip meals you already logged, and quiet hours keep the app's own nudges away at night.",
+            "New widgets: Today, Recovery, Sleep, Daily dashboard, Milestones and Water.",
+            "Apple Watch app: start a plan, tick sets, feel when rest is over, see your heart rate, and add a watch face complication (TestFlight and App Store).",
+            "A water button on the widget, Siri phrases and Control Center buttons (TestFlight and App Store).",
+            "Built-in exercises keep the same identity on every phone, failed saves are reported, and share images leave Apple Health numbers off unless you switch them on.",
+            "The weight chart includes weights you log in the app, and scanned barcodes work offline afterwards.",
+        ]),
         ChangelogEntry(version: "0.34", date: DateComponents(year: 2026, month: 12, day: 30), changes: [
             "The screen stays awake during a workout. Turn it off in Settings › Training.",
             "After a workout from a plan, Update plan saves what you changed.",

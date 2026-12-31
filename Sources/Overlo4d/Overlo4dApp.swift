@@ -78,7 +78,7 @@ struct Overlo4dApp: App {
     @State private var gym: GymStore
     @State private var rest: RestTimer
     @State private var ui = AppUI()
-    @State private var health = HealthManager()
+    @State private var health: HealthManager
     @State private var clock = IntervalClock()
     @State private var food: FoodStore
     @State private var sleep: SleepStore
@@ -99,14 +99,21 @@ struct Overlo4dApp: App {
         let food = FoodStore()
         let sleep = SleepStore()
         let reps = RepModel()
+        let health = HealthManager()
+        food.health = health
+        _health = State(initialValue: health)
         _gym = State(initialValue: gym)
         _rest = State(initialValue: rest)
         _food = State(initialValue: food)
         _sleep = State(initialValue: sleep)
         _reps = State(initialValue: reps)
+        food.gym = gym
         // Here rather than in a view: a Lock Screen button can launch the app without showing one.
         connectLockScreenControls(gym: gym, rest: rest)
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
+        #if APP_STORE
+        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep)
+        #endif
     }
 
     private func connectIntents(_ actions: QuickActions) {
@@ -115,7 +122,11 @@ struct Overlo4dApp: App {
             guard let url = URL(string: link), let parsed = AppLink.parse(url) else { return "" }
             guard let result = actions.perform(parsed) else {
                 // It opens a screen: leave it for the interface to pick up.
-                LinkInbox.shared.link = parsed
+                if case .start(plan: nil) = parsed {
+                    LinkInbox.shared.link = .start(plan: actions.gym.upNext()?.plan.name)
+                } else {
+                    LinkInbox.shared.link = parsed
+                }
                 return ""
             }
             ReminderScheduler.shared.refresh()
@@ -165,10 +176,15 @@ struct Overlo4dApp: App {
                         .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
                 .preferredColorScheme(AppearanceMode(rawValue: appearance)?.colorScheme)
                 .onAppear {
+                    reloadUnreadableStores()
                     food.health = health
                     bodyStore.health = health
+                    connectWatch()
                 }
                 .onChange(of: ui.dataVersion) { reloadData() }
+                .onChange(of: gym.workouts.count) { food.refreshGoals() }
+                // Pushes "Workout still running" back after each set, and drops it once finished.
+                .onChange(of: gym.activeWorkout?.completedSets.count) { ReminderScheduler.shared.refresh() }
                 .onChange(of: accent) { WidgetCenter.shared.reloadAllTimelines() }
                 .onChange(of: health.isConnected) {
                     Task {
@@ -178,9 +194,16 @@ struct Overlo4dApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reloadUnreadableStores() }
+            #if APP_STORE
+            if phase != .inactive { PhoneWatchBridge.shared.send() }
+            #endif
             // Anything typed in the last moment is written before the app can be suspended.
             if phase != .active { gym.flush() }
-            if phase != .inactive { ReminderScheduler.shared.refresh() }
+            if phase != .inactive {
+                food.refreshGoals()
+                ReminderScheduler.shared.refresh()
+            }
             if phase == .background {
                 backup.backUpIfChanged()
                 #if !APP_STORE
@@ -204,18 +227,35 @@ struct Overlo4dApp: App {
         }
     }
 
-    /// Reads every store's file again after a restore.
+    private func connectWatch() {
+        #if APP_STORE
+        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep)
+        #endif
+    }
+
+    /// A launch in the background while the phone is locked (a notification button, a widget, the
+    /// Watch) can't read the protected files. Read them again before anything is shown or edited.
+    private func reloadUnreadableStores() {
+        guard UIApplication.shared.isProtectedDataAvailable,
+              gym.isUnreadable || food.isUnreadable || sleep.isUnreadable || bodyStore.isUnreadable || programs.isUnreadable
+        else { return }
+        reloadData()
+    }
+
+    /// Reads every store's file again, after a restore or once the phone is unlocked.
     private func reloadData() {
         gym.cancelPendingSave()
         gym = GymStore()
         connectLockScreenControls(gym: gym, rest: rest)
         food = FoodStore()
+        food.gym = gym
         sleep = SleepStore()
         bodyStore = BodyStore()
         programs = ProgramStore()
         reps.reload()
         food.health = health
         bodyStore.health = health
+        connectWatch()
         food.scheduleFastNotification()
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
         ReminderScheduler.shared.refresh()

@@ -119,7 +119,10 @@ struct NotificationSettingsView: View {
     private var trainingSection: some View {
         ReminderSection(title: "Training") {
             ReminderToggle(title: "Training days", detail: "A reminder on the days you plan to train.", isOn: $trainingOn)
-            if trainingOn { TrainingScheduleRows(schedule: scheduleBinding, plans: gym.plans.map { ($0.id, $0.name) }) }
+            if trainingOn {
+                TrainingScheduleRows(schedule: scheduleBinding, plans: gym.plans.map { ($0.id, $0.name) })
+                CalendarButtons(schedule: scheduleBinding.wrappedValue, plans: gym.plans.map { ($0.id, $0.name) })
+            }
             ReminderDivider()
             ReminderRow(title: "After a break") {
                 Picker("After a break", selection: $breakNudgeDays) {

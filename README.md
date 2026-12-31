@@ -25,6 +25,8 @@ Gym tracker for iPhone.
 - Body measurements and progress photos, compared side by side or with a slider
 - Apple Health and Apple Watch workouts
 - Home Screen, Lock Screen and StandBy widgets, and a rest timer Live Activity
+- Reminders for training, meals, water and sleep, with quiet hours
+- Apple Watch app, Siri and Control Center actions (TestFlight and App Store builds)
 
 <img src="docs/images/widgets.png" alt="Widgets">
 - Export to CSV, text or JSON

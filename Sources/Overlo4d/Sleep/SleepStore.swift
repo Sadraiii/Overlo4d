@@ -92,24 +92,31 @@ final class SleepStore {
         didSet { UserDefaults.standard.set(caffeineReminderOn, forKey: "sleep.caffeineCutoff"); remindersChanged() }
     }
 
+    /// The file couldn't be read at launch, so nothing is saved until the store is loaded again.
+    @ObservationIgnored private(set) var isUnreadable = false
+
     private static let fileURL = URL.documentsDirectory.appending(path: "sleep.json")
 
     init() {
         var file = File()
-        if let raw = try? Data(contentsOf: Self.fileURL) {
-            if let decoded = try? JSONDecoder().decode(File.self, from: raw) {
-                file = decoded
-            } else {
-                // Kept for recovery instead of being overwritten by the next save.
-                StoreFile.setAside(Self.fileURL, stamp: String(Int(Date.now.timeIntervalSince1970)))
-            }
+        var unreadable = false
+        switch StoreFile.load(File.self, from: Self.fileURL) {
+        case .value(let saved): file = saved
+        case .empty: break
+        case .unreadable: unreadable = true
         }
         self.file = file
+        isUnreadable = unreadable
     }
 
     // MARK: Nights
 
     var goal: TimeInterval { goalHours * 3600 }
+
+    /// Hand-logged nights together with `health`, for charts that reach further back than `nights`.
+    func nights(health: [SleepNight]) -> [SleepNight] {
+        SleepAnalysis.combine(health: health, manual: file.logs)
+    }
 
     /// Every night, newest first, with check-ins and automatic tags applied.
     var nights: [SleepNight] {
@@ -290,6 +297,7 @@ final class SleepStore {
     }
 
     private func save() {
+        guard !isUnreadable else { return }
         DataWriter.write(file, to: Self.fileURL, options: [.atomic, .completeFileProtection])
     }
 }

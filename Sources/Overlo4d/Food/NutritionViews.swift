@@ -304,12 +304,12 @@ struct CalorieBalanceLine: View {
     }
 
     private func kgText(_ kg: Double) -> String {
-        "\(kg < 0 ? "−" : "+")\(abs(kg).formatted(.number.precision(.fractionLength(1)))) kg"
+        "\(kg < 0 ? "−" : "+")\(Units.weight.fromKg(abs(kg)).formatted(.number.precision(.fractionLength(1)))) \(Fmt.unit)"
     }
 
     private var planText: String {
         guard let profile, profile.goal != .maintain else { return "." }
         let verb = profile.goal == .lose ? "lose" : "gain"
-        return ". Your plan is to \(verb) \(profile.weeklyRateKg.formatted()) kg a week."
+        return ". Your plan is to \(verb) \(Fmt.body(profile.weeklyRateKg)) a week."
     }
 }

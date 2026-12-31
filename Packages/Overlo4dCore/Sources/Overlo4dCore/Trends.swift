@@ -45,6 +45,14 @@ public struct PeriodTotals: Sendable, Equatable {
 
     public init() {}
 
+    public init(_ sessions: [SessionSummary]) {
+        workouts = sessions.count
+        duration = sessions.reduce(0) { $0 + $1.duration }
+        volume = sessions.reduce(0) { $0 + $1.volume }
+        sets = sessions.reduce(0) { $0 + $1.sets }
+        records = sessions.reduce(0) { $0 + $1.records }
+    }
+
     public var averageDuration: TimeInterval { workouts > 0 ? duration / Double(workouts) : 0 }
 }
 
@@ -100,15 +108,9 @@ public enum Trends {
     }
 
     static func totals(_ sessions: [SessionSummary], in interval: DateInterval, includeEnd: Bool) -> PeriodTotals {
-        var totals = PeriodTotals()
-        for session in sessions where session.start >= interval.start && (includeEnd ? session.start <= interval.end : session.start < interval.end) {
-            totals.workouts += 1
-            totals.duration += session.duration
-            totals.volume += session.volume
-            totals.sets += session.sets
-            totals.records += session.records
-        }
-        return totals
+        PeriodTotals(sessions.filter {
+            $0.start >= interval.start && (includeEnd ? $0.start <= interval.end : $0.start < interval.end)
+        })
     }
 
     /// Change from `before` to `now` as a fraction (0.2 = up 20 %), nil when there is nothing to compare with.

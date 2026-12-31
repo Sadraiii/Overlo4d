@@ -408,13 +408,14 @@ struct LogBodySheet: View {
     @State private var loaded = false
 
     private var day: DayKey { DayKey(date) }
+    private var loggedWeight: Double? { food.diary.weights[day] ?? food.weights.last { $0.day == day }?.kg }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
-                    row("Weight", unit: "kg", value: $weight)
+                    row("Weight", unit: Fmt.unit, value: $weight)
                 }
                 .cardRow()
 
@@ -512,7 +513,7 @@ struct LogBodySheet: View {
         let entry = store.entry(on: day)
         values = entry?.values ?? [:]
         note = entry?.note ?? ""
-        weight = food.diary.weights[day] ?? food.weights.last { $0.day == day }?.kg
+        weight = loggedWeight.map(Fmt.bodyInput)
     }
 
     private func save() {
@@ -524,8 +525,8 @@ struct LogBodySheet: View {
         }
         let id = store.log.entries.first { $0.day == day }?.id ?? UUID()
         store.save(BodyEntry(id: id, day: day, values: kept, note: note.trimmingCharacters(in: .whitespacesAndNewlines)))
-        if let weight, (25...350).contains(weight), weight != food.weights.last(where: { $0.day == day })?.kg {
-            food.logWeight(weight, on: day)
+        if let weight, weight != loggedWeight.map(Fmt.bodyInput), (25...350).contains(Units.weight.toKg(weight)) {
+            food.logWeight(Units.weight.toKg(weight), on: day)
         }
         dismiss()
     }

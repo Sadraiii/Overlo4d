@@ -166,13 +166,17 @@ extension FoodDiary {
     /// Nutrition over the `days` days ending with `last`, averaged over the days with food logged.
     public func report(days: Int, endingOn last: DayKey) -> NutritionReport {
         let first = last.adding(days: -(days - 1))
-        return NutritionReport(entries: entries.filter { $0.day >= first && $0.day <= last }, goal: goal)
+        let included = entries.filter { $0.day >= first && $0.day <= last }
+        // Days can have different goals, so compare with the average of the days that have food.
+        let goals = Set(included.map(\.day)).map { goal(for: $0) }
+        let average = goals.isEmpty ? goal(for: last) : goals.reduce(.zero, +).scaled(by: 1 / Double(goals.count))
+        return NutritionReport(entries: included, goal: average)
     }
 
     /// The calorie balance over the `days` days ending with `last`, leaving out `today` (it isn't over yet) and days with nothing logged.
     public func balance(days: Int = 7, endingOn last: DayKey, today: DayKey) -> CalorieBalance {
         let logged = (0..<days).map { last.adding(days: -$0) }.filter { $0 != today && !entries(on: $0).isEmpty }
-        let summaries = logged.map { summary(for: $0) }
+        let summaries = logged.map { summary(for: $0, today: today) }
         return CalorieBalance(
             loggedDays: logged.count,
             eaten: summaries.reduce(0) { $0 + $1.eaten.kcal },

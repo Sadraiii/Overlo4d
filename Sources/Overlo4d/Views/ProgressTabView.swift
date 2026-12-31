@@ -12,6 +12,7 @@ struct ProgressTabView: View {
 
     enum Page: String, CaseIterable, Identifiable {
         case overview = "Overview"
+        case health = "Health"
         case exercises = "Exercises"
         var id: String { rawValue }
     }
@@ -26,6 +27,12 @@ struct ProgressTabView: View {
                 case .overview:
                     ScrollView {
                         ProgressOverview()
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 24)
+                    }
+                case .health:
+                    ScrollView {
+                        HealthPage()
                             .padding(.horizontal, 16)
                             .padding(.bottom, 24)
                     }
@@ -56,10 +63,13 @@ struct ProgressTabView: View {
             .navigationTitle("Progress")
             .navigationDestination(for: ExerciseDef.self) { ExerciseDetailView(exercise: $0) }
             .navigationDestination(for: RecapRoute.self) { RecapView(weekStart: $0.weekStart) }
+            .navigationDestination(for: MonthRoute.self) { MonthlyReportView(month: $0.month) }
+            .navigationDestination(for: RecoveryRoute.self) { _ in RecoveryView() }
+            .navigationDestination(for: BodyRoute.self) { _ in BodyView() }
             .toolbar {
                 if page == .exercises {
                     Button("New exercise", systemImage: "plus") { showingCreate = true }
-                } else {
+                } else if page == .overview {
                     Button("Share week", systemImage: "square.and.arrow.up") { sharingWeek = true }
                 }
             }
@@ -153,7 +163,7 @@ struct ProgressOverview: View {
                         .foregroundStyle(Theme.accent)
                         .background(Theme.accentSoft, in: .rect(cornerRadius: 10))
                         .accessibilityHidden(true)
-                    Text("Weekly recaps").font(Typo.body(15, .semibold))
+                    Text("Weekly and monthly recaps").font(Typo.body(15, .semibold))
                     Spacer()
                     Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink3)
                 }
@@ -175,6 +185,8 @@ struct ProgressOverview: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card()
             }
+
+            LiftGoalsCard()
 
             TrendsSection()
 
@@ -265,6 +277,7 @@ struct ProgressOverview: View {
                     ? "Average working sets per week, since your first workout"
                     : "Average working sets per week, last 4 weeks")
                     .card()
+                MuscleTrendCard()
             }
 
             if !gym.workouts.isEmpty {

@@ -9,6 +9,8 @@ struct ExercisePicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Pick one exercise and close at once (used to replace an exercise).
     var single = false
+    /// The exercise being replaced, to suggest stand-ins for it.
+    var replacing: ExerciseDef?
     let onAdd: ([ExerciseDef]) -> Void
 
     @State private var search = ""
@@ -22,7 +24,10 @@ struct ExercisePicker: View {
 
     var body: some View {
         NavigationStack {
-            ExerciseList(search: search) { exercise in
+            ExerciseList(
+                search: search,
+                suggested: replacing.map { ExerciseSubstitutes.suggestions(for: $0, in: gym.exercises) } ?? []
+            ) { exercise in
                 Button {
                     if single {
                         onAdd([exercise])
@@ -87,6 +92,8 @@ struct ExercisePicker: View {
 struct ExerciseList<Row: View>: View {
     @Environment(GymStore.self) private var gym
     let search: String
+    /// Shown above everything else while nothing narrows the list.
+    var suggested: [ExerciseDef] = []
     @ViewBuilder let row: (ExerciseDef) -> Row
 
     @State private var group: MuscleGroup?
@@ -95,8 +102,10 @@ struct ExerciseList<Row: View>: View {
     private static var recentLimit: Int { 8 }
 
     /// The exercises from the latest workouts, shown first while nothing narrows the list.
+    private var isUnfiltered: Bool { ExerciseSearch.Query(search).isEmpty && group == nil && equipment == nil }
+
     private var recent: [ExerciseDef] {
-        guard ExerciseSearch.Query(search).isEmpty, group == nil, equipment == nil else { return [] }
+        guard isUnfiltered else { return [] }
         var seen: Set<UUID> = []
         var found: [ExerciseDef] = []
         for exercise in gym.workouts.lazy.flatMap(\.exercises) {
@@ -131,6 +140,14 @@ struct ExerciseList<Row: View>: View {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+
+            if isUnfiltered && !suggested.isEmpty {
+                Section {
+                    ForEach(suggested) { row($0) }
+                } header: {
+                    Text("Similar exercises").eyebrow(11)
+                }
+            }
 
             if !recent.isEmpty {
                 Section {

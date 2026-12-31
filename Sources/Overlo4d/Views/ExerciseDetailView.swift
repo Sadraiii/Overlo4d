@@ -20,12 +20,13 @@ struct ExerciseDetailView: View {
         case assistance = "Assistance"
         case distance = "Distance"
         case pace = "Pace"
+        case effort = "Effort"
 
         var id: String { rawValue }
 
         static func metrics(for kind: ExerciseKind) -> [ChartMetric] {
             switch kind {
-            case .weightReps: [.heaviest, .oneRepMax, .volume]
+            case .weightReps: [.heaviest, .oneRepMax, .volume, .effort]
             case .repsOnly: [.reps]
             case .duration: [.time]
             case .weightedBodyweight: [.heaviest, .reps]
@@ -55,6 +56,9 @@ struct ExerciseDetailView: View {
             case .volume:
                 let volume = sets.reduce(0) { $0 + $1.volume }
                 return volume > 0 ? volume : nil
+            case .effort:
+                let rated = sets.compactMap(\.rpe)
+                return rated.isEmpty ? nil : rated.reduce(0, +) / Double(rated.count)
             case .reps:
                 let reps = sets.compactMap(\.reps)
                 return reps.isEmpty ? nil : Double(reps.reduce(0, +))
@@ -81,6 +85,7 @@ struct ExerciseDetailView: View {
             case .time: ""
             case .distance: "km"
             case .pace: "/km"
+            case .effort: "RPE"
             }
         }
 
@@ -148,19 +153,22 @@ struct ExerciseDetailView: View {
 
                     VStack(alignment: .leading, spacing: 12) {
                         if metrics.count > 1 {
-                            HStack(spacing: 6) {
-                                ForEach(metrics) { option in
-                                    let isOn = option == selected
-                                    Button(option.rawValue) { withAnimation(.snappy) { metric = option } }
-                                        .font(Typo.body(13, .semibold))
-                                        .foregroundStyle(isOn ? Theme.paper : Theme.ink2)
-                                        .padding(.horizontal, 12)
-                                        .frame(minHeight: 34)
-                                        .background(isOn ? Theme.ink : .clear, in: .capsule)
-                                        .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line2, lineWidth: 1))
-                                        .buttonStyle(.plain)
+                            ScrollView(.horizontal) {
+                                HStack(spacing: 6) {
+                                    ForEach(metrics) { option in
+                                        let isOn = option == selected
+                                        Button(option.rawValue) { withAnimation(.snappy) { metric = option } }
+                                            .font(Typo.body(13, .semibold))
+                                            .foregroundStyle(isOn ? Theme.paper : Theme.ink2)
+                                            .padding(.horizontal, 12)
+                                            .frame(minHeight: 34)
+                                            .background(isOn ? Theme.ink : .clear, in: .capsule)
+                                            .overlay(Capsule().strokeBorder(isOn ? .clear : Theme.line2, lineWidth: 1))
+                                            .buttonStyle(.plain)
+                                    }
                                 }
                             }
+                            .scrollIndicators(.hidden)
                         }
                         if let latest = points.last {
                             HStack(alignment: .lastTextBaseline, spacing: 6) {
@@ -189,6 +197,10 @@ struct ExerciseDetailView: View {
                         .animation(.snappy, value: selected)
                     }
                     .card()
+
+                    if exercise.kind == .weightReps || exercise.kind == .weightedBodyweight {
+                        LiftGoalCard(exercise: exercise)
+                    }
 
                     if exercise.kind == .weightReps {
                         ForecastCard(exercise: exercise)

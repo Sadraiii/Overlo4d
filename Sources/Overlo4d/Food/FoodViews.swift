@@ -463,6 +463,7 @@ struct MealSection: View {
 
     @State private var naming = false
     @State private var mealName = ""
+    @State private var copying = false
 
     var body: some View {
         let entries = food.entries(day, meal: meal)
@@ -488,6 +489,9 @@ struct MealSection: View {
                         Button("Copy from \(Fmt.day(day.adding(days: -1)).lowercased())", systemImage: "doc.on.doc") {
                             _ = food.copy(meal: meal, from: day.adding(days: -1), to: day)
                         }
+                    }
+                    if !food.diary.days(with: meal, excluding: day, limit: 1).isEmpty {
+                        Button("Copy from another day", systemImage: "calendar") { copying = true }
                     }
                     if !entries.isEmpty {
                         Button("Save as meal", systemImage: "square.and.arrow.down") {
@@ -518,6 +522,7 @@ struct MealSection: View {
                 .padding(.leading, 6)
                 .accessibilityLabel("Add to \(meal.label)")
                 .accessibilityHint("Touch and hold for more options")
+                .sheet(isPresented: $copying) { CopyMealSheet(meal: meal, day: day) }
                 .alert("Save as meal", isPresented: $naming) {
                     TextField("Name, e.g. Usual breakfast", text: $mealName)
                     Button("Save") { _ = food.saveMeal(named: mealName, from: meal, on: day) }
@@ -609,7 +614,7 @@ struct CalorieWeekCard: View {
                         x: .value("Day", item.day.date(), unit: .day),
                         y: .value("kcal", item.kcal)
                     )
-                    .foregroundStyle(item.kcal > goal * 1.05 ? Theme.hot : Theme.accent)
+                    .foregroundStyle(item.kcal > food.diary.goal(for: item.day).kcal * 1.05 ? Theme.hot : Theme.accent)
                     .cornerRadius(4)
                 }
                 RuleMark(y: .value("Goal", goal))
@@ -628,14 +633,19 @@ struct CalorieWeekCard: View {
 
             CalorieBalanceLine(balance: food.diary.balance(endingOn: endingOn, today: food.today), profile: food.diary.profile)
 
-            let streak = food.diary.streak(today: food.today)
-            if streak > 1 {
-                Label("\(streak) days logged in a row", systemImage: "flame.fill")
-                    .font(Typo.body(13, .semibold))
-                    .foregroundStyle(Theme.hot)
-            }
+            streakLine(food.diary.streak(today: food.today), "days logged in a row", symbol: "flame.fill")
+            streakLine(food.diary.proteinStreak(today: food.today), "days of hitting your protein", symbol: "bolt.fill")
+            streakLine(food.diary.waterStreak(today: food.today), "days of reaching your water", symbol: "drop.fill")
         }
         .card(padding: 14)
+    }
+
+    @ViewBuilder private func streakLine(_ days: Int, _ text: String, symbol: String) -> some View {
+        if days > 1 {
+            Label("\(days) \(text)", systemImage: symbol)
+                .font(Typo.body(13, .semibold))
+                .foregroundStyle(Theme.hot)
+        }
     }
 }
 
@@ -660,13 +670,13 @@ struct WeightCard: View {
 
             if let last = points.last {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    Text(last.kg.formatted(.number.precision(.fractionLength(1))))
+                    Text(Fmt.bodyValue(last.kg))
                         .font(Typo.display(40))
                         .monospacedDigit()
-                    Text("kg").eyebrow(13)
+                    Text(Fmt.unit).eyebrow(13)
                     Spacer()
                     if let trend = WeightLog.weeklyTrend(points, endingOn: food.today) {
-                        Text("\(trend >= 0 ? "+" : "")\(trend.formatted(.number.precision(.fractionLength(1)))) kg/week")
+                        Text("\(trend >= 0 ? "+" : "")\(Units.weight.fromKg(trend).formatted(.number.precision(.fractionLength(1)))) \(Fmt.unit)/week")
                             .font(Typo.body(13, .semibold))
                             .foregroundStyle(Theme.ink2)
                     }
@@ -675,15 +685,15 @@ struct WeightCard: View {
                 if recent.count >= 2 {
                     Chart {
                         ForEach(recent, id: \.day) { point in
-                            LineMark(x: .value("Day", point.day.date(), unit: .day), y: .value("kg", point.kg))
+                            LineMark(x: .value("Day", point.day.date(), unit: .day), y: .value(Fmt.unit, Units.weight.fromKg(point.kg)))
                                 .foregroundStyle(Theme.accent)
                                 .interpolationMethod(.monotone)
-                            PointMark(x: .value("Day", point.day.date(), unit: .day), y: .value("kg", point.kg))
+                            PointMark(x: .value("Day", point.day.date(), unit: .day), y: .value(Fmt.unit, Units.weight.fromKg(point.kg)))
                                 .foregroundStyle(Theme.accent)
                                 .symbolSize(18)
                         }
                         if let target = food.profile?.targetKg {
-                            RuleMark(y: .value("Goal", target))
+                            RuleMark(y: .value("Goal", Units.weight.fromKg(target)))
                                 .foregroundStyle(Theme.good)
                                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         }
@@ -720,19 +730,12 @@ struct WeightCard: View {
     }
 
     static func progressText(_ progress: WeightProgress) -> String {
-        if progress.isReached { return "Goal of \(Fmt.weight(progress.target)) kg reached." }
-        var text = "\(Fmt.weight(abs(progress.remaining).rounded(toPlaces: 1))) kg to go to \(Fmt.weight(progress.target)) kg"
+        if progress.isReached { return "Goal of \(Fmt.body(progress.target)) reached." }
+        var text = "\(Fmt.body(abs(progress.remaining))) to go to \(Fmt.body(progress.target))"
         if let date = progress.projectedDate(from: .now) {
             text += ", around \(date.formatted(.dateTime.day().month(.abbreviated).year()))"
         }
         return text + "."
-    }
-}
-
-private extension Double {
-    func rounded(toPlaces places: Int) -> Double {
-        let scale = pow(10, Double(places))
-        return (self * scale).rounded() / scale
     }
 }
 
@@ -741,20 +744,25 @@ struct LogWeightSheet: View {
     @Environment(FoodStore.self) private var food
     @Environment(HealthManager.self) private var health
     @Environment(\.dismiss) private var dismiss
-    @State private var kg: Double? = nil
+    /// In the chosen unit.
+    @State private var typed: Double? = nil
+
+    private var kg: Double? { typed.map(Units.weight.toKg) }
+    private static let validKg = 25.0...350.0
+    private var isValid: Bool { kg.map(Self.validKg.contains) ?? false }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .lastTextBaseline, spacing: 8) {
-                        NumberField(value: $kg, placeholder: "0", decimal: true)
+                        NumberField(value: $typed, placeholder: "0", decimal: true)
                             .frame(width: 140)
-                            .accessibilityLabel("Weight in kilograms")
-                        Text("kg").eyebrow(13)
+                            .accessibilityLabel("Weight in \(Units.weight.name.lowercased())")
+                        Text(Fmt.unit).eyebrow(13)
                     }
-                    if let kg, kg < 25 || kg > 350 {
-                        Text("Enter a weight between 25 and 350 kg.")
+                    if typed != nil, !isValid {
+                        Text("Enter a weight between \(Fmt.body(Self.validKg.lowerBound)) and \(Fmt.body(Self.validKg.upperBound)).")
                             .font(Typo.body(13))
                             .foregroundStyle(Theme.danger)
                     }
@@ -762,11 +770,11 @@ struct LogWeightSheet: View {
                         .font(Typo.body(13))
                         .foregroundStyle(Theme.ink3)
                     Button("Save") {
-                        if let kg, kg >= 25, kg <= 350 { food.logWeight(kg, on: food.today) }
+                        if let kg, isValid { food.logWeight(kg, on: food.today) }
                         dismiss()
                     }
                     .buttonStyle(.bigPrimary)
-                    .disabled((kg ?? 0) < 25 || (kg ?? 0) > 350)
+                    .disabled(!isValid)
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -781,7 +789,7 @@ struct LogWeightSheet: View {
                     Button("Close", systemImage: "xmark") { dismiss() }
                 }
             }
-            .onAppear { kg = food.weights.last?.kg }
+            .onAppear { typed = (food.weights.last?.kg).map(Fmt.bodyInput) }
         }
         .presentationDetents([.medium, .large])
     }

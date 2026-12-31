@@ -47,3 +47,39 @@ private func text(_ url: URL) throws -> String {
         #expect(try text(moved) == "not json")
     }
 }
+
+struct StoreFileLoadTests {
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    init() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    private var file: URL { folder.appendingPathComponent("sleep.json") }
+
+    private func load() -> StoreFile.Loaded<[Int]> { StoreFile.load([Int].self, from: file) }
+
+    @Test func aMissingFileIsEmpty() {
+        guard case .empty = load() else { Issue.record("expected empty"); return }
+    }
+
+    @Test func aGoodFileIsRead() throws {
+        try Data("[1,2]".utf8).write(to: file)
+        guard case .value(let value) = load() else { Issue.record("expected a value"); return }
+        #expect(value == [1, 2])
+    }
+
+    @Test func aDamagedFileIsSetAside() throws {
+        try Data("nonsense".utf8).write(to: file)
+        guard case .empty = load() else { Issue.record("expected empty"); return }
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        #expect(names.count == 1 && names[0].hasPrefix("sleep-unreadable-"))
+    }
+
+    /// A locked phone: the file exists but reading fails. A folder in its place does the same here.
+    @Test func aFileThatCannotBeOpenedIsLeftInPlace() throws {
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        guard case .unreadable = load() else { Issue.record("expected unreadable"); return }
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+}

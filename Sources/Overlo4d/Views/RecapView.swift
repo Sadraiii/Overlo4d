@@ -9,6 +9,7 @@ struct RecapRoute: Hashable {
 
 struct RecapView: View {
     @Environment(GymStore.self) private var gym
+    @Environment(FoodStore.self) private var food
     let weekStart: Date
 
     @State private var sharing = false
@@ -81,6 +82,13 @@ struct RecapView: View {
                     RecapTile(label: "Sets", value: "\(recap.totals.sets)",
                               change: change(Double(recap.totals.sets - recap.previous.sets))) { "\(Int($0))" }
                 }
+
+                NutritionPeriodCard(
+                    period: NutritionPeriod(diary: food.diary, days: DayKey.days(in: recap.week), today: food.today),
+                    previous: NutritionPeriod(
+                        diary: food.diary, days: DayKey.days(in: recap.week).map { $0.adding(days: -7) }, today: food.today
+                    )
+                )
 
                 if recap.totals.activities > 0 {
                     HStack(spacing: 12) {
@@ -184,9 +192,31 @@ struct RecapTile: View {
 
 /// Every week with a workout, newest first.
 struct RecapListView: View {
+    enum Page: String, CaseIterable, Identifiable {
+        case weeks = "Weeks"
+        case months = "Months"
+        var id: String { rawValue }
+    }
+
     @Environment(GymStore.self) private var gym
+    @State private var page = Page.weeks
 
     var body: some View {
+        VStack(spacing: 0) {
+            Segmented(selection: $page)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            switch page {
+            case .weeks: weekList
+            case .months: MonthList()
+            }
+        }
+        .background(ScreenBackground())
+        .navigationTitle("Recaps")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var weekList: some View {
         let weeks = Recaps.weeks(with: gym.sessionSummaries)
         return List(weeks, id: \.self) { start in
             let end = Calendar.current.date(byAdding: .day, value: 6, to: start) ?? start
@@ -215,8 +245,6 @@ struct RecapListView: View {
                 )
             }
         }
-        .navigationTitle("Weekly recaps")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
