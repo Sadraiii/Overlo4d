@@ -1,0 +1,31 @@
+# Temporary: pictures of the widgets and Watch screens. Removed after use.
+name: Shots
+on:
+  push:
+    branches: [claude/project-thread-ul450e]
+    paths: ["scripts/shots/**", ".github/workflows/shots.yml"]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          XCODE=$(for APP in /Applications/Xcode_*.app; do realpath "$APP"; done | grep -v -i -E "beta|candidate" | sort -u -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          brew install xcodegen
+          python3 scripts/shots/prepare.py
+          cp scripts/shots/shots.yml Shots.yml
+          xcodegen generate --spec Shots.yml
+      - name: iPhone pictures
+        run: bash scripts/shots/run.sh PhoneShots iOS "iPhone.*Pro Max" com.example.shots reps
+      - name: Push the pictures to this branch
+        if: always()
+        run: |
+          [ -d shots-out ] || exit 0
+          mkdir -p shots && cp shots-out/*.png shots/
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add shots && git commit -qm "Widget pictures" && git pull -q --rebase && git push -q
