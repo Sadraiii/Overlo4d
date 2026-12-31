@@ -13,6 +13,15 @@ struct Overlo4dWidgets: WidgetBundle {
         FoodWidget()
         RepsWidget()
         WorkoutLiveActivity()
+        TodayWidget()
+        RecoveryWidget()
+        SleepWidget()
+        DashboardWidget()
+        MilestonesWidget()
+        WaterWidget()
+        #if APP_STORE
+        Overlo4dControls().body
+        #endif
     }
 }
 

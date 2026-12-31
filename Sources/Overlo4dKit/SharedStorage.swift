@@ -5,6 +5,12 @@ public enum WidgetKind {
     public static let reps = "PlusUltraReps"
     public static let training = "PlusUltraTraining"
     public static let food = "OverloadFood"
+    public static let today = "Overlo4dToday"
+    public static let recovery = "Overlo4dRecovery"
+    public static let sleep = "Overlo4dSleep"
+    public static let dashboard = "Overlo4dDashboard"
+    public static let milestones = "Overlo4dMilestones"
+    public static let water = "Overlo4dWater"
 }
 
 /// JSON files in the App Group container, shared between the app and the widgets.
@@ -12,6 +18,7 @@ public enum SharedStorage {
     public static let repsFile = "reps.json"
     public static let activityFile = "activity.json"
     public static let foodFile = "food-widget.json"
+    public static let dayFile = "day.json"
 
     /// xtool rewrites App Group IDs at signing time (e.g. `group.XTL-ABCD1234.com.mahmud.plusultra`),
     /// so the real ID is read from the bundle's provisioning profile rather than hardcoded.

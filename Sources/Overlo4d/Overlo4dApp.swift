@@ -109,10 +109,29 @@ struct Overlo4dApp: App {
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
     }
 
+    private func connectIntents(_ actions: QuickActions) {
+        #if APP_STORE
+        QuickIntentHandler.run = { link in
+            guard let url = URL(string: link), let parsed = AppLink.parse(url) else { return "" }
+            guard let result = actions.perform(parsed) else {
+                // It opens a screen: leave it for the interface to pick up.
+                LinkInbox.shared.link = parsed
+                return ""
+            }
+            ReminderScheduler.shared.refresh()
+            switch result {
+            case .done(let message), .failed(let message): return message
+            }
+        }
+        #endif
+    }
+
     private func connectReminders(gym: GymStore, food: FoodStore, sleep: SleepStore, rest: RestTimer, reps: RepModel) {
         ReminderScheduler.shared.connect(gym: gym, food: food, sleep: sleep)
+        let actions = QuickActions(gym: gym, food: food, rest: rest, reps: reps)
+        connectIntents(actions)
         NotificationDelegate.shared.logWater = {
-            _ = QuickActions(gym: gym, food: food, rest: rest, reps: reps).perform(.water(glasses: 1))
+            _ = actions.perform(.water(glasses: 1))
             ReminderScheduler.shared.refresh()
         }
     }
@@ -168,6 +187,7 @@ struct Overlo4dApp: App {
                 PeptideReminders.refreshFromDisk()
                 #endif
                 // Leave the widgets showing exactly what the app last showed.
+                DaySnapshotWriter.write(gym: gym, sleep: sleep)
                 WidgetCenter.shared.reloadAllTimelines()
             }
             // Pick up the new day (and any widget-side changes) when returning to the app.
@@ -178,6 +198,8 @@ struct Overlo4dApp: App {
                 await HealthSync.refresh(gym: gym, health: health)
                 sleep.updateContext(gym: gym, food: food)
                 await sleep.refresh(health: health)
+                DaySnapshotWriter.write(gym: gym, sleep: sleep)
+                WidgetCenter.shared.reloadAllTimelines()
             }
         }
     }
@@ -197,6 +219,7 @@ struct Overlo4dApp: App {
         food.scheduleFastNotification()
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
         ReminderScheduler.shared.refresh()
+        DaySnapshotWriter.write(gym: gym, sleep: sleep)
         WidgetCenter.shared.reloadAllTimelines()
         Task {
             await HealthSync.refresh(gym: gym, health: health)
