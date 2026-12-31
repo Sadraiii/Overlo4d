@@ -56,6 +56,8 @@ struct WorkoutLiveActivity: Widget {
             .keylineTint(Theme.accent)
             .widgetURL(phase.link)
         }
+        // Shown in the Apple Watch Smart Stack.
+        .supplementalActivityFamilies([.small])
     }
 }
 
@@ -277,11 +279,21 @@ struct MinimalIndicator: View {
 }
 
 struct LockScreenActivityView: View {
+    @Environment(\.activityFamily) private var family
     let context: ActivityViewContext<WorkoutActivityAttributes>
     let phase: WorkoutActivityPhase
 
     var body: some View {
         let name = context.attributes.workoutName
+        if family == .small {
+            WatchStackView(state: context.state, phase: phase, startedAt: context.attributes.startedAt)
+        } else {
+            banner(named: name)
+        }
+    }
+
+    @ViewBuilder
+    private func banner(named name: String) -> some View {
         switch phase {
         case .resting(let rest):
             RestBanner(state: context.state, workoutName: name, rest: rest)
@@ -336,6 +348,37 @@ struct LockScreenActivityView: View {
                 .multilineTextAlignment(.trailing)
                 .frame(width: 112, alignment: .trailing)
         }
+    }
+}
+
+/// The Live Activity on an Apple Watch: the exercise, its next set and the time that matters.
+struct WatchStackView: View {
+    let state: WorkoutActivityAttributes.ContentState
+    let phase: WorkoutActivityPhase
+    let startedAt: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Label(phase.label, systemImage: phase.symbol)
+                    .foregroundStyle(phase.tint)
+                Spacer(minLength: 4)
+                Text("\(state.setsDone)/\(state.setsTotal)").foregroundStyle(.secondary)
+            }
+            .font(Typo.body(12, .semibold))
+            Text(state.exerciseName ?? "All sets done")
+                .font(Typo.body(15, .bold))
+            HStack(alignment: .lastTextBaseline) {
+                Text(state.setLine ?? "")
+                    .font(Typo.body(12))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                BigTime(phase: phase, startedAt: startedAt)
+                    .scaleEffect(0.7, anchor: .bottomTrailing)
+            }
+        }
+        .lineLimit(1)
+        .padding(10)
     }
 }
 

@@ -37,6 +37,12 @@ struct TrainingScheduleTests {
         #expect(schedule.slots == [.init(weekday: 2, minutes: 120), .init(weekday: 4, minutes: 180)])
     }
 
+    @Test func groupsDaysSharingATimeAndPlan() {
+        var schedule = TrainingSchedule(weekdays: [2, 4, 6], minutes: 1020)
+        schedule.set(.init(weekday: 4, minutes: 420))
+        #expect(schedule.groups.map(\.weekdays) == [[2, 6], [4]])
+    }
+
     @Test func upcomingSkipsPastTimesAndATrainedToday() {
         let schedule = TrainingSchedule(weekdays: [2, 4], minutes: 17 * 60)
         #expect(schedule.upcoming(now: date(6), trainedToday: false, horizonDays: 7, calendar: calendar).map(\.date)

@@ -47,6 +47,19 @@ public struct TrainingSchedule: Codable, Sendable, Equatable {
         slots.removeAll { $0.weekday == weekday }
     }
 
+    /// Days that share a time and plan, so each group can be one repeating calendar event.
+    public var groups: [(weekdays: [Int], minutes: Int, planID: UUID?)] {
+        var groups: [(weekdays: [Int], minutes: Int, planID: UUID?)] = []
+        for slot in slots {
+            if let index = groups.firstIndex(where: { $0.minutes == slot.minutes && $0.planID == slot.planID }) {
+                groups[index].weekdays.append(slot.weekday)
+            } else {
+                groups.append(([slot.weekday], slot.minutes, slot.planID))
+            }
+        }
+        return groups
+    }
+
     /// When the scheduled sessions start in the next `horizonDays`, soonest first, leaving out
     /// times already past and today once a workout was done.
     public func upcoming(now: Date, trainedToday: Bool, horizonDays: Int, calendar: Calendar = .current) -> [(date: Date, slot: Slot)] {
