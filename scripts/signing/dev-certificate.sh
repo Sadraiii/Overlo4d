@@ -28,7 +28,7 @@ case "${1:-}" in
     # -legacy: macOS cannot read the encryption OpenSSL 3 uses by default.
     openssl pkcs12 -export -legacy -inkey "$dir/development.key" -in "$dir/development.pem" \
       -out "$dir/development.p12" -passout "file:$dir/password.txt"
-    base64 "$dir/development.p12" | tr -d '\n' > "$dir/development.p12.base64"
+    base64 < "$dir/development.p12" | tr -d '\n' > "$dir/development.p12.base64"
     echo "Add two secrets at https://github.com/Sadraiii/Overlo4d/settings/secrets/actions"
     echo "  DEV_CERT_P12_BASE64  the contents of $dir/development.p12.base64"
     echo "  DEV_CERT_PASSWORD    the contents of $dir/password.txt"
