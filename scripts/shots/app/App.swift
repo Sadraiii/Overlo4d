@@ -42,19 +42,16 @@ struct ShotsApp: App {
         _ = try? await center.requestAuthorization(options: [.alert, .sound])
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
-        // Scheduled last to first, so the first in the list ends up on top.
-        for (index, item) in Samples.page(page).reversed().enumerated() {
-            let content = UNMutableNotificationContent()
-            content.title = item.title
-            content.body = item.body
-            content.categoryIdentifier = item.category
-            // One thread each, so the pictures show every one instead of a stack.
-            content.threadIdentifier = "\(page).\(index)"
-            try? await center.add(UNNotificationRequest(
-                identifier: "plan.\(page).\(index)", content: content,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3 + Double(index), repeats: false)
-            ))
-        }
+        guard let index = Int(page), Samples.all().indices.contains(index) else { return }
+        let item = Samples.all()[index]
+        let content = UNMutableNotificationContent()
+        content.title = item.title
+        content.body = item.body
+        content.categoryIdentifier = item.category
+        try? await center.add(UNNotificationRequest(
+            identifier: "plan.\(page)", content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 2, repeats: false)
+        ))
     }
 }
 
@@ -112,7 +109,7 @@ enum Samples {
         return found
     }
 
-    static func page(_ page: String) -> [Sample] {
+    static func all() -> [Sample] {
         let planned = planned()
         func plan(_ kind: ReminderKind) -> Sample {
             let category = switch kind {
@@ -123,15 +120,14 @@ enum Samples {
             guard let item = planned[kind] else { return Sample(title: "MISSING \(kind.rawValue)", body: "") }
             return Sample(title: item.title, body: item.body, category: category)
         }
-        return switch page {
-        case "training": [plan(.training), plan(.breakNudge), plan(.streak), plan(.unfinishedWorkout), plan(.weeklyReport)]
-        case "food": [plan(.breakfast), plan(.lunch), plan(.water), plan(.protein),
-                      Sample(title: "Fast complete", body: "\(FastingLog.label(hours: 16)) done. Break it with protein and vegetables.")]
-        case "sleep": [plan(.windDown), plan(.bedtime), plan(.morningCheckIn), plan(.caffeine)]
-        case "timers": [Sample(title: "Rest over", body: "Next set."), Sample(title: "Countdown done", body: "")]
-        case "water-buttons": [plan(.water)]
-        default: [plan(.training)]
-        }
+        // The UI test's indexes follow this order.
+        return [
+            plan(.training), plan(.breakNudge), plan(.streak), plan(.unfinishedWorkout), plan(.weeklyReport),
+            plan(.breakfast), plan(.lunch), plan(.dinner), plan(.water), plan(.protein),
+            Sample(title: "Fast complete", body: "\(FastingLog.label(hours: 16)) done. Break it with protein and vegetables."),
+            plan(.windDown), plan(.bedtime), plan(.morningCheckIn), plan(.caffeine),
+            Sample(title: "Rest over", body: "Next set."), Sample(title: "Countdown done", body: ""),
+        ]
     }
 }
 
