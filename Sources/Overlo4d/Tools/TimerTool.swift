@@ -131,6 +131,7 @@ final class IntervalClock {
         let remaining = total - accumulated
         guard remaining > 1 else { return }
         let content = UNMutableNotificationContent()
+        ReminderSettings.requestPermission()
         content.title = "\(mode.rawValue) done"
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: remaining, repeats: false)

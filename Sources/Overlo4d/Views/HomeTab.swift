@@ -120,6 +120,8 @@ struct HomeTab: View {
             .navigationDestination(for: ExerciseDef.self) { ExerciseDetailView(exercise: $0) }
             .navigationDestination(isPresented: $ui.showingReps) { QuickCountView() }
             .navigationDestination(isPresented: $ui.showingFood) { FoodDiaryView() }
+            .navigationDestination(isPresented: $ui.showingSleep) { SleepView() }
+            .navigationDestination(isPresented: $ui.showingRecovery) { RecoveryView() }
             .navigationDestination(for: RecapRoute.self) { RecapView(weekStart: $0.weekStart) }
             .navigationDestination(for: TrainingLoadRoute.self) { _ in TrainingLoadView() }
             .navigationDestination(for: SleepRoute.self) { _ in SleepView() }

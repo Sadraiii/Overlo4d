@@ -240,7 +240,8 @@ final class FoodStore {
         get { diary.remindsMeals }
         set {
             change { $0.remindsMeals = newValue }
-            scheduleMealReminders()
+            if newValue { ReminderSettings.requestPermission() }
+            ReminderScheduler.shared.refresh()
         }
     }
 
@@ -292,33 +293,6 @@ final class FoodStore {
         ))
     }
 
-    // MARK: Reminders
-
-    private static let reminders: [(id: String, hour: Int, minute: Int, title: String)] = [
-        ("food.breakfast", 8, 30, "Breakfast"),
-        ("food.lunch", 12, 30, "Lunch"),
-        ("food.dinner", 19, 0, "Dinner"),
-    ]
-
-    /// Three daily nudges to log meals.
-    func scheduleMealReminders() {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: Self.reminders.map(\.id))
-        guard diary.remindsMeals else { return }
-        Task {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-        }
-        for reminder in Self.reminders {
-            let content = UNMutableNotificationContent()
-            content.title = reminder.title
-            content.body = "Log what you ate while you remember."
-            center.add(UNNotificationRequest(
-                identifier: reminder.id,
-                content: content,
-                trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: reminder.hour, minute: reminder.minute), repeats: true)
-            ))
-        }
-    }
 }
 
 extension FoodEntry {

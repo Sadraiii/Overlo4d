@@ -229,7 +229,7 @@ public enum NotificationPlanner {
             var body = plan.map { "Up next: \($0)." } ?? "Your workout is waiting."
             if index == 0, state.isDeloading { body += " Deload week, so keep it light." }
             return dated(.training, session.date, suffix: "\(index)", title: "Time to train", body: body,
-                         link: .start(plan: nil))
+                         link: .train)
         }
     }
 
@@ -244,7 +244,7 @@ public enum NotificationPlanner {
         else { return [] }
         let body = state.upNextPlan.map { "It's been a few days. \($0) is ready when you are." }
             ?? "It's been a few days since your last workout. Even a short session keeps the habit."
-        return [dated(.breakNudge, date, suffix: "0", title: "Ready for the next one?", body: body, link: .start(plan: nil))]
+        return [dated(.breakNudge, date, suffix: "0", title: "Ready for the next one?", body: body, link: .train)]
     }
 
     /// Once, on the last day of a week that would break the streak.
@@ -259,7 +259,7 @@ public enum NotificationPlanner {
         else { return [] }
         let weeks = state.weekStreak == 1 ? "1 week" : "\(state.weekStreak) weeks"
         return [dated(.streak, date, suffix: "0", title: "Keep your streak",
-                      body: "Train today to make it more than \(weeks) in a row.", link: .start(plan: nil))]
+                      body: "Train today to make it more than \(weeks) in a row.", link: .train)]
     }
 
     private static func unfinished(_ context: Context) -> [Dated] {
@@ -336,7 +336,7 @@ public enum NotificationPlanner {
         func daily(_ kind: ReminderKind, minutes: Int, title: String, body: String) -> PlannedNotification {
             let wrapped = ((minutes % 1440) + 1440) % 1440
             return PlannedNotification(id: "\(idPrefix)\(kind.rawValue)", kind: kind, trigger: .daily(minutes: wrapped),
-                                       title: title, body: body, link: .train)
+                                       title: title, body: body, link: .sleep)
         }
         var planned: [PlannedNotification] = []
         if sleep.windDownAndBedtimeOn {
