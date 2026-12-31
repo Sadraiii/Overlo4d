@@ -137,6 +137,12 @@ public enum Deload {
         return lighter >= weight ? max(weight - step, step) : max(lighter, step)
     }
 
+    /// The start that counts: a planned date takes over once it has arrived.
+    public static func effectiveStart(started: Date?, planned: Date?, now: Date) -> Date? {
+        guard let planned, planned <= now, started.map({ planned > $0 }) ?? true else { return started }
+        return planned
+    }
+
     /// Whether a deload started at `start` is running at `now`. `end` is when it was stopped early;
     /// one from before `start` belongs to an older deload and is ignored.
     public static func isActive(start: Date?, end: Date? = nil, now: Date) -> Bool {
