@@ -56,9 +56,10 @@ struct DayProvider: TimelineProvider {
 }
 
 /// The shared setup of a widget that reads `DayEntry`.
+@MainActor
 func dayConfiguration<Content: View>(
     kind: String, name: String, description: String, link: String, families: [WidgetFamily],
-    @ViewBuilder content: @escaping (DayEntry) -> Content
+    @ViewBuilder content: @escaping @MainActor (DayEntry) -> Content
 ) -> some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: DayProvider()) { entry in
         content(entry)
