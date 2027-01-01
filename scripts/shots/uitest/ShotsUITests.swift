@@ -42,36 +42,25 @@ final class ShotsUITests: XCTestCase {
         try text.write(to: URL(fileURLWithPath: folder).appending(path: "\(name).txt"), atomically: true, encoding: .utf8)
     }
 
+    /// Pressing the banner as it arrives opens it with its buttons.
     func testPictures() throws {
-        launch("share")
-        sleep(8)
-
-        for index in 0..<17 {
-            deliver(index)
-            let name = String(format: "note-%02d", index)
-            try shot(name)
-            if card.exists {
-                let frame = card.frame
-                try log(name, "\(frame.minX) \(frame.minY) \(frame.width) \(frame.height)")
-            } else if index == 0 {
-                try log("hierarchy", springboard.debugDescription)
-            }
+        for (index, title, name) in [(8, "Time for water", "buttons-water"), (0, "Time to train", "buttons-training"), (0, "Time to train", "banner-training")] {
+            launch("\(index)")
+            let allow = springboard.buttons["Allow"]
+            if allow.waitForExistence(timeout: 3) { allow.tap() }
             XCUIDevice.shared.press(.home)
-            sleep(1)
-        }
-
-        // Water and "Time to train" again, pressed to show their buttons.
-        for (index, title, name) in [(8, "Time for water", "buttons-water"), (0, "Time to train", "buttons-training")] {
-            deliver(index)
-            let target = card.exists ? card : springboard.staticTexts[title].firstMatch
-            if target.waitForExistence(timeout: 5) {
-                target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 2)
-                sleep(3)
+            let banner = card.exists ? card : springboard.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "NotificationShortLookView", title)).firstMatch
+            if banner.waitForExistence(timeout: 20) {
+                if name.hasPrefix("buttons") {
+                    banner.press(forDuration: 1.5)
+                    sleep(3)
+                }
             }
             try shot(name)
             try log(name, springboard.debugDescription)
             XCUIDevice.shared.press(.home)
-            sleep(2)
+            sleep(8)
         }
     }
 }
