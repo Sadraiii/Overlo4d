@@ -20,6 +20,10 @@ Your plans are sent between your iPhone and your Apple Watch, and finished Watch
 
 The camera is used to scan food barcodes and take progress photos. Share images are saved to your photo library only when you ask.
 
+## Sharing
+
+Nothing is shared unless you choose to. A shared plan or program holds its exercises, sets and reps; your target weights, training maxes and notes are included only if you switch that on. It goes wherever you send the file, or to whoever scans the QR code.
+
 ## Food lookups
 
 When you search for food or scan a barcode online, the words you type or the barcode are sent to [Open Food Facts](https://world.openfoodfacts.org/privacy). If you add your own key, searches also go to [USDA FoodData Central](https://fdc.nal.usda.gov) or [Spoonacular](https://spoonacular.com/food-api/terms) (recipes and their pictures). As with any web request, those services see your internet address.

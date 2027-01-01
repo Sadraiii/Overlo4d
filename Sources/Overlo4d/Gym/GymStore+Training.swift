@@ -5,12 +5,24 @@ import Overlo4dCore
 extension GymStore {
     // MARK: Deload
 
-    var isDeloading: Bool { Deload.isActive(start: deloadStart, end: deloadEnd, now: .now) }
+    /// The start of the running (or last) deload week, started by hand or planned.
+    var currentDeloadStart: Date? { Deload.effectiveStart(started: deloadStart, planned: deloadPlanned, now: .now) }
+
+    var isDeloading: Bool { Deload.isActive(start: currentDeloadStart, end: deloadEnd, now: .now) }
+
+    /// A planned deload that hasn't begun.
+    var upcomingDeload: Date? { deloadPlanned.flatMap { $0 > .now ? $0 : nil } }
+
+    func planDeload(on day: Date?) {
+        // A planned week already under way is kept in the history before the plan changes.
+        deloadStart = currentDeloadStart
+        deloadPlanned = day.map { Calendar.current.startOfDay(for: $0) }
+    }
 
     /// Whether the workout was lightened by the latest deload, so it says nothing about strength.
     /// Program days are never lightened.
     func isDeloadSession(_ workout: Workout) -> Bool {
-        workout.programDay == nil && Deload.isActive(start: deloadStart, end: deloadEnd, now: workout.startedAt)
+        workout.programDay == nil && Deload.isActive(start: currentDeloadStart, end: deloadEnd, now: workout.startedAt)
     }
 
     /// Fewer working sets while a deload week runs; warm-ups and everything else stay.
@@ -57,17 +69,20 @@ extension GymStore {
         let rated = workouts.filter { $0.startedAt >= now.addingTimeInterval(-14 * 86_400) }
             .flatMap(\.completedSets).filter { $0.type != .warmup }.compactMap(\.rpe)
         let effort = rated.count >= 6 ? rated.reduce(0, +) / Double(rated.count) : nil
-        return Deload.assess(weeks: weeks, lifts: lifts, averageRPE: effort, lastDeload: deloadStart)
+        return Deload.assess(weeks: weeks, lifts: lifts, averageRPE: effort, lastDeload: currentDeloadStart)
     }
 
     func startDeload() {
         deloadEnd = nil
+        deloadPlanned = nil
         deloadStart = .now
     }
 
     /// Ends a running deload early. The start date is kept so the hard-week count restarts from it.
     func endDeload() {
         guard isDeloading else { return }
+        deloadStart = currentDeloadStart
+        deloadPlanned = nil
         deloadEnd = .now
     }
 
@@ -135,7 +150,7 @@ extension GymStore {
         let totals = CardioTotals.totals(cardio, in: week)
         let other = healthWorkouts.filter { !$0.isStrengthLike && $0.start >= week.start && $0.start < week.end }
         let isRecent = week.end > now.addingTimeInterval(-8 * 86_400)
-        let wasDeload = Deload.covers(week: week, start: deloadStart, end: deloadEnd)
+        let wasDeload = Deload.covers(week: week, start: currentDeloadStart, end: deloadEnd)
         var names: [String: String] = [:]
         for muscle in Muscle.allCases { names[muscle.rawValue] = muscle.label }
         return WeeklyReport.build(.init(

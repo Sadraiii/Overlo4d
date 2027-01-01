@@ -11,6 +11,10 @@ extension MilestoneKind {
         case .hours: "Time trained"
         case .streak: "Best streak"
         case .records: "Records"
+        case .foodStreak: "Food logged in a row"
+        case .proteinStreak: "Protein goal in a row"
+        case .waterStreak: "Water goal in a row"
+        case .sleepStreak: "Sleep goal in a row"
         }
     }
 
@@ -22,6 +26,10 @@ extension MilestoneKind {
         case .hours: "clock.fill"
         case .streak: "flame.fill"
         case .records: "trophy.fill"
+        case .foodStreak: "fork.knife"
+        case .proteinStreak: "fish.fill"
+        case .waterStreak: "drop.fill"
+        case .sleepStreak: "bed.double.fill"
         }
     }
 
@@ -33,21 +41,54 @@ extension MilestoneKind {
         case .volume: Units.weight != .kg ? Fmt.volume(value) : value >= 1000 ? "\(number(value / 1000)) t" : "\(Int(value)) kg"
         case .hours: "\(number(value)) h"
         case .streak: "\(Int(value)) wk"
+        case .foodStreak, .proteinStreak, .waterStreak, .sleepStreak: "\(Int(value)) d"
         }
+    }
+}
+
+extension GymStore {
+    /// Lifetime totals with the food, water and sleep streaks beside the training ones.
+    func milestoneStats(food: FoodStore, sleep: SleepStore) -> MilestoneStats {
+        var stats = milestoneStats
+        let best = food.diary.bestStreaks(today: food.today)
+        stats.foodStreak = best.logged
+        stats.proteinStreak = best.protein
+        stats.waterStreak = best.water
+        let slept = sleep.nights.filter { $0.asleep >= sleep.goal }.map { DayKey($0.day) }
+        stats.sleepStreak = Streaks.longestDayRun(Set(slept))
+        return stats
     }
 }
 
 /// Lifetime milestones as a grid of badges with progress to the next level.
 struct MilestonesCard: View {
     @Environment(GymStore.self) private var gym
+    @Environment(FoodStore.self) private var food
+    @Environment(SleepStore.self) private var sleep
+    @State private var sharing: SharedMilestone?
+
+    private struct SharedMilestone: Identifiable {
+        var id: MilestoneKind { milestone.kind }
+        let milestone: Milestone
+    }
 
     var body: some View {
-        let milestones = Milestones.all(gym.milestoneStats)
+        let milestones = Milestones.all(gym.milestoneStats(food: food, sleep: sleep))
+            .filter { !$0.kind.isHabit || $0.value > 0 }
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
             ForEach(milestones, id: \.kind) { milestone in
-                MilestoneTile(milestone: milestone)
+                if milestone.level > 0 {
+                    Button { sharing = SharedMilestone(milestone: milestone) } label: {
+                        MilestoneTile(milestone: milestone)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityHint("Share it")
+                } else {
+                    MilestoneTile(milestone: milestone)
+                }
             }
         }
+        .sheet(item: $sharing) { ShareSheet(model: .milestone($0.milestone)) }
     }
 }
 

@@ -112,7 +112,7 @@ struct Overlo4dApp: App {
         connectLockScreenControls(gym: gym, rest: rest)
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
         #if APP_STORE
-        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep)
+        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep, food: food)
         #endif
     }
 
@@ -210,7 +210,7 @@ struct Overlo4dApp: App {
                 PeptideReminders.refreshFromDisk()
                 #endif
                 // Leave the widgets showing exactly what the app last showed.
-                DaySnapshotWriter.write(gym: gym, sleep: sleep)
+                DaySnapshotWriter.write(gym: gym, sleep: sleep, food: food)
                 WidgetCenter.shared.reloadAllTimelines()
             }
             // Pick up the new day (and any widget-side changes) when returning to the app.
@@ -221,7 +221,7 @@ struct Overlo4dApp: App {
                 await HealthSync.refresh(gym: gym, health: health)
                 sleep.updateContext(gym: gym, food: food)
                 await sleep.refresh(health: health)
-                DaySnapshotWriter.write(gym: gym, sleep: sleep)
+                DaySnapshotWriter.write(gym: gym, sleep: sleep, food: food)
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
@@ -229,7 +229,7 @@ struct Overlo4dApp: App {
 
     private func connectWatch() {
         #if APP_STORE
-        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep)
+        PhoneWatchBridge.shared.connect(gym: gym, health: health, sleep: sleep, food: food)
         #endif
     }
 
@@ -259,7 +259,7 @@ struct Overlo4dApp: App {
         food.scheduleFastNotification()
         connectReminders(gym: gym, food: food, sleep: sleep, rest: rest, reps: reps)
         ReminderScheduler.shared.refresh()
-        DaySnapshotWriter.write(gym: gym, sleep: sleep)
+        DaySnapshotWriter.write(gym: gym, sleep: sleep, food: food)
         WidgetCenter.shared.reloadAllTimelines()
         Task {
             await HealthSync.refresh(gym: gym, health: health)
@@ -300,6 +300,8 @@ struct RootView: View {
     /// A short note after a link logged something, so it's clear it worked.
     @State private var linkNote: LinkNote?
     @State private var showingStart = false
+    @State private var incomingRoutine: IncomingRoutine?
+    @State private var importError: String?
     /// Chosen on the start sheet; begun once the sheet has closed so the two presentations don't clash.
     @State private var pendingStart: StartRequest?
 
@@ -368,7 +370,18 @@ struct RootView: View {
         }
         .onOpenURL { url in
             // Widgets, the Home Screen menu and shortcuts in the Shortcuts app all open overlo4d:// links.
-            handle(url)
+            // A shared plan file opens the app too.
+            if url.isFileURL {
+                _ = receive { try RoutineCode.routine(file: url) }
+            } else {
+                handle(url)
+            }
+        }
+        .sheet(item: $incomingRoutine) { ImportRoutineSheet(incoming: $0) }
+        .alert("Couldn't add it", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(importError ?? "")
         }
         .overlay(alignment: .top) {
             if let linkNote {
@@ -481,8 +494,22 @@ struct RootView: View {
         case .plates: ui.sheet = .plates
         case .timer: ui.sheet = .timer
         case .report: ui.sheet = .report
+        case .importRoutine(let payload):
+            return receive { try RoutineCode.routine(payload: payload) }
         }
         return .shown
+    }
+
+    /// Shows what was sent, or says why it can't be read.
+    private func receive(_ read: () throws -> SharedRoutine) -> LinkOutcome {
+        do {
+            incomingRoutine = IncomingRoutine(routine: try read())
+            return .shown
+        } catch {
+            let message = RoutineCode.message(for: error)
+            importError = message
+            return .failed(message)
+        }
     }
 
     /// The centre tab opens the start sheet (or the running workout) instead of switching tabs.

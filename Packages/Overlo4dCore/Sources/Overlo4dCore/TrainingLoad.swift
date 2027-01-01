@@ -71,7 +71,21 @@ public struct LoadReport: Sendable, Equatable {
     public var flags: [LoadFlag]
 }
 
+/// A muscle's sets this week beside the number the user aims for.
+public struct MuscleSetRow: Sendable, Equatable {
+    public let muscle: String
+    public let sets: Double
+    public let target: Int?
+}
+
 public enum TrainingLoad {
+    /// Every muscle that was trained or has a target: most sets first, then by name.
+    public static func rows(sets: [String: Double], targets: [String: Int]) -> [MuscleSetRow] {
+        Set(sets.keys).union(targets.keys)
+            .map { MuscleSetRow(muscle: $0, sets: sets[$0] ?? 0, target: targets[$0]) }
+            .sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.muscle < $1.muscle }
+    }
+
     /// Hard sets per muscle per week. Around 10–20 is where most lifters grow; past 20 recovery
     /// usually suffers more than results improve.
     public static let productiveSets = 10.0

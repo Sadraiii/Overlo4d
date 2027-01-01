@@ -110,6 +110,7 @@ struct Segmented<Value: Hashable & Identifiable & RawRepresentable<String> & Cas
 
 struct ProgressOverview: View {
     @Environment(GymStore.self) private var gym
+    @Environment(FoodStore.self) private var food
 
     private struct WeekStat: Identifiable {
         var id: Date { week }
@@ -280,7 +281,7 @@ struct ProgressOverview: View {
                 MuscleTrendCard()
             }
 
-            if !gym.workouts.isEmpty {
+            if !gym.workouts.isEmpty || !food.diary.entries.isEmpty {
                 SectionHead("Milestones")
                 MilestonesCard()
             }

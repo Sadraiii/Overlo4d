@@ -139,7 +139,7 @@ UserDefaults settings (those that belong to the user are in `BackupStore.setting
 - **Haptics**: `.sensoryFeedback` at the call site: `.selection` for picking or nudging a value, `.setDone` (success) for a ticked set, `.workoutDone` (heavy impact) for a saved workout, `.success` for other completions; the rest end plays a notification haptic from `RestTimer`.
 - **UI**: `.card()` (white, radius 22, faint edge, soft shadow), `Theme.fill` for wells/badges, `.eyebrow()` for small sentence-case labels, headings Schibsted Grotesk bold in sentence case (`Typo.title`, `.display()` renders Grotesk). **Big Shoulders condensed only for numbers** (`Typo.display`). No all-caps headings, no ticket/bib styling. Colours via `Theme`/`Accent` tokens (light + dark), never hard-coded.
 - User-facing copy says "Overlo4d". Plain, short sentences.
-- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.37 / 37.
+- Every release: bump version in **both** `Support/Overlo4d-Info.plist` and `Support/Overlo4dWidget-Info.plist` (version + build) and add a `Changelog.entries` item at the top (`About/Changelog.swift`). Currently 0.38 / 38.
 - New data file → add to `BackupStore.documentFiles`; new user setting → add to `BackupStore.settingsKeys`; new widget-visible data → App Group file via `SharedStorage`.
 - Pure logic + tests in Overlo4dCore first, then wire UI. Keep structs `Sendable`; mind Swift 6 strict concurrency (stores are `@MainActor`).
 - Don't add dependencies. Don't commit keys or tokens.
@@ -170,3 +170,8 @@ mahmud is on a Windows PC only (no Mac). They can't see cloud-container output, 
 - **Siri, widget button, controls** (store build): `Sources/Overlo4dIntents/QuickIntents` hands an `overlo4d://` link to the app; `LiveActivityIntent` makes it run in the app's process. Phrases in `Gym/AppShortcuts`, controls in `Overlo4dWidget/Controls`.
 - **Apple Watch** (store build, `project.yml` only): `Sources/Overlo4dWatch` and `Overlo4dWatchWidget`; phone side `Watch/PhoneWatchBridge`; shared values and set logic in `Overlo4dCore/WatchLink`. The phone owns the data: it sends plans, the Watch sends back finished workouts, matched by ID so a repeat adds nothing. A workout running on the phone is not mirrored to the Watch.
 - **Calendar**: `Notifications/CalendarButtons` uses the system event editor, so there is no calendar permission.
+
+## Added in 0.38
+- **Sharing plans and programs**: `Overlo4dCore/RoutineShare` (the format; validates and clamps everything it reads, matches exercises by `libraryKey` then name) and `Share/RoutineSharing` (QR as `overlo4d://import?d=`, `.overlo4dplan` files, declared in Info.plist). Loads and notes are left out unless switched on. Importing only adds, never replaces.
+- **Past programs**: finished, or `StrengthProgram.endedAt` set. **Muscle set targets**: `GymData.muscleTargets`. **Planned deload**: `GymStore.deloadPlanned` (`deload.planned`); read the start through `currentDeloadStart`.
+- **Habit milestones** use `gym.milestoneStats(food:sleep:)`. **Favourite foods**: `FoodDiary.favorites`.

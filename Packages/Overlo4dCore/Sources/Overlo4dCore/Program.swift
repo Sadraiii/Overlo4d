@@ -101,6 +101,8 @@ public struct StrengthProgram: Codable, Sendable, Equatable, Identifiable {
     public var weeks: [Week]
     /// How to progress, in plain sentences.
     public var rules: [String]
+    /// Set when the program was stopped before its last day.
+    public var endedAt: Date?
 
     public init(
         id: UUID = UUID(),
@@ -223,6 +225,29 @@ extension StrengthProgram {
     public func progress(logs: [ProgramLog]) -> (done: Int, total: Int) {
         let valid = Swift.Set(logs.filter { weeks.indices.contains($0.week) && days.indices.contains($0.day) }.map { "\($0.week).\($0.day)" })
         return (valid.count, weeks.count * days.count)
+    }
+}
+
+extension StrengthProgram {
+    /// A lift's training max when the program started and now.
+    public struct LiftChange: Sendable, Equatable {
+        public let exercise: String
+        public let start: Double
+        public let now: Double
+    }
+
+    /// Whether the program belongs to history: every day logged, or stopped by hand.
+    public func isOver(logs: [ProgramLog]) -> Bool {
+        endedAt != nil || next(logs: logs) == nil
+    }
+
+    public func trainingMaxChanges(logs: [ProgramLog]) -> [LiftChange] {
+        lifts.map { lift in
+            LiftChange(
+                exercise: lift.exercise, start: lift.trainingMax,
+                now: trainingMax(for: lift.exercise, week: weeks.count, logs: logs)
+            )
+        }
     }
 }
 

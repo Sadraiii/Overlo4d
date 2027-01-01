@@ -1,4 +1,3 @@
-import Charts
 import Overlo4dCore
 import Overlo4dKit
 import SwiftUI
@@ -8,8 +7,28 @@ struct ExerciseDetailView: View {
     let exercise: ExerciseDef
 
     @State private var metric: ChartMetric?
+    @State private var span = ChartSpan.all
+    @State private var sharing = false
     @State private var editing = false
     @State private var editingPin = false
+
+    /// How far back the chart reaches.
+    enum ChartSpan: String, CaseIterable, Identifiable {
+        case threeMonths = "3 months"
+        case year = "1 year"
+        case all = "All"
+
+        var id: String { rawValue }
+
+        var start: Date {
+            let months: Int? = switch self {
+            case .threeMonths: 3
+            case .year: 12
+            case .all: nil
+            }
+            return months.flatMap { Calendar.current.date(byAdding: .month, value: -$0, to: .now) } ?? .distantPast
+        }
+    }
 
     enum ChartMetric: String, CaseIterable, Identifiable {
         case heaviest = "Heaviest"
@@ -179,22 +198,16 @@ struct ExerciseDetailView: View {
                                 if !selected.unit.isEmpty { Text(selected.unit).eyebrow(12) }
                             }
                         }
-                        Chart(points, id: \.date) { point in
-                            AreaMark(x: .value("Date", point.date), y: .value(selected.rawValue, point.value))
-                                .interpolationMethod(.monotone)
-                                .foregroundStyle(
-                                    LinearGradient(colors: [Theme.accent.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom)
-                                )
-                            LineMark(x: .value("Date", point.date), y: .value(selected.rawValue, point.value))
-                                .interpolationMethod(.monotone)
-                                .foregroundStyle(Theme.accent)
-                                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                            PointMark(x: .value("Date", point.date), y: .value(selected.rawValue, point.value))
-                                .foregroundStyle(Theme.accent)
-                                .symbolSize(30)
-                        }
-                        .frame(height: 180)
+                        TrendChart(
+                            points: points.filter { $0.date >= span.start }.map { TrendChart.Point(date: $0.date, value: $0.value) },
+                            height: 180,
+                            format: { "\(selected.format($0)) \(selected.unit)".trimmingCharacters(in: .whitespaces) }
+                        )
                         .animation(.snappy, value: selected)
+                        Picker("Show", selection: $span) {
+                            ForEach(ChartSpan.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
                     }
                     .card()
 
@@ -240,11 +253,17 @@ struct ExerciseDetailView: View {
         .screenBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if !sessions.isEmpty {
+                Button("Share records", systemImage: "square.and.arrow.up") { sharing = true }
+            }
             if exercise.isCustom {
                 Button("Edit", systemImage: "pencil") { editing = true }
             }
         }
         .sheet(isPresented: $editing) { ExerciseEditor(exercise: exercise) }
+        .sheet(isPresented: $sharing) {
+            if let model = ShareModel.records(for: exercise, gym: gym) { ShareSheet(model: model) }
+        }
         .pinnedNoteEditor(for: exercise.id, isPresented: $editingPin)
     }
 }

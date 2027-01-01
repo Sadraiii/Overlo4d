@@ -11,7 +11,10 @@ struct PlansTab: View {
     @State private var openedProgram: UUID?
     @State private var newProgram = false
     @State private var browsingTemplates = false
-    /// A plan card grows into the plan's screen.
+    @State private var sharing: RoutineToShare?
+    @State private var pickingFile = false
+    @State private var incoming: IncomingRoutine?
+    @State private var importError: String?
 
     var body: some View {
         NavigationStack {
@@ -24,7 +27,8 @@ struct PlansTab: View {
                             plan: plan,
                             onOpen: { openedPlan = plan.id },
                             onEdit: { editingPlan = plan },
-                            onDelete: { deletingPlan = plan }
+                            onDelete: { deletingPlan = plan },
+                            onShare: { sharing = RoutineToShare(name: plan.name, plans: [plan]) }
                         )
                     }
 
@@ -59,7 +63,26 @@ struct PlansTab: View {
                 Menu("Add", systemImage: "plus") {
                     Button("New plan", systemImage: "square.and.pencil") { editingPlan = Plan(name: "", exercises: []) }
                     Button("Ready-made routines", systemImage: "square.grid.2x2") { browsingTemplates = true }
+                    Divider()
+                    Button("Add from a file", systemImage: "square.and.arrow.down") { pickingFile = true }
+                    if !gym.plans.isEmpty {
+                        Button("Share all plans", systemImage: "qrcode") { sharing = RoutineToShare(name: "My plans", plans: gym.plans) }
+                    }
                 }
+            }
+            .sheet(item: $sharing) { ShareRoutineSheet(item: $0) }
+            .sheet(item: $incoming) { ImportRoutineSheet(incoming: $0) }
+            .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.overlo4dRoutine, .json]) { result in
+                do {
+                    incoming = IncomingRoutine(routine: try RoutineCode.routine(file: result.get()))
+                } catch {
+                    importError = RoutineCode.message(for: error)
+                }
+            }
+            .alert("Couldn't add it", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(importError ?? "")
             }
             .sheet(isPresented: $browsingTemplates) { PlanTemplateGallery() }
             .navigationDestination(item: $openedPlan) { id in
@@ -98,6 +121,7 @@ struct PlanCard: View {
     let onOpen: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
+    let onShare: () -> Void
 
     var body: some View {
         let defs = plan.exercises.compactMap { gym.exercise($0.exerciseID) }
@@ -141,6 +165,7 @@ struct PlanCard: View {
                 Menu {
                     Button("Edit", systemImage: "pencil", action: onEdit)
                     Button("Duplicate", systemImage: "plus.square.on.square") { gym.duplicatePlan(plan) }
+                    Button("Share", systemImage: "qrcode", action: onShare)
                     Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
                 } label: {
                     Image(systemName: "ellipsis")

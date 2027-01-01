@@ -14,14 +14,16 @@ final class PhoneWatchBridge: NSObject {
     private weak var gym: GymStore?
     private weak var health: HealthManager?
     private weak var sleep: SleepStore?
+    private weak var food: FoodStore?
     /// Workouts that arrived while the workout log couldn't be read, added once it has been.
     private var waiting: [WatchSession] = []
 
     /// Call at launch and again when the stores are reloaded.
-    func connect(gym: GymStore, health: HealthManager, sleep: SleepStore) {
+    func connect(gym: GymStore, health: HealthManager, sleep: SleepStore, food: FoodStore) {
         self.gym = gym
         self.health = health
         self.sleep = sleep
+        self.food = food
         if !gym.isUnreadable {
             let arrived = waiting
             waiting = []
@@ -88,8 +90,9 @@ final class PhoneWatchBridge: NSObject {
         workout.planID = done.planID
         workout.savedHealthID = done.healthID
         gym.addImported(workouts: [workout], exercises: [])
+        ReminderScheduler.shared.announceAchievements(of: workout, gym: gym)
         ReminderScheduler.shared.refresh()
-        if let sleep { DaySnapshotWriter.write(gym: gym, sleep: sleep) }
+        if let sleep, let food { DaySnapshotWriter.write(gym: gym, sleep: sleep, food: food) }
         WidgetCenter.shared.reloadAllTimelines()
         send()
         if done.healthID == nil, let health {
