@@ -175,3 +175,10 @@ mahmud is on a Windows PC only (no Mac). They can't see cloud-container output, 
 - **Sharing plans and programs**: `Overlo4dCore/RoutineShare` (the format; validates and clamps everything it reads, matches exercises by `libraryKey` then name) and `Share/RoutineSharing` (QR as `overlo4d://import?d=`, `.overlo4dplan` files, declared in Info.plist). Loads and notes are left out unless switched on. Importing only adds, never replaces.
 - **Past programs**: finished, or `StrengthProgram.endedAt` set. **Muscle set targets**: `GymData.muscleTargets`. **Planned deload**: `GymStore.deloadPlanned` (`deload.planned`); read the start through `currentDeloadStart`.
 - **Habit milestones** use `gym.milestoneStats(food:sleep:)`. **Favourite foods**: `FoodDiary.favorites`.
+
+## Accounts and sync (off until a server exists)
+- Store build only (`#if APP_STORE`, `Sources/Overlo4d/Cloud/`). `CloudConfig.server == nil` hides it and nothing is sent. Setup and the privacy changes that must ship with switching it on: `supabase/README.md`.
+- Logic is in Overlo4dCore (`SyncData`, `SyncEngine`, `CloudClient`, `RecoveryCode`, `SealedSyncCipher`). Records are cut from the data files and encrypted on the phone; the server can't read them. Progress photos and peptides don't sync.
+- **`SyncSchema` describes every synced file.** A new list or map in a data file must be added there, or it is sent as one block; bump `SyncSchema.version` when a record's shape changes so older apps hold it.
+- CryptoKit tests only run on the Mac job in `compile.yml`.
+
