@@ -84,7 +84,10 @@ struct Overlo4dApp: App {
     @State private var sleep: SleepStore
     @State private var bodyStore = BodyStore()
     @State private var programs = ProgramStore()
-    @State private var backup = BackupStore()
+    @State private var backup: BackupStore
+    #if APP_STORE
+    @State private var cloud: CloudStore
+    #endif
     @AppStorage(Accent.storageKey, store: SharedStorage.defaults) private var accent = Accent.violet.rawValue
     @AppStorage(AppearanceMode.storageKey, store: SharedStorage.defaults) private var appearance = AppearanceMode.system.rawValue
     @AppStorage(Units.key, store: SharedStorage.defaults) private var unit = WeightUnit.kg.rawValue
@@ -107,6 +110,11 @@ struct Overlo4dApp: App {
         _food = State(initialValue: food)
         _sleep = State(initialValue: sleep)
         _reps = State(initialValue: reps)
+        let backup = BackupStore()
+        _backup = State(initialValue: backup)
+        #if APP_STORE
+        _cloud = State(initialValue: CloudStore(backup: backup))
+        #endif
         food.gym = gym
         // Here rather than in a view: a Lock Screen button can launch the app without showing one.
         connectLockScreenControls(gym: gym, rest: rest)
@@ -172,14 +180,20 @@ struct Overlo4dApp: App {
                 .tint(Theme.accent)
                 // Rebuild with the new accent colour or weight unit when it changes.
                 .id("\(accent).\(unit)")
-                .sheet(isPresented: $ui.showingSettings) { SettingsSheet().environment(health).environment(gym).environment(ui).environment(backup)
-                        .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps) }
+                .sheet(isPresented: $ui.showingSettings) {
+                    SettingsSheet().environment(health).environment(gym).environment(ui).environment(backup)
+                        .environment(sleep).environment(food).environment(bodyStore).environment(programs).environment(reps)
+                        #if APP_STORE
+                        .environment(cloud)
+                        #endif
+                }
                 .preferredColorScheme(AppearanceMode(rawValue: appearance)?.colorScheme)
                 .onAppear {
                     reloadUnreadableStores()
                     food.health = health
                     bodyStore.health = health
                     connectWatch()
+                    connectCloud()
                 }
                 .onChange(of: ui.dataVersion) { reloadData() }
                 .onChange(of: gym.workouts.count) { food.refreshGoals() }
@@ -206,6 +220,7 @@ struct Overlo4dApp: App {
             }
             if phase == .background {
                 backup.backUpIfChanged()
+                syncInBackground()
                 #if !APP_STORE
                 PeptideReminders.refreshFromDisk()
                 #endif
@@ -225,6 +240,27 @@ struct Overlo4dApp: App {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
+    }
+
+    private func connectCloud() {
+        #if APP_STORE
+        // A running workout edits its own copy, which new data from another device would pull away.
+        cloud.canSync = { gym.activeWorkout == nil && !gym.isUnreadable }
+        // Anything still waiting to be saved goes out with this sync.
+        cloud.willSync = { gym.flush() }
+        cloud.dataChanged = { ui.dataVersion += 1 }
+        Task { await cloud.sync() }
+        #endif
+    }
+
+    private func syncInBackground() {
+        #if APP_STORE
+        let activity = BackgroundActivity(name: "Sync")
+        Task {
+            await cloud.sync()
+            activity.end()
+        }
+        #endif
     }
 
     private func connectWatch() {

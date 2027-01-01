@@ -154,7 +154,7 @@ final class BackupStore {
     /// Collects the data files and settings as they are on disk now. The stores save on every change.
     /// Throws when a file exists but can't be read (for example while the phone is locked), so a backup
     /// never leaves a file out: restoring one that did would delete that data.
-    private func snapshot() throws -> Backup {
+    func snapshot() throws -> Backup {
         var files: [String: Data] = [:]
         for file in Self.documentFiles + Self.sharedFiles {
             let url = Self.location(of: file)
@@ -288,6 +288,32 @@ final class BackupStore {
             try? FileManager.default.removeItem(at: location(of: file))
         }
     }
+
+    #if APP_STORE
+    /// Writes what another phone changed. Only the given files are touched, and a setting that the
+    /// merged settings no longer have is removed.
+    func applySynced(_ files: [String: Data]) throws {
+        for (file, data) in files where Self.knownFiles.contains(file) && file != Self.settingsFile {
+            try data.write(to: Self.location(of: file), options: .atomic)
+        }
+        guard let data = files[Self.settingsFile],
+              let settings = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        for key in Self.settingsKeys { UserDefaults.standard.set(settings[key], forKey: key) }
+        for key in Self.sharedSettingsKeys { SharedStorage.defaults.set(settings[key], forKey: key) }
+    }
+
+    /// When each data file was last written, to decide between two edits of the same thing.
+    func modificationDates() -> [String: Date] {
+        var dates: [String: Date] = [:]
+        for file in Self.documentFiles + Self.sharedFiles {
+            let values = try? Self.location(of: file).resourceValues(forKeys: [.contentModificationDateKey])
+            dates[file] = values?.contentModificationDate
+        }
+        // Settings carry no time of their own, so the account's value wins a disagreement.
+        dates[Self.settingsFile] = .distantPast
+        return dates
+    }
+    #endif
 
     private static let beforeRestoreURL = URL.documentsDirectory.appending(path: "before-restore.json")
 

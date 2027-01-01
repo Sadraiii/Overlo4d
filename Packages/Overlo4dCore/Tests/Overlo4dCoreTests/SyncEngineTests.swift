@@ -255,6 +255,18 @@ private func pair() async throws -> (FakeServer, Phone, Phone) {
         #expect(a.names() == ["From B"])
     }
 
+    @Test func aResultThatCouldNotBeWrittenIsFetchedAgain() async throws {
+        let (server, a, b) = try await pair()
+        a.write("gym.json", gym(plans: [("1", "From A"), ("2", "New")]))
+        try await a.sync(server)
+        let discarded = try await SyncEngine(transport: server, cipher: PlainCipher())
+            .sync(files: b.files, changedAt: b.changedAt, journal: b.journal)
+        b.journal = discarded.journalWithoutReceived(previous: b.journal)
+        let retried = try await b.sync(server)
+        #expect(b.names() == ["From A", "New"])
+        #expect(retried.sent == 0)
+    }
+
     @Test func anotherKeyCannotReadTheAccount() async throws {
         let (server, _, _) = try await pair()
         await #expect(throws: SyncError.wrongKey) { try await Phone().sync(server, cipher: PlainCipher(secret: "other")) }

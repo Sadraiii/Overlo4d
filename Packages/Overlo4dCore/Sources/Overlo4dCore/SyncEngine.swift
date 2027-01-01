@@ -89,6 +89,18 @@ public struct SyncResult: Sendable {
     public var received: Int
     /// Records waiting for an app update.
     public var held: Int
+    /// Records written into `files`.
+    public var receivedKeys: Set<String>
+
+    /// The journal to keep when `files` can't be written after all, because the phone's data changed
+    /// while syncing. What was sent still counts; what was received is fetched again next time.
+    public func journalWithoutReceived(previous: SyncJournal) -> SyncJournal {
+        var journal = journal
+        journal.cursor = previous.cursor
+        journal.held = previous.held
+        for key in receivedKeys { journal.entries[key] = previous.entries[key] }
+        return journal
+    }
 }
 
 public struct SyncEngine: Sendable {
@@ -125,7 +137,7 @@ public struct SyncEngine: Sendable {
         var journal = journal
         var replaced: [String: Data] = [:]
         var sent = 0
-        var received = 0
+        var receivedKeys: Set<String> = []
 
         try checkMissing(files: documents, journal: journal)
         var aliases = SyncAliases(files: documents.files)
@@ -165,7 +177,7 @@ public struct SyncEngine: Sendable {
                 if editedHere, let mine { replaced[key] = mine }
                 local[key] = remote.value
                 journal.entries[key] = agreed
-                received += 1
+                receivedKeys.insert(key)
             }
 
             let changes = try pending(local: local, journal: journal, changedAt: changedAt, now: now)
@@ -185,7 +197,7 @@ public struct SyncEngine: Sendable {
         }
 
         return SyncResult(journal: journal, files: try documents.changedData(), replaced: replaced,
-                          sent: sent, received: received, held: journal.held.count)
+                          sent: sent, received: receivedKeys.count, held: journal.held.count, receivedKeys: receivedKeys)
     }
 
     private func keepsLocal(mine: Data?, remote: SyncJournal.Held, isNew: Bool, changedAt: Date) -> Bool {

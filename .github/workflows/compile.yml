@@ -27,6 +27,10 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      # The encryption uses Apple's CryptoKit, so the Linux tests can't run it.
+      - name: Test sync and encryption
+        run: swift test --package-path Packages/Overlo4dCore --filter "Sync|RecoveryCode|Cloud"
+
       - name: Download the 3D exercises
         run: bash scripts/exercises3d/fetch.sh
 

@@ -282,6 +282,10 @@ struct SettingsSheet: View {
 
                     BackupSettingsSection()
 
+                    #if APP_STORE
+                    AccountSettingsLink()
+                    #endif
+
                     ExportSettingsSection()
 
                     ShortcutsSettingsSection()
